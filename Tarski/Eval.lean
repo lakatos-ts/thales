@@ -189,6 +189,7 @@ new refusal is written against a list rather than invented.
 | a property read on `undefined` or `null`           | `TypeError`      | `Cannot read properties of {undefined|null} (reading '{key}')` |
 | the same, refused before the key is converted      | `TypeError`      | `Cannot read properties of {undefined|null}`                 |
 | a property write on a primitive                    | `TypeError`      | `Cannot set properties of {base} (setting '{key}')`          |
+| a write to `undefined` or `null`, refused before the key is converted | `TypeError` | `Cannot set properties of {undefined|null}`     |
 | ToPrimitive with no primitive to give              | `TypeError`      | `Cannot convert object to primitive value`                   |
 | `instanceof` a non-callable                        | `TypeError`      | `Right-hand side of 'instanceof' is not callable`            |
 | `instanceof` a function with a non-object prototype | `TypeError`     | `Function has non-object prototype in instanceof check`      |
@@ -1182,6 +1183,20 @@ def requireReadableBase (base : Value) : EvalM Unit :=
   | .prim .null => throwJsError .typeError "Cannot read properties of null"
   | _ => pure ()
 
+/-- `requireReadableBase`'s counterpart for a plain assignment to a
+computed member. PutValue (6.2.5.6) runs ToObject on the base before
+ToPropertyKey on the key, and both after the right side has been
+evaluated, so `null[k] = f()` runs `f` and then refuses the base with
+`k` unconverted. Every other base passes on to `setProp`, which names the
+key in what it refuses.
+
+Outside the fixpoint block: it only throws. -/
+def requireWritableBase (base : Value) : EvalM Unit :=
+  match base with
+  | .prim .undef => throwJsError .typeError "Cannot set properties of undefined"
+  | .prim .null => throwJsError .typeError "Cannot set properties of null"
+  | _ => pure ()
+
 /-- ToObject (7.1.18) on a value, shared by the `Object` natives and by
 `Object.prototype`'s methods. A Number, a Boolean, or a String gets a
 fresh wrapper; a bigint is still the refusal #392 removes.
@@ -1743,8 +1758,11 @@ def evalExpr (env : Env) : Expr → EvalM Value
     let o ← evalExpr env object
     getProp o name
   | .index object key => do
+    -- GetValue (6.2.5.5): a `null` or `undefined` base is refused before
+    -- the key is converted, so the key's `toString` never runs (#121).
     let o ← evalExpr env object
     let k ← evalExpr env key
+    requireReadableBase o
     getProp o (← toPropertyKey k)
   | .privateMember object name => do
     let o ← evalExpr env object
@@ -1779,8 +1797,10 @@ def evalExpr (env : Env) : Expr → EvalM Value
       let base ← evalExpr env object
       pure (.prim (.bool (← deleteProp base name)))
     | .index object key => do
+      -- 13.5.1.2 step 5: ToObject on the base, then ToPropertyKey.
       let base ← evalExpr env object
       let k ← evalExpr env key
+      requireReadableBase base
       pure (.prim (.bool (← deleteProp base (← toPropertyKey k))))
     -- 13.5.1.2 step 5.b: the super reference is built (`this` read, the
     -- key evaluated but not converted) and then refused.
@@ -1867,6 +1887,9 @@ def evalExpr (env : Env) : Expr → EvalM Value
       let base ← evalExpr env object
       let k ← evalExpr env key
       let v ← evalExpr env value
+      -- PutValue (6.2.5.6) refuses a `null` or `undefined` base once the
+      -- right side has run and before the key is converted.
+      requireWritableBase base
       setProp base (← toPropertyKey k) v
       pure v
     | .privateMember object name => do
@@ -2501,6 +2524,7 @@ def evalCallee (env : Env) : Expr → EvalM (Value × Value)
   | .index object key => do
     let base ← evalExpr env object
     let k ← evalExpr env key
+    requireReadableBase base
     let f ← getProp base (← toPropertyKey k)
     pure (f, base)
   | .privateMember object name => do

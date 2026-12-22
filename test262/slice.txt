@@ -144,3 +144,7 @@ test/language/expressions/super
 # rest of `in` and `delete` beside them.
 test/language/expressions/in
 test/language/expressions/delete
+
+# A computed reference refuses a null or undefined base before it converts
+# the key (#121).
+test/language/expressions/member-expression
