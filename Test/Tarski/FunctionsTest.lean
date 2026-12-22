@@ -211,3 +211,27 @@ throws. -/
 
 -- `0 || "fallback";` — the value is the operand, not a boolean.
 #guard outcome [.exprStmt (.logical .or (.numLit 0.0) (.strLit "fallback"))] == "fallback"
+
+/-! ## Nullish coalescing
+
+`??` asks a narrower question than `||`: only `null` and `undefined` send
+it to the right operand. Every other falsy value is an answer. -/
+
+-- `null ?? 1;` and `undefined ?? 1;`
+#guard outcome [.exprStmt (.logical .coalesce .nullLit (.numLit 1.0))] == "1"
+#guard outcome [.exprStmt (.logical .coalesce .undefLit (.numLit 1.0))] == "1"
+
+-- `0 ?? 1;`, `"" ?? 1;`, `false ?? 1;`, `NaN ?? 1;` — falsy, not nullish.
+#guard outcome [.exprStmt (.logical .coalesce (.numLit 0.0) (.numLit 1.0))] == "0"
+#guard outcome [.exprStmt (.logical .coalesce (.strLit "") (.numLit 1.0))] == ""
+#guard outcome [.exprStmt (.logical .coalesce (.boolLit false) (.numLit 1.0))] == "false"
+#guard outcome
+    [.exprStmt (.logical .coalesce (.binary .div (.numLit 0.0) (.numLit 0.0)) (.numLit 1.0))]
+  == "NaN"
+
+-- `0 ?? undeclared;` — the right operand does not run.
+#guard outcome [.exprStmt (.logical .coalesce (.numLit 0.0) (.ident "undeclared"))] == "0"
+
+-- `null ?? undeclared;` — and here it does.
+#guard outcome [.exprStmt (.logical .coalesce .nullLit (.ident "undeclared"))]
+  == "uncaught: ReferenceError: undeclared is not defined"

@@ -94,6 +94,8 @@ literal already share. -/
   `(.logical .and (.ident "a") (.ident "b"))
 #guard rendersSyntax (exprTerm (.logical .or (.ident "a") (.ident "b")))
   `(.logical .or (.ident "a") (.ident "b"))
+#guard rendersSyntax (exprTerm (.logical .coalesce (.ident "a") (.ident "b")))
+  `(.logical .coalesce (.ident "a") (.ident "b"))
 #guard rendersSyntax (exprTerm (.cond (.ident "t") (.ident "a") (.ident "b")))
   `(.cond (.ident "t") (.ident "a") (.ident "b"))
 #guard rendersSyntax (exprTerm (.member (.ident "o") "p")) `(.member (.ident "o") "p")
