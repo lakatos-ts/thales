@@ -54,6 +54,30 @@ def offset (hay needle : String) : Option Nat :=
 #guard !isAnnexB "test/built-ins/Object/prototype/toString/symbol-tag.js"
 #guard !isAnnexB "test/built-ins/Object/prototype/setPrototypeOf-with-non-circular-values-__proto__.js"
 #guard !isAnnexB "test/language/expressions/object/__proto__-value-null.js"
+-- Out of scope: by path, by feature tag, and by harness include. The tag
+-- need not be the first, and the include is never read.
+#eval do expect "out of scope by feature" ((← planned "test/out-of-scope/feature.js") == some (Plan.skip .outOfScope))
+#eval do expect "out of scope by include" ((← planned "test/out-of-scope/include.js") == some (Plan.skip .outOfScope))
+#guard (outOfScope? "test/built-ins/Date/now/name.js" {}).map (·.key) == some "test/built-ins/Date/"
+#guard (outOfScope? "test/built-ins/Math/abs/name.js" { features := #["Symbol", "generators"] }).map (·.key) ==
+  some "generators"
+#guard (outOfScope? "test/built-ins/Math/abs/name.js" { includes := #["regExpUtils.js"] }).map (·.key) ==
+  some "regExpUtils.js"
+-- A path covers before a tag does: the first rule is the one reported.
+#guard (outOfScope? "test/built-ins/Date/now/name.js" { features := #["Proxy"] }).map (·.key) ==
+  some "test/built-ins/Date/"
+-- An untagged test, and one tagged with what is in scope, still run. A
+-- sibling of an excluded directory is not under it.
+#guard outOfScope? "test/built-ins/Math/abs/name.js" {} == none
+#guard outOfScope? "test/built-ins/Math/abs/name.js"
+  { features := #["Symbol.iterator", "Reflect.construct"], includes := #["isConstructor.js"] } == none
+#guard outOfScope? "test/built-ins/DateTimeFormat/x.js" {} == none
+-- Every rule says why, and no key is listed twice.
+#guard (outOfScopePaths ++ outOfScopeFeatures ++ outOfScopeIncludes).all (!·.reason.isEmpty)
+#guard [outOfScopePaths, outOfScopeFeatures, outOfScopeIncludes].all fun rules =>
+  (rules.map (·.key)).toList.eraseDups.length == rules.size
+-- A path rule is a directory, so it cannot match a sibling by prefix.
+#guard outOfScopePaths.all (·.key.endsWith "/")
 #eval do expect "a parse-phase negative" ((← planned "test/skipped/parse-negative.js") == some (Plan.skip .parseNegative))
 #eval do expect "a resolution-phase negative" ((← planned "test/skipped/resolution-negative.js") == some (Plan.skip .resolutionNegative))
 -- The resolution negative is also flagged `module`; the phase is read first.

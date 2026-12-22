@@ -7,9 +7,10 @@
 # the two. It writes `test262/results.md` and `test262/results.json`; the
 # workflow commits them when they changed.
 #
-# `annexB` (sloppy-mode and legacy web semantics) and `staging` are
-# outside the epic's denominator on purpose; `intl402` is inside the run
-# so its count lands among the excluded kinds rather than vanishing.
+# `annexB` (sloppy-mode and legacy web semantics), `intl402`, and
+# `staging` are outside the epic's denominator on purpose. What the runner
+# leaves out inside the two trees it does walk is the table in
+# `Tarski/Test262/Plan.lean`.
 #
 # The checkout is `LAKATOS_TEST262` when it is set and `.test262`
 # otherwise, and the runner labels the table with the commit it is really
@@ -22,7 +23,7 @@
 set -eu
 cd "$(dirname "$0")/.."
 exec .lake/build/bin/tarski-test262 \
-  test/language test/built-ins test/intl402 \
+  test/language test/built-ins \
   --summary \
   --timeout "${TEST262_TIMEOUT_MS:-10000}" \
   --budget "${TEST262_BUDGET_MS:-14400000}" \

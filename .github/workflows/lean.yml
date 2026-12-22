@@ -32,8 +32,7 @@ jobs:
   # whose every changed path is documentation skips them; anything else,
   # and every push, schedule, or dispatch run, runs them all. The docs list
   # names paths one by one, so a path it does not name runs everything:
-  # `test262/failures.md` is read by a test and `test262/results.md` is
-  # written by `full-run`, so neither is here.
+  # `test262/results.md` is written by `full-run`, so it is not here.
   changes:
     name: Changed paths
     runs-on: ubuntu-latest
@@ -626,7 +625,7 @@ jobs:
             | "\(.key): \(.value.result), expected \($want)"')
           if [ -n "$bad" ]; then echo "$bad"; exit 1; fi
 
-  # The second tier: the whole of `language`, `built-ins`, and `intl402`,
+  # The second tier: the whole of `language` and `built-ins`,
   # weekly and on demand, writing `test262/results.{md,json}`. A
   # regression shows as a diff in those files on the next run rather than
   # as a red pull request. The slices, the per-test timeout, and the
@@ -698,7 +697,7 @@ jobs:
           git push --force origin HEAD:refs/heads/test262-results
           totals=$(jq -r '.totals | "\(.pass) pass, \(.fail) fail, \(.unsupported) unsupported, \(.timeout) timeout, \(.harnessError) harness-error, \(.notRun | add) not-run"' test262/results.json)
           cat > /tmp/test262-results-body.md <<BODY
-          The scheduled whole-suite run over \`test/language\`, \`test/built-ins\`, and \`test/intl402\`, at test262 \`$pin\`, from ${{ github.sha }}.
+          The scheduled whole-suite run over \`test/language\` and \`test/built-ins\`, at test262 \`$pin\`, from ${{ github.sha }}.
 
           Totals: $totals.
 

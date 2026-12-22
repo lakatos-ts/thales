@@ -94,18 +94,19 @@ describe("the committed files", () => {
     const pin = JSON.parse(read("pin.json")) as { commit: string };
     const summary = JSON.parse(read("results.json")) as Summary;
     expect(summary.test262).toEqual({ commit: pin.commit });
-    expect(summary.slices).toEqual([
-      "test/language",
-      "test/built-ins",
-      "test/intl402",
-    ]);
+    expect(summary.slices).toEqual(["test/language", "test/built-ins"]);
     expect(Object.keys(summary.skipped).sort()).toEqual([
+      "annex-b",
       "intl402",
+      "out-of-scope",
       "parse-negative",
       "resolution-negative",
     ]);
-    expect(summary.skipped.intl402).toBeGreaterThan(0);
-    expect(Object.keys(summary.directories)).not.toContain("test/intl402");
+    // What the runner leaves out is counted there and has no row here.
+    expect(summary.skipped["out-of-scope"]).toBeGreaterThan(0);
+    expect(Object.keys(summary.directories)).not.toContain(
+      "test/built-ins/Date",
+    );
     expect(summary.totals.unsupported).toBeGreaterThan(0);
   });
 

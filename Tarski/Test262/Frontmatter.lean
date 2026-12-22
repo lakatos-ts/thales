@@ -1,4 +1,4 @@
-/-! test262's YAML front matter, the three keys the runner reads.
+/-! test262's YAML front matter, the four keys the runner reads.
 
 The block is `/*---` … `---*/`. Nothing here is a YAML parser: the suite's
 front matter is a small regular subset — top-level keys at column 0, lists
@@ -17,13 +17,14 @@ structure Negative where
   type : String
 deriving Repr, BEq, Inhabited
 
-/-- The three front-matter keys that decide how a test is run. Absent and
-empty mean the same thing to every decision the runner makes. `features`
-is not read: what the runner leaves out, it leaves out by path
-(`Tarski/Test262/Plan.lean`). -/
+/-- The four front-matter keys that decide whether and how a test is run.
+Absent and empty mean the same thing to every decision the runner makes.
+`features` is read only to leave a test out (`outOfScope` in
+`Tarski/Test262/Plan.lean`). -/
 structure FrontMatter where
   includes : Array String := #[]
   flags : Array String := #[]
+  features : Array String := #[]
   negative : Option Negative := none
 deriving Repr, BEq, Inhabited
 
@@ -132,6 +133,7 @@ def parseFrontMatter (source : String) : FrontMatter := Id.run do
     let list := if value.isEmpty then blockList lines index else flowList value
     if name == "includes" then front := { front with includes := list }
     else if name == "flags" then front := { front with flags := list }
+    else if name == "features" then front := { front with features := list }
     else if name == "negative" then
       if let some n := negativeMap lines index then front := { front with negative := some n }
   return front

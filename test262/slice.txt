@@ -7,11 +7,10 @@
 # with `#` is a comment and a blank line is skipped; everything else is a
 # directory or a file the runner walks, in the order written.
 #
-# Annex B is out of scope: the runner skips `test/annexB/` and the five
-# legacy `Object.prototype` accessor directories under `test/built-ins/
-# Object/prototype` wherever a slice reaches them (`annexBPaths` in
-# `Tarski/Test262/Plan.lean`), as it skips `test/intl402/`. The
-# `failures.md` scope note says why.
+# What is out of scope the runner skips wherever a slice reaches it:
+# `test/intl402/`, Annex B (`annexBPaths`), and the features, harness
+# files, and directories in the `outOfScope` tables. Each list, with its reasons, is
+# in `Tarski/Test262/Plan.lean`.
 
 # The harness itself. It is assembled into every other test, so its own
 # row is the first thing a refusal shows up in.
@@ -93,9 +92,7 @@ test/built-ins/Object
 test/built-ins/Function
 
 # Template literals and object-literal members (#395). `object/dstr` and
-# `object/method-definition` come with `object` and stay mostly
-# unsupported: patterns are #394's, generators and `async` methods the
-# epic's.
+# `object/method-definition` come with `object`.
 test/language/expressions/template-literal
 test/language/expressions/tagged-template
 test/language/expressions/object
@@ -108,7 +105,6 @@ test/built-ins/JSON
 test/built-ins/Error
 test/built-ins/NativeErrors
 test/built-ins/AggregateError
-test/built-ins/SuppressedError
 test/built-ins/ThrowTypeError
 
 # The String built-ins and the wrapper (#391).
@@ -125,8 +121,7 @@ test/language/expressions/new
 test/built-ins/ArrayIteratorPrototype
 
 # The Array built-ins (#390), the four iterator members #394 added among
-# them. fromAsync is async and not run; the ES2023 members are the
-# follow-up's.
+# them.
 test/built-ins/Array
 
 # Super calls and super property references (#601), the class
