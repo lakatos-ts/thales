@@ -156,6 +156,7 @@ private def logicalOp (s : String) : DecodeM LogicalOp :=
   match s with
   | "&&" => pure .and
   | "||" => pure .or
+  | "??" => pure .coalesce
   | _ => throw (.unsupported s!"LogicalExpression {s}")
 
 private def binaryOp (s : String) : DecodeM BinaryOp :=
