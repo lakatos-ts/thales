@@ -152,3 +152,7 @@ test/language/expressions/delete
 # A computed reference refuses a null or undefined base before it converts
 # the key (#121).
 test/language/expressions/member-expression
+
+# Loose equality (#116).
+test/language/expressions/equals
+test/language/expressions/does-not-equals

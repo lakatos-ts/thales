@@ -179,6 +179,8 @@ private def binaryOp (s : String) : DecodeM BinaryOp :=
   | ">=" => pure .ge
   | "===" => pure .strictEq
   | "!==" => pure .strictNe
+  | "==" => pure .looseEq
+  | "!=" => pure .looseNe
   | "instanceof" => pure .instanceof
   | "in" => pure .«in»
   | _ => throw (.unsupported s!"BinaryExpression {s}")

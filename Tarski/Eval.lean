@@ -372,6 +372,42 @@ def strictEqValue : Value → Value → Bool
   | .sym _, .prim _ => false
   | .sym _, .obj _ => false
 
+/-- A Number against a primitive under `==`: IsLooselyEqual's rows with a
+Number on one side, which is where every conversion among primitives
+ends. A Number is IEEE equality, a String and a Boolean are their
+ToNumber, and `undefined` and `null` are equal to no number — `null == 0`
+is `false`, though ToNumber of `null` is 0. -/
+def looseEqNum (x : Float) : JsVal → Bool
+  | .num y => JsVal.strictEq (.num x) (.num y)
+  | .str s => JsVal.strictEq (.num x) (.num (toNumberPrim (.str s)))
+  | .bool b => JsVal.strictEq (.num x) (.num (toNumberPrim (.bool b)))
+  | .undef => false
+  | .null => false
+  | .bigint _ => false
+
+/-- IsLooselyEqual (7.2.13) on two primitives, where it is total and runs
+no user code. `null` and `undefined` equal each other and nothing else; a
+Boolean on either side is replaced by its ToNumber and the comparison
+starts again, which lands in `looseEqNum`; a Number and a String compare
+as numbers; and what is left is two operands of one type, which is `===`.
+BigInt is not a value of the model, so its rows fall to `===` too. -/
+def looseEqPrim : JsVal → JsVal → Bool
+  | .undef, .null => true
+  | .null, .undef => true
+  | .bool b, r => looseEqNum (toNumberPrim (.bool b)) r
+  | l, .bool b => looseEqNum (toNumberPrim (.bool b)) l
+  | .num x, r => looseEqNum x r
+  | l, .num y => looseEqNum y l
+  | l, r => JsVal.strictEq l r
+
+/-- IsLooselyEqual on two values neither of which is an object: the
+primitives' table, and for a Symbol identity — a Symbol is equal only to
+itself, and against a String or a Number the answer is `false`, not the
+TypeError its ToNumber would be. -/
+def looseEqValue : Value → Value → Bool
+  | .prim a, .prim b => looseEqPrim a b
+  | l, r => strictEqValue l r
+
 /-- SameValueZero (7.2.11): `===` but for NaN, which is equal to itself.
 `Array.prototype.includes` is the one member that asks. -/
 def sameValueZeroValue (a b : Value) : Bool :=
@@ -727,6 +763,8 @@ def applyBinary : BinaryOp → JsVal → JsVal → Value
     else .prim (.bool (decide (toNumberPrim r ≤ toNumberPrim l)))
   | .strictEq, l, r => .prim (.bool (strictEqValue (.prim l) (.prim r)))
   | .strictNe, l, r => .prim (.bool (!strictEqValue (.prim l) (.prim r)))
+  | .looseEq, l, r => .prim (.bool (looseEqPrim l r))
+  | .looseNe, l, r => .prim (.bool (!looseEqPrim l r))
   -- `evalExpr` answers `instanceof` and `in` before reaching here, as it
   -- answers `!` and `typeof` before `applyUnary`. Unlike those, these two
   -- arms cannot state their operator's meaning — one walks a prototype
@@ -735,6 +773,13 @@ def applyBinary : BinaryOp → JsVal → JsVal → Value
   -- instance of anything, and no primitive has a property.
   | .instanceof, _, _ => .prim (.bool false)
   | .«in», _, _ => .prim (.bool false)
+
+/-- Whether a value is `undefined` or `null`, the two an object is never
+loosely equal to and is not converted to find out. -/
+def isNullish : Value → Bool
+  | .prim .undef => true
+  | .prim .null => true
+  | _ => false
 
 /-- The two strict-equality operators, which answer on whole values:
 neither coerces, so an object operand is compared by identity and is
@@ -1764,6 +1809,8 @@ def evalExpr (env : Env) : Expr → EvalM Value
       | _ =>
         throwJsError .typeError
           s!"Cannot use 'in' operator to search for '{key}' in {formatValue r}"
+    | .looseEq => do pure (.prim (.bool (← looselyEqual l r)))
+    | .looseNe => do pure (.prim (.bool (!(← looselyEqual l r))))
     | _ =>
       if op.coerces then applyCoercing op l r
       else pure (applyStrict op l r)
@@ -2155,6 +2202,29 @@ def applyCoercing (op : BinaryOp) (l r : Value) : EvalM Value := do
   -- ToPrimitive never answers an object, so the last two arms cannot be
   -- reached; the message is the one a failed ToPrimitive would give.
   | _, _ => throwJsError .typeError "Cannot convert object to primitive value"
+  partial_fixpoint
+
+/-- IsLooselyEqual (7.2.13) on whole values. Two objects compare by
+identity and neither is converted; an object against `undefined` or
+`null` is `false`, again unconverted; an object against anything else is
+ToPrimitive under the **default** hint and the comparison starts again
+on the result, which `looseEqValue` finishes.
+
+At most one operand is ever converted — two objects never are — so there
+is no left-before-right order to keep between conversions. The
+specification converts a Boolean operand to a Number *before* the
+object's ToPrimitive; that step runs no user code, so doing it after, in
+`looseEqPrim`, is not observable. -/
+def looselyEqual (l r : Value) : EvalM Bool :=
+  match l, r with
+  | .obj a, .obj b => pure (a == b)
+  | .obj _, _ =>
+    if isNullish r then pure false
+    else do pure (looseEqValue (← toPrimitive .«default» l) r)
+  | _, .obj _ =>
+    if isNullish l then pure false
+    else do pure (looseEqValue l (← toPrimitive .«default» r))
+  | _, _ => pure (looseEqValue l r)
   partial_fixpoint
 
 /-- GetIterator (7.4.3) for the sync hint. `next` is read once, here,

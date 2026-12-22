@@ -220,10 +220,19 @@ private def classSlice : Program :=
 -- An operator inside a known node but outside the slice.
 #guard decode (script
     r#"{"type":"ExpressionStatement","expression":{
-        "type":"BinaryExpression","operator":"==",
+        "type":"BinaryExpression","operator":"<=>",
         "left":{"type":"Literal","value":1,"raw":"1"},
         "right":{"type":"Literal","value":1,"raw":"1"}}}"#)
-  == "unsupported: BinaryExpression =="
+  == "unsupported: BinaryExpression <=>"
+
+-- `==` and `!=` decode as the two loose-equality operators.
+#guard ["==", "!="].map (fun op => decode (script
+    (r#"{"type":"ExpressionStatement","expression":{
+        "type":"BinaryExpression","operator":""# ++ op ++ r#"",
+        "left":{"type":"Identifier","name":"n"},
+        "right":{"type":"Literal","value":1,"raw":"1"}}}"#)))
+  == ([.looseEq, .looseNe] : List BinaryOp).map fun op =>
+    toString (repr [Stmt.exprStmt (.binary op (.ident "n") (.numLit 1.0))])
 
 -- The shifts and the bitwise compound operators decode, each as the
 -- `BinaryOp` it applies.
