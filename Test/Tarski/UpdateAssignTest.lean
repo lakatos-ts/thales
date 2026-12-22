@@ -1,7 +1,8 @@
 import Tarski.Eval
 import Tarski.Format
 
-/-! `++`, `--`, compound assignment, and `void`.
+/-! `++`, `--`, compound assignment, and `void`; and the order a computed
+reference refuses a `null` base in, for every form that takes one.
 
 All three read a target and then write it, and what they share is the
 order they do it in. The target's *reference* is computed once — so a
@@ -311,6 +312,64 @@ private def baseProp : Target := .index (.ident "base") (.ident "prop")
     [.exprStmt (.compoundAssign .add baseProp (.call (.ident "expr") []))])
   == "uncaught: key"
 
+/-! ### The same order for a read, a call, a `delete`, and a plain assignment
+
+GetValue, `delete` (13.5.1.2), and PutValue all run ToObject on the base
+before ToPropertyKey on the key (#121). A plain assignment differs in one
+thing: the right side is evaluated first, PutValue being the last step. -/
+
+/-- `try { <e>; } catch (e) {} n;` — how many of the counting pieces ran. -/
+private def ranBeforeRefusal (base e : Expr) : String :=
+  outcome (nullBasePrelude base ++
+    [ .tryStmt [.exprStmt e] (some { param := none, body := [] }) none,
+      .exprStmt (.ident "n") ])
+
+private def baseRead : Expr := .index (.ident "base") (.ident "prop")
+private def baseCall : Expr := .call baseRead []
+private def baseDelete : Expr := .delete baseRead
+
+-- `base[prop];`, `base[prop]();`, `delete base[prop];` — the TypeError,
+-- not the key's throw, for a `null` base and for an `undefined` one.
+#guard [baseRead, baseCall, baseDelete].map
+    (fun e => outcome (nullBasePrelude .nullLit ++ [.exprStmt e]))
+  == List.replicate 3 "uncaught: TypeError: Cannot read properties of null"
+#guard [baseRead, baseCall, baseDelete].map
+    (fun e => outcome (nullBasePrelude .undefLit ++ [.exprStmt e]))
+  == List.replicate 3 "uncaught: TypeError: Cannot read properties of undefined"
+
+-- And the key's `toString` was never called.
+#guard [baseRead, baseCall, baseDelete].map (ranBeforeRefusal .nullLit)
+  == List.replicate 3 "0"
+#guard [baseRead, baseCall, baseDelete].map (ranBeforeRefusal .undefLit)
+  == List.replicate 3 "0"
+
+-- `base[prop] = 1;` — a write is refused as a write.
+#guard outcome (nullBasePrelude .nullLit ++ [.exprStmt (.assign baseProp (num 1.0))])
+  == "uncaught: TypeError: Cannot set properties of null"
+#guard outcome (nullBasePrelude .undefLit ++ [.exprStmt (.assign baseProp (num 1.0))])
+  == "uncaught: TypeError: Cannot set properties of undefined"
+#guard ranBeforeRefusal .nullLit (.assign baseProp (num 1.0)) == "0"
+#guard ranBeforeRefusal .undefLit (.assign baseProp (num 1.0)) == "0"
+
+-- `base[prop] = n++;` — the right side *is* evaluated before the refusal:
+-- it is the one piece that ran.
+#guard outcome (nullBasePrelude .nullLit ++
+    [.exprStmt (.assign baseProp (.update .inc false (.ident "n")))])
+  == "uncaught: TypeError: Cannot set properties of null"
+#guard ranBeforeRefusal .nullLit (.assign baseProp (.update .inc false (.ident "n"))) == "1"
+#guard ranBeforeRefusal .undefLit (.assign baseProp (.update .inc false (.ident "n"))) == "1"
+
+-- `base[prop] = expr();` — so a right side that throws wins over it.
+#guard outcome (nullBasePrelude .nullLit ++
+    [.exprStmt (.assign baseProp (.call (.ident "expr") []))])
+  == "uncaught: rhs"
+
+-- An object base still converts its key, and the key's throw is what the
+-- script sees.
+#guard [baseRead, baseCall, baseDelete, .assign baseProp (num 1.0)].map
+    (fun e => outcome (nullBasePrelude (.objectLit []) ++ [.exprStmt e]))
+  == List.replicate 4 "uncaught: key"
+
 /-- `let n = 0; const o = { p: 1 }; const k = { toString: function () {
 n++; return "p"; } };` — a key that counts its conversions. -/
 private def countingKey : List Stmt :=
@@ -332,6 +391,30 @@ private def countingKey : List Stmt :=
     [ .exprStmt (.compoundAssign .add (.index (.ident "o") (.ident "k")) (num 2.0)),
       .exprStmt (.member (.ident "o") "p") ])
   == "3"
+
+/-- `<e>; n;` over `countingKey`. -/
+private def conversions (e : Expr) : String :=
+  outcome (countingKey ++ [.exprStmt e, .exprStmt (.ident "n")])
+
+private def oK : Expr := .index (.ident "o") (.ident "k")
+
+-- `o[k]; n;`, `delete o[k]; n;`, `o[k] = 2; n;` — one conversion each.
+#guard conversions oK == "1"
+#guard conversions (.delete oK) == "1"
+#guard conversions (.assign (.index (.ident "o") (.ident "k")) (num 2.0)) == "1"
+
+-- `o[k] = 2; o.p;` — and the write landed on the property the key names.
+#guard outcome (countingKey ++
+    [ .exprStmt (.assign (.index (.ident "o") (.ident "k")) (num 2.0)),
+      .exprStmt (.member (.ident "o") "p") ])
+  == "2"
+
+-- `try { o[k](); } catch (e) {} n;` — a call converts it once as well,
+-- before finding that `o.p` is not a function.
+#guard outcome (countingKey ++
+    [ .tryStmt [.exprStmt (.call oK [])] (some { param := none, body := [] }) none,
+      .exprStmt (.ident "n") ])
+  == "1"
 
 -- `o[k]++; n;` — likewise for an update.
 #guard outcome (countingKey ++

@@ -699,6 +699,13 @@
    "notRun": {"raw": 0, "noStrict": 1, "module": 0, "budget": 0, "async": 0},
    "harnessError": 0,
    "fail": 2},
+  "test/language/expressions/member-expression":
+  {"unsupported": 0,
+   "timeout": 0,
+   "pass": 1,
+   "notRun": {"raw": 0, "noStrict": 0, "module": 0, "budget": 0, "async": 0},
+   "harnessError": 0,
+   "fail": 0},
   "test/language/expressions/logical-or":
   {"unsupported": 0,
    "timeout": 0,
