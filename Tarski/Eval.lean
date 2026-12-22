@@ -81,7 +81,9 @@ order. `BindMode` says how a leaf is *written* — `.init` is
 InitializeReferencedBinding on a cell instantiation allocated, `.var` and
 `.assign` are PutValue — and `LeafRef` is a leaf's reference evaluated
 **before** the value is stepped or read, which 13.15.5.4 and 13.15.5.5
-require of an assignment pattern and a binding pattern never needs.
+require of an assignment pattern and a binding pattern never needs. A
+computed member's key is evaluated then and carried as a *value*: its
+ToPropertyKey is PutValue's, so it runs at the write, after the read.
 
 `evalForOf` is ForIn/OfBodyEvaluation for `iterate`: the per-iteration
 binding is *inside* the `attempt`, because step 6.h closes the iterator
@@ -1106,17 +1108,27 @@ deriving Repr, DecidableEq, Inhabited
 written to it. 13.15.5.4 and 13.15.5.5 evaluate an assignment pattern's
 non-pattern target's reference before the property is read or the
 iterator is stepped, which is observable when the object expression has
-an effect. -/
+an effect.
+
+Evaluating a reference is not converting its key. `target[key]` evaluates
+`target` and `key` here, but ToPropertyKey on the key's value belongs to
+PutValue, which comes after the source has been read — so a computed
+leaf carries its key as a `Value` and `writeLeaf` converts it (#68). -/
 inductive LeafRef where
   /-- An `Identifier` leaf. -/
   | ident (name : String)
-  /-- A `MemberExpression` leaf, its base and key already evaluated. -/
+  /-- A `MemberExpression` leaf with a static key, its base evaluated. -/
   | prop (base : Value) (key : Key)
+  /-- A computed `MemberExpression` leaf: base and key both evaluated,
+  the key not yet a property key. -/
+  | propValue (base : Value) (key : Value)
   /-- A private-element leaf. -/
   | priv (base : Value) (name : String)
   /-- A `super` member leaf: the search starts at `parent`, the write
   goes to `receiver`. -/
   | superProp (parent : Option Ref) (receiver : Value) (key : Key)
+  /-- A computed `super` member leaf, its key likewise unconverted. -/
+  | superPropValue (parent : Option Ref) (receiver : Value) (key : Value)
 deriving Repr, Inhabited
 
 /-- CreateIterResultObject (7.4.14): an ordinary object with `value` and
@@ -2115,27 +2127,29 @@ def iteratorToList (ir : IteratorRecord) : EvalM (List Value) := do
 
 /-- A leaf target's reference, evaluated before the value it will be
 written. An `Identifier` has nothing to evaluate; a member's object —
-and a computed member's key — are evaluated here and once. -/
+and a computed member's key — are evaluated here and once. The key is
+left a value: converting it is `writeLeaf`'s, after the source is read. -/
 def evalLeafRef (env : Env) : Target → EvalM LeafRef
   | .ident n => pure (.ident n)
   | .member object name => do pure (.prop (← evalExpr env object) name)
   | .index object key => do
     let base ← evalExpr env object
     let k ← evalExpr env key
-    pure (.prop base (← toPropertyKey k))
+    pure (.propValue base k)
   | .privateMember object name => do pure (.priv (← evalExpr env object) name)
   | .superMember name => do
     let (parent, receiver) ← superBase env
     pure (.superProp parent receiver name)
   | .superIndex key => do
     let (parent, receiver, k) ← superRef env key
-    pure (.superProp parent receiver (← toPropertyKey k))
+    pure (.superPropValue parent receiver k)
   partial_fixpoint
 
 /-- Write one value through an already-evaluated leaf reference.
 `.init` ends a cell's dead zone, which is what a declaration, a
 parameter, a `catch` parameter, and a `for`-`of` declaration head do; the
-other two modes are PutValue. A missing cell under `.init` cannot happen —
+other two modes are PutValue, and PutValue is where a computed leaf's key
+becomes a property key. A missing cell under `.init` cannot happen —
 `allocNames` ran — and is `pure ()` as `initParams` has it. -/
 def writeLeaf (env : Env) (mode : BindMode) : LeafRef → Value → EvalM Unit
   | .ident n, v =>
@@ -2146,8 +2160,11 @@ def writeLeaf (env : Env) (mode : BindMode) : LeafRef → Value → EvalM Unit
       | none => pure ()
     | _ => putIdent env n v
   | .prop base key, v => setProp base key v
+  | .propValue base key, v => do setProp base (← toPropertyKey key) v
   | .priv base name, v => writePrivate env base name v
   | .superProp parent receiver key, v => superWrite parent receiver key v
+  | .superPropValue parent receiver key, v => do
+    superWrite parent receiver (← toPropertyKey key) v
   partial_fixpoint
 
 /-- One walk for both pattern families (14.3.3 and 13.15.5), `mode`
