@@ -814,10 +814,10 @@
   "test/language/expressions/compound-assignment":
   {"unsupported": 0,
    "timeout": 0,
-   "pass": 332,
+   "pass": 354,
    "notRun": {"raw": 0, "noStrict": 66, "module": 0, "budget": 0, "async": 0},
    "harnessError": 0,
-   "fail": 22},
+   "fail": 0},
   "test/language/expressions/coalesce":
   {"unsupported": 0,
    "timeout": 0,

@@ -254,6 +254,91 @@ private def binop (op : BinaryOp) (l r : Expr) : String := outcome [.exprStmt (.
       .exprStmt (.compoundAssign .add (.ident "c") (num 1.0)) ]
   == "uncaught: TypeError: Assignment to constant variable."
 
+/-! ## A computed target whose base is `null` or `undefined`
+
+13.15.2 reads the target before it evaluates the right side, and the
+read refuses a `null` or `undefined` base (ToObject) *before* it converts
+the key (ToPropertyKey). So in `base[prop] op= expr()` neither `prop`'s
+`toString` nor `expr` runs, and the script sees a TypeError (#114). `++`
+and `--` read their target the same way. -/
+
+/-- `const prop = { toString: function () { n++; throw "key"; } };` —
+a key whose conversion is visible twice over: it counts and it throws. -/
+private def throwingKey : Stmt :=
+  .varDecl .«const» [{ target := "prop", init := some (.objectLit
+    [.init "toString" (.funcExpr none []
+      [.exprStmt (.update .inc false (.ident "n")), .throwStmt (.strLit "key")])]) }]
+
+/-- `const expr = function () { n++; throw "rhs"; };` -/
+private def throwingRhs : Stmt :=
+  .varDecl .«const» [{ target := "expr", init := some (.funcExpr none []
+    [.exprStmt (.update .inc false (.ident "n")), .throwStmt (.strLit "rhs")]) }]
+
+/-- `let n = 0; const base = <base>;` and the two above. -/
+private def nullBasePrelude (base : Expr) : List Stmt :=
+  [ .varDecl .«let» [{ target := "n", init := some (num 0.0) }],
+    .varDecl .«const» [{ target := "base", init := some base }],
+    throwingKey, throwingRhs ]
+
+private def baseProp : Target := .index (.ident "base") (.ident "prop")
+
+-- `base[prop] += expr();` with a `null` base, then an `undefined` one:
+-- the TypeError, not the key's throw and not the right side's.
+#guard outcome (nullBasePrelude .nullLit ++
+    [.exprStmt (.compoundAssign .add baseProp (.call (.ident "expr") []))])
+  == "uncaught: TypeError: Cannot read properties of null"
+#guard outcome (nullBasePrelude .undefLit ++
+    [.exprStmt (.compoundAssign .add baseProp (.call (.ident "expr") []))])
+  == "uncaught: TypeError: Cannot read properties of undefined"
+
+-- `try { base[prop] ^= expr(); } catch (e) {} n;` — and neither ran.
+#guard outcome (nullBasePrelude .nullLit ++
+    [ .tryStmt
+        [.exprStmt (.compoundAssign .bitXor baseProp (.call (.ident "expr") []))]
+        (some { param := none, body := [] }) none,
+      .exprStmt (.ident "n") ])
+  == "0"
+
+-- `base[prop]++;` and `--base[prop];` — the same read, the same order.
+#guard outcome (nullBasePrelude .nullLit ++ [.exprStmt (.update .inc false baseProp)])
+  == "uncaught: TypeError: Cannot read properties of null"
+#guard outcome (nullBasePrelude .undefLit ++ [.exprStmt (.update .dec true baseProp)])
+  == "uncaught: TypeError: Cannot read properties of undefined"
+
+-- An object base still converts its key, and the key's throw is what the
+-- script sees: `const base = {}; base[prop] += expr();`.
+#guard outcome (nullBasePrelude (.objectLit []) ++
+    [.exprStmt (.compoundAssign .add baseProp (.call (.ident "expr") []))])
+  == "uncaught: key"
+
+/-- `let n = 0; const o = { p: 1 }; const k = { toString: function () {
+n++; return "p"; } };` — a key that counts its conversions. -/
+private def countingKey : List Stmt :=
+  [ .varDecl .«let» [{ target := "n", init := some (num 0.0) }],
+    .varDecl .«const» [{ target := "o", init := some (.objectLit [.init "p" (num 1.0)]) }],
+    .varDecl .«const» [{ target := "k", init := some (.objectLit
+      [.init "toString" (.funcExpr none []
+        [ .exprStmt (.update .inc false (.ident "n")),
+          .returnStmt (some (.strLit "p")) ])]) }] ]
+
+-- `o[k] += 2; n;` — one conversion serves the read and the write.
+#guard outcome (countingKey ++
+    [ .exprStmt (.compoundAssign .add (.index (.ident "o") (.ident "k")) (num 2.0)),
+      .exprStmt (.ident "n") ])
+  == "1"
+
+-- `o[k] += 2; o.p;` — and both went to the same property.
+#guard outcome (countingKey ++
+    [ .exprStmt (.compoundAssign .add (.index (.ident "o") (.ident "k")) (num 2.0)),
+      .exprStmt (.member (.ident "o") "p") ])
+  == "3"
+
+-- `o[k]++; n;` — likewise for an update.
+#guard outcome (countingKey ++
+    [ .exprStmt (.update .inc false (.index (.ident "o") (.ident "k"))),
+      .exprStmt (.ident "n") ])
+  == "1"
+
 /-! ## `void` and the empty statement -/
 
 -- `void 0 === undefined;`

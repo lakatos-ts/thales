@@ -187,6 +187,7 @@ new refusal is written against a list rather than invented.
 | calling a non-function                             | `TypeError`      | `not a function`                                             |
 | `new` on anything without `[[Construct]]`          | `TypeError`      | `not a constructor`                                          |
 | a property read on `undefined` or `null`           | `TypeError`      | `Cannot read properties of {undefined|null} (reading '{key}')` |
+| the same, refused before the key is converted      | `TypeError`      | `Cannot read properties of {undefined|null}`                 |
 | a property write on a primitive                    | `TypeError`      | `Cannot set properties of {base} (setting '{key}')`          |
 | ToPrimitive with no primitive to give              | `TypeError`      | `Cannot convert object to primitive value`                   |
 | `instanceof` a non-callable                        | `TypeError`      | `Right-hand side of 'instanceof' is not callable`            |
@@ -1166,6 +1167,21 @@ def nameOf (v : Value) : EvalM String := do
     | some (.prim (.str s)) => pure s.toStringLossy
     | _ => pure ""
 
+/-- The refusal a property reference makes of a `null` or `undefined`
+base when it is read, for the sites that hold the key still as a *value*.
+GetValue (6.2.5.5) runs ToObject on the base before ToPropertyKey on the
+key, so a base that is refused is refused with the key unconverted — its
+`toString` never runs — which is why the message cannot name the key as
+`getProp`'s does. Every other base passes, and the caller converts the
+key and reads.
+
+Outside the fixpoint block: it only throws. -/
+def requireReadableBase (base : Value) : EvalM Unit :=
+  match base with
+  | .prim .undef => throwJsError .typeError "Cannot read properties of undefined"
+  | .prim .null => throwJsError .typeError "Cannot read properties of null"
+  | _ => pure ()
+
 /-- ToObject (7.1.18) on a value, shared by the `Object` natives and by
 `Object.prototype`'s methods. A Number, a Boolean, or a String gets a
 fresh wrapper; a bigint is still the refusal #392 removes.
@@ -1873,7 +1889,10 @@ def evalExpr (env : Env) : Expr → EvalM Value
     -- once and read, then the right operand, then the operator, then the
     -- write. So `let x = 1; x += (x = 2)` is 3 — the left read happened
     -- before the right side moved it — and `o[k()].p += 1` calls `k`
-    -- once.
+    -- once. Reading a computed target refuses a `null` or `undefined`
+    -- base before it converts the key, so `null[k] += f()` is a TypeError
+    -- that runs neither `k`'s `toString` nor `f` (#114); the one
+    -- conversion then serves the read and the write.
     match target with
     | .ident name => do
       let l ← evalExpr env (.ident name)
@@ -1890,7 +1909,9 @@ def evalExpr (env : Env) : Expr → EvalM Value
       pure result
     | .index object key => do
       let base ← evalExpr env object
-      let k ← toPropertyKey (← evalExpr env key)
+      let kv ← evalExpr env key
+      requireReadableBase base
+      let k ← toPropertyKey kv
       let l ← getProp base k
       let r ← evalExpr env value
       let result ← applyCoercing op l r
@@ -1919,7 +1940,9 @@ def evalExpr (env : Env) : Expr → EvalM Value
       superWrite parent receiver k result
       pure result
   | .update op isPrefix target =>
-    -- 13.4.2–13.4.5: read the reference, ToNumeric it, step it, write it
+    -- 13.4.2–13.4.5: read the reference (a computed target's base is
+    -- refused before its key is converted, as compound assignment's is),
+    -- ToNumeric it, step it, write it
     -- back, and answer the new number for the prefix form and the old one
     -- for the postfix form. BigInt is outside the slice, so ToNumeric is
     -- ToNumber and the arithmetic is the library's binary64.
@@ -1937,7 +1960,9 @@ def evalExpr (env : Env) : Expr → EvalM Value
       pure (.prim (.num (if isPrefix then stepped else old)))
     | .index object key => do
       let base ← evalExpr env object
-      let k ← toPropertyKey (← evalExpr env key)
+      let kv ← evalExpr env key
+      requireReadableBase base
+      let k ← toPropertyKey kv
       let old ← toNumberValue (← getProp base k)
       let stepped := op.step old
       setProp base k (.prim (.num stepped))
