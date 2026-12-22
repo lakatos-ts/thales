@@ -182,10 +182,10 @@ private def binaryOp (s : String) : DecodeM BinaryOp :=
   | "in" => pure .«in»
   | _ => throw (.unsupported s!"BinaryExpression {s}")
 
-/-- The eleven compound assignment operators the evaluator takes, as the
-`BinaryOp` each applies. Every other spelling ESTree admits is refused
-under its own name: `**=` is not mapped onto `BinaryOp.exponent` yet, and
-`&&=`, `||=`, `??=` short-circuit rather than apply an operator at all. -/
+/-- The twelve compound assignment operators the evaluator takes, as the
+`BinaryOp` each applies. The other three ESTree admits are refused under
+their own names: `&&=`, `||=`, `??=` short-circuit rather than apply an
+operator at all. -/
 private def compoundOp (s : String) : DecodeM BinaryOp :=
   match s with
   | "+=" => pure .add
@@ -193,6 +193,7 @@ private def compoundOp (s : String) : DecodeM BinaryOp :=
   | "*=" => pure .mul
   | "/=" => pure .div
   | "%=" => pure .rem
+  | "**=" => pure .exponent
   | "<<=" => pure .shl
   | ">>=" => pure .sar
   | ">>>=" => pure .shr

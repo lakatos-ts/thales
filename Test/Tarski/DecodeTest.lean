@@ -225,8 +225,8 @@ private def classSlice : Program :=
         "right":{"type":"Literal","value":1,"raw":"1"}}}"#)
   == "unsupported: BinaryExpression =="
 
--- The five arithmetic compound operators, the three shifts, and the three
--- bitwise ones decode, each as the `BinaryOp` it applies.
+-- The shifts and the bitwise compound operators decode, each as the
+-- `BinaryOp` it applies.
 #guard ["<<=", ">>=", ">>>=", "&=", "|=", "^="].map (fun op => decode (script
     (r#"{"type":"ExpressionStatement","expression":{
         "type":"AssignmentExpression","operator":""# ++ op ++ r#"",
@@ -244,15 +244,16 @@ private def classSlice : Program :=
   == ([.shl, .sar, .shr, .bitAnd, .bitOr, .bitXor] : List BinaryOp).map fun op =>
     toString (repr [Stmt.exprStmt (.binary op (.ident "n") (.numLit 1.0))])
 
--- Every other compound spelling names itself, because none of them has an
--- operator the evaluator can delegate to.
+-- `**=` is `**` applied in place, as the other arithmetic ones are.
 #guard decode (script
     r#"{"type":"ExpressionStatement","expression":{
         "type":"AssignmentExpression","operator":"**=",
         "left":{"type":"Identifier","name":"n"},
         "right":{"type":"Literal","value":1,"raw":"1"}}}"#)
-  == "unsupported: AssignmentExpression **="
+  == toString (repr [Stmt.exprStmt (.compoundAssign .exponent (.ident "n") (.numLit 1.0))])
 
+-- A logical assignment names itself: it short-circuits, so it has no
+-- operator the evaluator can delegate to.
 #guard decode (script
     r#"{"type":"ExpressionStatement","expression":{
         "type":"AssignmentExpression","operator":"&&=",

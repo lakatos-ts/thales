@@ -313,12 +313,11 @@ inductive Expr where
   | arrow (params : List Param) (body : ArrowBody)
   /-- ESTree `AssignmentExpression` with `operator: "="`. -/
   | assign (target : Target) (value : Expr)
-  /-- ESTree `AssignmentExpression` with one of the five arithmetic
-  compound operators, `+= -= *= /= %=`, the three shifts, `<<= >>= >>>=`,
-  or the three bitwise ones, `&= |= ^=`, carried here as the `BinaryOp`
-  they apply. The decoder refuses every other compound spelling by name:
-  `**=` is not mapped onto `BinaryOp.exponent` yet, and the logical
-  assignments short-circuit, which is a later slice. -/
+  /-- ESTree `AssignmentExpression` with one of the six arithmetic
+  compound operators, `+= -= *= /= %= **=`, the three shifts,
+  `<<= >>= >>>=`, or the three bitwise ones, `&= |= ^=`, carried here as
+  the `BinaryOp` they apply. The decoder refuses the logical assignments
+  by name: they short-circuit, which is a later slice. -/
   | compoundAssign (op : BinaryOp) (target : Target) (value : Expr)
   /-- ESTree `UpdateExpression`. `isPrefix` is ESTree's `prefix`: the
   prefix form answers the new number, the postfix form the old one, and

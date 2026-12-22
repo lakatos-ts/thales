@@ -143,6 +143,7 @@ private def compound (op : BinaryOp) (start amount : Float) : String :=
 #guard compound .mul 2.0 3.0 == "6"
 #guard compound .div 6.0 2.0 == "3"
 #guard compound .rem 6.0 4.0 == "2"
+#guard compound .exponent 2.0 10.0 == "1024"
 #guard compound .shl 1.0 4.0 == "16"
 #guard compound .sar (-16.0) 2.0 == "-4"
 #guard compound .shr (-1.0) 28.0 == "15"
@@ -214,6 +215,38 @@ private def binop (op : BinaryOp) (l r : Expr) : String := outcome [.exprStmt (.
       .exprStmt (.compoundAssign .add (.member (.ident "o") "n") (num 2.0)),
       .exprStmt (.member (.ident "o") "n") ]
   == "3"
+
+-- `let x = 2; x **= 10; x;` — `**=` is `**`, written back.
+#guard outcome
+    [ letX (num 2.0),
+      .exprStmt (.compoundAssign .exponent (.ident "x") (num 10.0)),
+      .exprStmt x ]
+  == "1024"
+
+-- `const o = { n: 3 }; o.n **= 2; o.n;`
+#guard outcome
+    [ .varDecl .«const» [{ target := "o", init := some (.objectLit [.init "n" (num 3.0)]) }],
+      .exprStmt (.compoundAssign .exponent (.member (.ident "o") "n") (num 2.0)),
+      .exprStmt (.member (.ident "o") "n") ]
+  == "9"
+
+-- `const xs = [3, 5]; let i = 0; xs[i++] **= 2; i + ":" + xs[0] + ":" + xs[1];`
+-- — on a computed member, with the key evaluated once.
+#guard outcome
+    [ .varDecl .«const» [{ target := "xs", init := some (.arrayLit [num 3.0, num 5.0]) }],
+      .varDecl .«let» [{ target := "i", init := some (num 0.0) }],
+      .exprStmt
+        (.compoundAssign .exponent
+          (.index (.ident "xs") (.update .inc false (.ident "i"))) (num 2.0)),
+      .exprStmt
+        (.binary .add
+          (.binary .add
+            (.binary .add
+              (.binary .add (.ident "i") (.strLit ":"))
+              (.index (.ident "xs") (num 0.0)))
+            (.strLit ":"))
+          (.index (.ident "xs") (num 1.0))) ]
+  == "1:9:5"
 
 -- `const c = 1; c += 1;` — the same `const` refusal.
 #guard outcome

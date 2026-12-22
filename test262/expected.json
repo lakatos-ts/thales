@@ -812,9 +812,9 @@
    "harnessError": 0,
    "fail": 1},
   "test/language/expressions/compound-assignment":
-  {"unsupported": 4,
+  {"unsupported": 0,
    "timeout": 0,
-   "pass": 328,
+   "pass": 332,
    "notRun": {"raw": 0, "noStrict": 66, "module": 0, "budget": 0, "async": 0},
    "harnessError": 0,
    "fail": 22},
