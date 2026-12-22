@@ -259,6 +259,94 @@ private def loggingGetter : Expr :=
         joinLog ])
   == "ref,get"
 
+/-! ## A computed leaf's key is converted at the write
+
+Evaluating `target[key]` as a reference evaluates `target` and `key` and
+stops there: ToPropertyKey on the key is PutValue's, so the key's
+`toString` runs *after* the source is read or the iterator stepped (#68). -/
+
+/-- `const k = { toString() { log.push("key"); return "q"; } };` -/
+private def loggingKey : Stmt :=
+  «let» "k" (.objectLit
+    [.method .method "toString" [] [logPush "key", .returnStmt (some (.strLit "q"))]])
+
+/-- `base()[k]` as a leaf. -/
+private def computedLeaf : Pattern :=
+  .target (.index (.call (.ident "base") []) (.ident "k"))
+
+/-- The log of `<pattern> = <src>` over `logging` and `loggingKey`. -/
+private def keyOrder (p : Pattern) (src : Expr) : String :=
+  outcome
+    (logging ++
+      [ loggingKey, «let» "src" src,
+        .exprStmt (.assignPattern p (.ident "src")),
+        joinLog ])
+
+-- `({ a: base()[k] } = src);` — the issue's order: the reference, the
+-- source's getter, and only then the key's conversion.
+#guard keyOrder (.object [propAs "a" computedLeaf] none) loggingGetter == "ref,get,key"
+
+-- `[base()[k]] = src;` — the iterator is stepped before it too.
+#guard keyOrder (.array [el computedLeaf] none) loggingIterable == "ref,next,key"
+
+-- `({ ...base()[k] } = src);` — the rest's properties are copied first.
+#guard outcome
+    (logging ++
+      [ loggingKey, «let» "src" loggingGetter,
+        .exprStmt (.assignPattern
+          (.object [] (some (.index (.call (.ident "base") []) (.ident "k")))) (.ident "src")),
+        joinLog ])
+  == "ref,get,key"
+
+-- `({ a: base()[k] = dflt() } = src);` with `src.a` undefined — the
+-- default is evaluated before the write as well.
+#guard outcome
+    (logging ++
+      [ loggingKey,
+        .funcDecl "dflt" [] [logPush "default", .returnStmt (some (num 5.0))],
+        «let» "src" (.objectLit [.method .getter "a" [] [logPush "get"]]),
+        .exprStmt (.assignPattern
+          (.object [propD "a" computedLeaf (.call (.ident "dflt") [])] none) (.ident "src")),
+        joinLog ])
+  == "ref,get,default,key"
+
+-- The write lands on the property the key names: `o.q` afterwards.
+#guard outcome
+    (logging ++
+      [ loggingKey, «let» "src" loggingGetter,
+        .exprStmt (.assignPattern (.object [propAs "a" computedLeaf] none) (.ident "src")),
+        .exprStmt (.member (.ident "o") "q") ])
+  == "1"
+
+-- `[base()[k], base()[k]] = [1, 2];` — each leaf converts its key once.
+#guard keyOrder (.array [el computedLeaf, el computedLeaf] none) (.arrayLit [num 1.0, num 2.0])
+  == "ref,key,ref,key"
+
+/-- `class B { put(src) { ({ a: super[k] } = src); return this.q; } }` -/
+private def superLeafClass : Stmt :=
+  .classDecl "B"
+    { name := some "B", superClass := none,
+      elements :=
+        [ .method .method false "put" ["src"]
+            [ .exprStmt (.assignPattern
+                (.object [propAs "a" (.target (.superIndex (.ident "k")))] none) (.ident "src")),
+              .returnStmt (some (.member .this "q")) ] ] }
+
+-- A computed `super` leaf is the same: the getter, then the key.
+#guard outcome
+    (logging ++
+      [ loggingKey, superLeafClass,
+        .exprStmt (.call (.member (.new (.ident "B") []) "put") [loggingGetter]),
+        joinLog ])
+  == "get,key"
+
+-- And its write goes to the receiver: `new B().put(src)` answers `this.q`.
+#guard outcome
+    (logging ++
+      [ loggingKey, superLeafClass,
+        .exprStmt (.call (.member (.new (.ident "B") []) "put") [loggingGetter]) ])
+  == "1"
+
 /-! ## The refusals -/
 
 #guard outcome [bind (.array [elD "a" (.ident "a")] none) (.arrayLit [])]
