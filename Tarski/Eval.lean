@@ -1716,6 +1716,10 @@ def evalExpr (env : Env) : Expr → EvalM Value
     match op with
     | .and => if toBooleanPrim l then evalExpr env right else pure l
     | .or => if toBooleanPrim l then pure l else evalExpr env right
+    | .coalesce =>
+      match l with
+      | .prim .undef | .prim .null => evalExpr env right
+      | _ => pure l
   | .cond test consequent alternate => do
     let t ← evalExpr env test
     if toBooleanPrim t then evalExpr env consequent else evalExpr env alternate
