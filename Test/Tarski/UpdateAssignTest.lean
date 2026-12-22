@@ -1,8 +1,9 @@
 import Tarski.Eval
 import Tarski.Format
 
-/-! `++`, `--`, compound assignment, and `void`; and the order a computed
-reference refuses a `null` base in, for every form that takes one.
+/-! `++`, `--`, compound assignment, logical assignment, and `void`; and the
+order a computed reference refuses a `null` base in, for every form that
+takes one.
 
 All three read a target and then write it, and what they share is the
 order they do it in. The target's *reference* is computed once — so a
@@ -12,7 +13,11 @@ and `const` checks a plain assignment does.
 
 `++` and `--` coerce with ToNumeric, so `true++` is 2 and a missing
 property steps to NaN. Compound assignment does not coerce to a number
-first: `+=` is `+`, so a string operand concatenates. -/
+first: `+=` is `+`, so a string operand concatenates.
+
+The logical assignments share the read and nothing after it: when the
+operator's test on the value read does not ask for the right side, that
+side does not run and no write happens at all. -/
 
 open Tarski
 
@@ -421,6 +426,175 @@ private def oK : Expr := .index (.ident "o") (.ident "k")
     [ .exprStmt (.update .inc false (.index (.ident "o") (.ident "k"))),
       .exprStmt (.ident "n") ])
   == "1"
+
+/-! ## The logical assignments
+
+`&&=` goes on when the target is truthy, `||=` when it is falsy, `??=`
+when it is `null` or `undefined`. -/
+
+/-- `let x = <start>; (x <op>= <value>) + ":" + x;` — the expression's
+value and what the binding holds afterwards. -/
+private def logical (op : LogicalOp) (start value : Expr) : String :=
+  outcome
+    [ letX start,
+      .exprStmt
+        (.binary .add
+          (.binary .add (.logicalAssign op (.ident "x") value) (.strLit ":")) x) ]
+
+-- The test passes: the right side is written and is the value.
+#guard logical .and (num 1.0) (num 2.0) == "2:2"
+#guard logical .or (num 0.0) (num 2.0) == "2:2"
+#guard logical .coalesce .nullLit (num 2.0) == "2:2"
+#guard logical .coalesce .undefLit (num 2.0) == "2:2"
+
+-- The test fails: the old value is the answer, and the right side — an
+-- undeclared name, which would throw — is never evaluated.
+#guard logical .and (num 0.0) (.ident "undeclared") == "0:0"
+#guard logical .or (num 1.0) (.ident "undeclared") == "1:1"
+#guard logical .coalesce (num 0.0) (.ident "undeclared") == "0:0"
+
+-- `??=` is not `||=`: the falsy values that are not nullish stay put.
+#guard logical .coalesce (.strLit "") (num 2.0) == ":"
+#guard logical .coalesce (.boolLit false) (num 2.0) == "false:false"
+
+-- And where the test passes the right side does run.
+#guard logical .coalesce .nullLit (.ident "undeclared")
+  == "uncaught: ReferenceError: undeclared is not defined"
+
+/-- `const c = <start>; c <op>= 2;` -/
+private def logicalConst (op : LogicalOp) (start : Expr) : String :=
+  outcome
+    [ .varDecl .«const» [{ target := "c", init := some start }],
+      .exprStmt (.logicalAssign op (.ident "c") (num 2.0)) ]
+
+-- A `const` whose test fails is never written, so it does not throw.
+#guard logicalConst .and (num 0.0) == "0"
+#guard logicalConst .or (num 1.0) == "1"
+#guard logicalConst .coalesce (num 1.0) == "1"
+
+-- One whose test passes is refused as any assignment to it is.
+#guard logicalConst .and (num 1.0) == "uncaught: TypeError: Assignment to constant variable."
+#guard logicalConst .or (num 0.0) == "uncaught: TypeError: Assignment to constant variable."
+#guard logicalConst .coalesce .nullLit
+  == "uncaught: TypeError: Assignment to constant variable."
+
+-- `{ x ??= 1; let x; }` — the read comes first, so the dead zone is
+-- reported whatever the operator would have decided.
+#guard outcome
+    [.block [.exprStmt (.logicalAssign .coalesce (.ident "x") (num 1.0)), letX (num 1.0)]]
+  == "uncaught: ReferenceError: Cannot access 'x' before initialization"
+
+/-- `let n = 0; const o = { get a() { return <got>; }, set a(v) { n += 1; } };`
+`o.a <op>= 2; n;` — how many times the setter ran. -/
+private def setterCalls (op : LogicalOp) (got : Expr) : String :=
+  outcome
+    [ .varDecl .«let» [{ target := "n", init := some (num 0.0) }],
+      .varDecl .«const»
+        [ { target := "o",
+            init := some (.objectLit
+              [ .method .getter "a" [] [.returnStmt (some got)],
+                .method .setter "a" ["v"]
+                  [.exprStmt (.compoundAssign .add (.ident "n") (num 1.0))] ]) } ],
+      .exprStmt (.logicalAssign op (.member (.ident "o") "a") (num 2.0)),
+      .exprStmt (.ident "n") ]
+
+-- The setter is not called when the test fails, and is called once when
+-- it passes.
+#guard setterCalls .and (num 0.0) == "0"
+#guard setterCalls .or (num 1.0) == "0"
+#guard setterCalls .coalesce (num 1.0) == "0"
+#guard setterCalls .and (num 1.0) == "1"
+#guard setterCalls .or (num 0.0) == "1"
+#guard setterCalls .coalesce .nullLit == "1"
+
+/-- `const o = { get a() { return 1; } }; o.a <op>= 2;` — a property
+that cannot be written. -/
+private def getterOnly (op : LogicalOp) : String :=
+  outcome
+    [ .varDecl .«const»
+        [ { target := "o",
+            init := some (.objectLit
+              [.method .getter "a" [] [.returnStmt (some (num 1.0))]]) } ],
+      .exprStmt (.logicalAssign op (.member (.ident "o") "a") (num 2.0)) ]
+
+-- No write, no refusal; a write is refused as a plain one is.
+#guard getterOnly .or == "1"
+#guard getterOnly .coalesce == "1"
+#guard getterOnly .and
+  == "uncaught: TypeError: Cannot set property a of #<Object> which has only a getter"
+
+-- `const o = {}; o.p ??= 5; o.p ??= 6; o.p;` — a missing property reads
+-- `undefined`, so the first writes and the second does not.
+#guard outcome
+    [ .varDecl .«const» [{ target := "o", init := some (.objectLit []) }],
+      .exprStmt (.logicalAssign .coalesce (.member (.ident "o") "p") (num 5.0)),
+      .exprStmt (.logicalAssign .coalesce (.member (.ident "o") "p") (num 6.0)),
+      .exprStmt (.member (.ident "o") "p") ]
+  == "5"
+
+/-- `const xs = [<first>, 5]; let i = 0; xs[i++] <op>= 7;`
+`i + ":" + xs[0] + ":" + xs[1];` -/
+private def logicalIndexed (op : LogicalOp) (first : Expr) : String :=
+  outcome
+    [ .varDecl .«const» [{ target := "xs", init := some (.arrayLit [first, num 5.0]) }],
+      .varDecl .«let» [{ target := "i", init := some (num 0.0) }],
+      .exprStmt
+        (.logicalAssign op (.index (.ident "xs") (.update .inc false (.ident "i"))) (num 7.0)),
+      .exprStmt
+        (.binary .add
+          (.binary .add
+            (.binary .add
+              (.binary .add (.ident "i") (.strLit ":"))
+              (.index (.ident "xs") (num 0.0)))
+            (.strLit ":"))
+          (.index (.ident "xs") (num 1.0))) ]
+
+-- The computed key is evaluated once whether or not the write happens.
+#guard logicalIndexed .and (num 3.0) == "1:7:5"
+#guard logicalIndexed .or (num 0.0) == "1:7:5"
+#guard logicalIndexed .coalesce .nullLit == "1:7:5"
+#guard logicalIndexed .and (num 0.0) == "1:0:5"
+#guard logicalIndexed .or (num 3.0) == "1:3:5"
+#guard logicalIndexed .coalesce (num 3.0) == "1:3:5"
+
+/-- `let f = <start>; f <op>= <value>; f.name;` -/
+private def namedBy (op : LogicalOp) (start value : Expr) : String :=
+  outcome
+    [ .varDecl .«let» [{ target := "f", init := some start }],
+      .exprStmt (.logicalAssign op (.ident "f") value),
+      .exprStmt (.member (.ident "f") "name") ]
+
+-- NamedEvaluation: an anonymous function, arrow, or class assigned
+-- through each operator to an identifier is named after it.
+#guard namedBy .coalesce .undefLit (.funcExpr none [] []) == "f"
+#guard namedBy .or (num 0.0) (.funcExpr none [] []) == "f"
+#guard namedBy .and (num 1.0) (.funcExpr none [] []) == "f"
+#guard namedBy .coalesce .nullLit (.arrow [] (.expr (num 1.0))) == "f"
+#guard namedBy .or (num 0.0) (.arrow [] (.expr (num 1.0))) == "f"
+#guard namedBy .and (num 1.0) (.arrow [] (.expr (num 1.0))) == "f"
+#guard namedBy .coalesce .nullLit
+    (.classExpr { name := none, superClass := none, elements := [] }) == "f"
+
+-- A function with a name of its own keeps it.
+#guard namedBy .coalesce .nullLit (.funcExpr (some "g") [] []) == "g"
+
+-- `const o = {}; o.p ??= function () {}; o.p.name;` — only an identifier
+-- target names: a member target leaves the function anonymous.
+#guard outcome
+    [ .varDecl .«const» [{ target := "o", init := some (.objectLit []) }],
+      .exprStmt (.logicalAssign .coalesce (.member (.ident "o") "p") (.funcExpr none [] [])),
+      .exprStmt (.member (.member (.ident "o") "p") "name") ]
+  == ""
+
+-- `base[prop] ??= expr();` with a `null` or `undefined` base: the read
+-- refuses the base before the key is converted, as compound assignment's
+-- does, so neither `prop`'s `toString` nor `expr` runs.
+#guard [LogicalOp.and, .or, .coalesce].map (fun op => outcome (nullBasePrelude .nullLit ++
+    [.exprStmt (.logicalAssign op baseProp (.call (.ident "expr") []))]))
+  == List.replicate 3 "uncaught: TypeError: Cannot read properties of null"
+#guard outcome (nullBasePrelude .undefLit ++
+    [.exprStmt (.logicalAssign .coalesce baseProp (.call (.ident "expr") []))])
+  == "uncaught: TypeError: Cannot read properties of undefined"
 
 /-! ## `void` and the empty statement -/
 

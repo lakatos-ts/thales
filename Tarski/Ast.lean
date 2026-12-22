@@ -325,9 +325,16 @@ inductive Expr where
   /-- ESTree `AssignmentExpression` with one of the six arithmetic
   compound operators, `+= -= *= /= %= **=`, the three shifts,
   `<<= >>= >>>=`, or the three bitwise ones, `&= |= ^=`, carried here as
-  the `BinaryOp` they apply. The decoder refuses the logical assignments
-  by name: they short-circuit, which is a later slice. -/
+  the `BinaryOp` they apply. It always evaluates the right side and always
+  writes, which is what the logical assignments do not. -/
   | compoundAssign (op : BinaryOp) (target : Target) (value : Expr)
+  /-- ESTree `AssignmentExpression` with `&&=`, `||=`, or `??=` (13.15.2),
+  carried as the `LogicalOp` whose test it makes. The target is read, and
+  only when the test on that value asks for the right operand is it
+  evaluated and written back; otherwise nothing is written at all, so a
+  setter is not called and a `const` does not throw, and the value is the
+  one that was read. -/
+  | logicalAssign (op : LogicalOp) (target : Target) (value : Expr)
   /-- ESTree `UpdateExpression`. `isPrefix` is ESTree's `prefix`: the
   prefix form answers the new number, the postfix form the old one, and
   both coerce the target's value with ToNumber before stepping it. -/
