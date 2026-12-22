@@ -321,8 +321,8 @@ def tsPow (base exponent : Float) : Float :=
 The two abstract operations that turn a Number into an integer, which every
 built-in taking a count or a width goes through. `Number.prototype.toString`,
 `toFixed`, `toExponential`, and `toPrecision` take their argument through
-ToIntegerOrInfinity; `parseInt`'s radix goes through ToInt32, and so will the
-bitwise operators when they land (GitHub #383).
+ToIntegerOrInfinity; `parseInt`'s radix goes through ToInt32, and so do the
+bitwise and shift operators below.
 
 Both are built on `natOfIntegral` over the truncation, so the magnitude is
 exact at every size — `1e20` is a hundred quintillion, not a rounded double —
@@ -399,6 +399,60 @@ however large the operands, and the result is an integer in
 def tsImul (x y : Float) : Float :=
   let p := (tsToUint32 x * tsToUint32 y) % 4294967296
   numberOfInt (if p ≥ 2147483648 then (p : Int) - 4294967296 else p)
+
+/-! ## The bitwise and shift operators
+
+`Number::leftShift` through `Number::bitwiseOR` (6.1.6.1.9 to 6.1.6.1.19) and
+`Number::bitwiseNOT` (6.1.6.1.2). Each converts its operands with ToInt32 or
+ToUint32 and works on the 32-bit word, so the arithmetic here is on `Nat`
+and `Int`: exact, and every step one `decide` evaluates. No result is `-0`
+or a NaN, since each is an integer widened by `numberOfInt`. -/
+
+/-- A 32-bit word read as two's complement: `[0, 2^32)` onto `[-2^31, 2^31)`.
+The argument is reduced first, so any natural number is a word. -/
+def signedOfWord (w : Nat) : Int :=
+  let bits := w % 4294967296
+  if bits ≥ 2147483648 then (bits : Int) - 4294967296 else bits
+
+/-- A shift count, 6.1.6.1.9 step 3: ToUint32 of the right operand, modulo
+32, so `1 << 32` is `1` and `1 << -1` is `1 << 31`. -/
+def shiftCount (y : Float) : Nat := tsToUint32 y % 32
+
+/-- `x << y`, Number::leftShift. The low 32 bits of the product, read
+signed; ToInt32 and ToUint32 of `x` have the same low bits, so the word is
+taken unsigned and nothing is lost to a negative left operand. -/
+def tsShl (x y : Float) : Float :=
+  numberOfInt (signedOfWord (tsToUint32 x * 2 ^ shiftCount y))
+
+/-- `x >> y`, Number::signedRightShift: sign-propagating, which on the
+integer is division rounding toward negative infinity, so `-1 >> 1` is
+`-1`. -/
+def tsSar (x y : Float) : Float :=
+  numberOfInt (Int.fdiv (tsToInt32 x) (2 ^ shiftCount y))
+
+/-- `x >>> y`, Number::unsignedRightShift: zero-filling, so the left operand
+is read unsigned and the result is in `[0, 2^32)`. `-1 >>> 0` is
+`4294967295`. -/
+def tsShr (x y : Float) : Float :=
+  numberOfInt (tsToUint32 x / 2 ^ shiftCount y : Nat)
+
+/-- `x & y`, Number::bitwiseAND. NumberBitwiseOp reads both operands with
+ToInt32 and the result signed; the bits are the unsigned word's. -/
+def tsBitAnd (x y : Float) : Float :=
+  numberOfInt (signedOfWord (tsToUint32 x &&& tsToUint32 y))
+
+/-- `x | y`, Number::bitwiseOR. -/
+def tsBitOr (x y : Float) : Float :=
+  numberOfInt (signedOfWord (tsToUint32 x ||| tsToUint32 y))
+
+/-- `x ^ y`, Number::bitwiseXOR. -/
+def tsBitXor (x y : Float) : Float :=
+  numberOfInt (signedOfWord (tsToUint32 x ^^^ tsToUint32 y))
+
+/-- `~x`, Number::bitwiseNOT: the complement of ToInt32, which in two's
+complement is `-x - 1`. -/
+def tsBitNot (x : Float) : Float :=
+  numberOfInt (-(tsToInt32 x) - 1)
 
 /-- ToUint16 (7.1.7), which is what `String.fromCharCode` converts each
 of its arguments with. -/

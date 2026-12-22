@@ -36,6 +36,17 @@ test/language/expressions/assignment
 test/language/expressions/unary-minus
 test/language/expressions/unary-plus
 
+# The shifts, the bitwise operators, and `~`, with every compound
+# assignment beside them.
+test/language/expressions/left-shift
+test/language/expressions/right-shift
+test/language/expressions/unsigned-right-shift
+test/language/expressions/bitwise-and
+test/language/expressions/bitwise-or
+test/language/expressions/bitwise-xor
+test/language/expressions/bitwise-not
+test/language/expressions/compound-assignment
+
 # The statements it maps (#383).
 test/language/statements/if
 test/language/statements/let

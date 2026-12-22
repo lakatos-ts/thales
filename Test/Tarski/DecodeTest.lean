@@ -225,9 +225,27 @@ private def classSlice : Program :=
         "right":{"type":"Literal","value":1,"raw":"1"}}}"#)
   == "unsupported: BinaryExpression =="
 
--- The five arithmetic compound operators decode; every other spelling
--- names itself, because none of them has an operator the evaluator can
--- delegate to.
+-- The five arithmetic compound operators, the three shifts, and the three
+-- bitwise ones decode, each as the `BinaryOp` it applies.
+#guard ["<<=", ">>=", ">>>=", "&=", "|=", "^="].map (fun op => decode (script
+    (r#"{"type":"ExpressionStatement","expression":{
+        "type":"AssignmentExpression","operator":""# ++ op ++ r#"",
+        "left":{"type":"Identifier","name":"n"},
+        "right":{"type":"Literal","value":1,"raw":"1"}}}"#)))
+  == ([.shl, .sar, .shr, .bitAnd, .bitOr, .bitXor] : List BinaryOp).map fun op =>
+    toString (repr [Stmt.exprStmt (.compoundAssign op (.ident "n") (.numLit 1.0))])
+
+-- So do the infix forms.
+#guard ["<<", ">>", ">>>", "&", "|", "^"].map (fun op => decode (script
+    (r#"{"type":"ExpressionStatement","expression":{
+        "type":"BinaryExpression","operator":""# ++ op ++ r#"",
+        "left":{"type":"Identifier","name":"n"},
+        "right":{"type":"Literal","value":1,"raw":"1"}}}"#)))
+  == ([.shl, .sar, .shr, .bitAnd, .bitOr, .bitXor] : List BinaryOp).map fun op =>
+    toString (repr [Stmt.exprStmt (.binary op (.ident "n") (.numLit 1.0))])
+
+-- Every other compound spelling names itself, because none of them has an
+-- operator the evaluator can delegate to.
 #guard decode (script
     r#"{"type":"ExpressionStatement","expression":{
         "type":"AssignmentExpression","operator":"**=",
@@ -247,7 +265,7 @@ private def classSlice : Program :=
     r#"{"type":"ExpressionStatement","expression":{
         "type":"UnaryExpression","operator":"~","prefix":true,
         "argument":{"type":"Literal","value":1,"raw":"1"}}}"#)
-  == "unsupported: UnaryExpression ~"
+  == toString (repr [Stmt.exprStmt (.unary .bitNot (.numLit 1.0))])
 
 -- `delete n` decodes; it is the *evaluator* that reports the strict-mode
 -- early error, at the point of use.

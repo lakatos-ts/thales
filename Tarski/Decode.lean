@@ -149,6 +149,7 @@ private def unaryOp (s : String) : DecodeM UnaryOp :=
   | "!" => pure .not
   | "typeof" => pure .typeof
   | "void" => pure .void
+  | "~" => pure .bitNot
   | _ => throw (.unsupported s!"UnaryExpression {s}")
 
 private def logicalOp (s : String) : DecodeM LogicalOp :=
@@ -165,6 +166,12 @@ private def binaryOp (s : String) : DecodeM BinaryOp :=
   | "/" => pure .div
   | "%" => pure .rem
   | "**" => pure .exponent
+  | "<<" => pure .shl
+  | ">>" => pure .sar
+  | ">>>" => pure .shr
+  | "&" => pure .bitAnd
+  | "|" => pure .bitOr
+  | "^" => pure .bitXor
   | "<" => pure .lt
   | "<=" => pure .le
   | ">" => pure .gt
@@ -175,11 +182,10 @@ private def binaryOp (s : String) : DecodeM BinaryOp :=
   | "in" => pure .«in»
   | _ => throw (.unsupported s!"BinaryExpression {s}")
 
-/-- The five compound assignment operators the evaluator takes, as the
+/-- The eleven compound assignment operators the evaluator takes, as the
 `BinaryOp` each applies. Every other spelling ESTree admits is refused
-under its own name: `**=` is not mapped onto `BinaryOp.exponent` yet,
-the shifts and the bitwise forms need ToInt32, and `&&=`, `||=`, `??=`
-short-circuit rather than apply an operator at all. -/
+under its own name: `**=` is not mapped onto `BinaryOp.exponent` yet, and
+`&&=`, `||=`, `??=` short-circuit rather than apply an operator at all. -/
 private def compoundOp (s : String) : DecodeM BinaryOp :=
   match s with
   | "+=" => pure .add
@@ -187,6 +193,12 @@ private def compoundOp (s : String) : DecodeM BinaryOp :=
   | "*=" => pure .mul
   | "/=" => pure .div
   | "%=" => pure .rem
+  | "<<=" => pure .shl
+  | ">>=" => pure .sar
+  | ">>>=" => pure .shr
+  | "&=" => pure .bitAnd
+  | "|=" => pure .bitOr
+  | "^=" => pure .bitXor
   | _ => throw (.unsupported s!"AssignmentExpression {s}")
 
 /-- An `UpdateExpression`'s operator. -/

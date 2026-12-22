@@ -263,6 +263,8 @@ component, and that is pinned as text. -/
   printsAs (pure (declKindTerm .«const»)) ".«const»"
   printsAs (pure (declKindTerm .«var»)) ".«var»"
   printsAs (pure (binaryOpTerm .«in»)) ".«in»"
+  printsAs (pure (binaryOpTerm .shr)) ".shr"
+  printsAs (pure (unaryOpTerm .bitNot)) ".bitNot"
   printsAs (classKeyTerm (.«public» "n")) ".«public» \"n\""
   printsAs (classKeyTerm (.«private» "v")) ".«private» \"v\""
   printsAs (stmtTerm (.varDecl .«let» [{ target := "x", init := none }]))

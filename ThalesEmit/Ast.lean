@@ -99,6 +99,7 @@ def unaryOpTerm : Tarski.UnaryOp → Term
   | .not => dotCtor "not"
   | .typeof => dotCtor "typeof"
   | .void => dotCtor "void"
+  | .bitNot => dotCtor "bitNot"
 
 def binaryOpTerm : Tarski.BinaryOp → Term
   | .add => dotCtor "add"
@@ -107,6 +108,12 @@ def binaryOpTerm : Tarski.BinaryOp → Term
   | .div => dotCtor "div"
   | .rem => dotCtor "rem"
   | .exponent => dotCtor "exponent"
+  | .shl => dotCtor "shl"
+  | .sar => dotCtor "sar"
+  | .shr => dotCtor "shr"
+  | .bitAnd => dotCtor "bitAnd"
+  | .bitOr => dotCtor "bitOr"
+  | .bitXor => dotCtor "bitXor"
   | .lt => dotCtor "lt"
   | .le => dotCtor "le"
   | .gt => dotCtor "gt"

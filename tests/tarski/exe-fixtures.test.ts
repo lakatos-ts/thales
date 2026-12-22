@@ -65,17 +65,16 @@ function corpus(): string[] {
  * Measured, not predicted: a row that moves is either a slice that landed
  * or a regression, and either way it belongs in a diff.
  *
- * Nine of the corpus's hundred and ninety-one. The six `ImportDeclaration`
+ * Eight of the corpus's hundred and ninety-one. The six `ImportDeclaration`
  * rows are the multi-file fixtures, which the evaluator refuses by design —
  * it resolves no module graph. The rest is syntax outside the evaluated
- * fragment: an `async` function and `&`.
+ * fragment: an `async` function.
  */
 const UNSUPPORTED: Record<string, string> = {
   "tests/conformance/inappropriate/await-remote.ts":
     "FunctionDeclaration async",
   "tests/conformance/inappropriate/bare-import/main.ts": "ImportDeclaration",
   "tests/conformance/inappropriate/import-cycle/main.ts": "ImportDeclaration",
-  "tests/conformance/inappropriate/unmodeled-operator.ts": "BinaryExpression &",
   "tests/conformance/theorem/aliased-export/main.ts": "ImportDeclaration",
   "tests/conformance/theorem/barrel-import/main.ts": "ImportDeclaration",
   "tests/conformance/theorem/imported-constants/main.ts": "ImportDeclaration",
