@@ -81,10 +81,12 @@ inductive UnaryOp where
   | typeof
   /-- ESTree `UnaryExpression` with `operator: "void"`. It evaluates its
   operand — for the effects — and answers `undefined`; the value is never
-  coerced, so `void {}` does not run ToPrimitive. `~` is the other
-  spelling ESTree puts here and is not in the slice; `delete` is
+  coerced, so `void {}` does not run ToPrimitive. `delete` is
   `Expr.delete`, because it takes a *reference* rather than a value. -/
   | void
+  /-- ESTree `UnaryExpression` with `operator: "~"`: the complement of
+  ToInt32 of the operand, the library's `tsBitNot`. -/
+  | bitNot
 deriving Repr, DecidableEq, Inhabited
 
 /-- The two update operators, which read a target, add or subtract one,
@@ -97,9 +99,10 @@ inductive UpdateOp where
   | dec
 deriving Repr, DecidableEq, Inhabited
 
-/-- The infix operators: the arithmetic four plus `%`, the four
-relations, and the two strict-equality tests. Loose `==` is absent — it
-coerces both operands by rules this slice does not model. -/
+/-- The infix operators: the arithmetic four plus `%` and `**`, the three
+shifts, the three bitwise operators, the four relations, and the two
+strict-equality tests. Loose `==` is absent — it coerces both operands by
+rules this slice does not model. -/
 inductive BinaryOp where
   /-- `+`. Concatenation when either operand is a string, numeric
   addition otherwise. -/
@@ -119,6 +122,21 @@ inductive BinaryOp where
   `exponent` because `.exp` and `.pow` are spellings the arithmetic
   boundary check bans. -/
   | exponent
+  /-- `<<`. The three shifts and the three bitwise operators convert both
+  operands to 32-bit integers and are the library's `tsShl`, `tsSar`,
+  `tsShr`, `tsBitAnd`, `tsBitOr`, and `tsBitXor`. -/
+  | shl
+  /-- `>>`, sign-propagating. Named `sar` because `>>>` needs the other
+  name. -/
+  | sar
+  /-- `>>>`, zero-filling. -/
+  | shr
+  /-- `&`. -/
+  | bitAnd
+  /-- `|`. -/
+  | bitOr
+  /-- `^`. -/
+  | bitXor
   /-- `<`. Code-point string order when both operands are strings,
   numeric otherwise. -/
   | lt
@@ -296,11 +314,11 @@ inductive Expr where
   /-- ESTree `AssignmentExpression` with `operator: "="`. -/
   | assign (target : Target) (value : Expr)
   /-- ESTree `AssignmentExpression` with one of the five arithmetic
-  compound operators, `+= -= *= /= %=`, carried here as the `BinaryOp`
+  compound operators, `+= -= *= /= %=`, the three shifts, `<<= >>= >>>=`,
+  or the three bitwise ones, `&= |= ^=`, carried here as the `BinaryOp`
   they apply. The decoder refuses every other compound spelling by name:
-  `**=` is not mapped onto `BinaryOp.exponent` yet, and the shifts and
-  the bitwise and logical assignments need ToInt32 or short-circuiting,
-  which are later slices. -/
+  `**=` is not mapped onto `BinaryOp.exponent` yet, and the logical
+  assignments short-circuit, which is a later slice. -/
   | compoundAssign (op : BinaryOp) (target : Target) (value : Expr)
   /-- ESTree `UpdateExpression`. `isPrefix` is ESTree's `prefix`: the
   prefix form answers the new number, the postfix form the old one, and

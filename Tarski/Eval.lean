@@ -661,6 +661,7 @@ def applyUnary : UnaryOp → JsVal → Value
   | .not, v => .prim (.bool (!toBooleanPrim (.prim v)))
   | .typeof, v => .prim (.str (typeofName v.typeof))
   | .void, _ => .prim .undef
+  | .bitNot, v => .prim (.num (Number.FloatOps.tsBitNot (toNumberPrim v)))
 
 /-- Apply a coercing infix operator to its two operands, both of which
 ToPrimitive has already run on, left first. Two operators look at the
@@ -675,9 +676,10 @@ IsLessThan step 3 exactly — **code-unit** order, under which
 `"\u{10000}" < "\uFFFF"` is true, where code-point order says the
 opposite.
 `%` is the library's `tsRem` — C `fmod`, not the IEEE remainder — `**` is
-its `tsPow`, which is `Math.pow`'s definition too, and the
-numeric relations are Lean's binary64 order, which is the library's model
-of it, so a NaN operand answers `false` on all four. -/
+its `tsPow`, which is `Math.pow`'s definition too, the shifts and the
+bitwise operators are its `tsShl` through `tsBitXor` over ToInt32 and
+ToUint32, and the numeric relations are Lean's binary64 order, which is
+the library's model of it, so a NaN operand answers `false` on all four. -/
 def applyBinary : BinaryOp → JsVal → JsVal → Value
   | .add, l, r =>
     if isStrPrim l || isStrPrim r then .prim (.str (toStringPrim l ++ toStringPrim r))
@@ -689,6 +691,12 @@ def applyBinary : BinaryOp → JsVal → JsVal → Value
   -- `**` and `Math.pow` are one library definition.
   | .exponent, l, r =>
     .prim (.num (Number.FloatOps.tsPow (toNumberPrim l) (toNumberPrim r)))
+  | .shl, l, r => .prim (.num (Number.FloatOps.tsShl (toNumberPrim l) (toNumberPrim r)))
+  | .sar, l, r => .prim (.num (Number.FloatOps.tsSar (toNumberPrim l) (toNumberPrim r)))
+  | .shr, l, r => .prim (.num (Number.FloatOps.tsShr (toNumberPrim l) (toNumberPrim r)))
+  | .bitAnd, l, r => .prim (.num (Number.FloatOps.tsBitAnd (toNumberPrim l) (toNumberPrim r)))
+  | .bitOr, l, r => .prim (.num (Number.FloatOps.tsBitOr (toNumberPrim l) (toNumberPrim r)))
+  | .bitXor, l, r => .prim (.num (Number.FloatOps.tsBitXor (toNumberPrim l) (toNumberPrim r)))
   | .lt, l, r =>
     if isStrPrim l && isStrPrim r then .prim (.bool (decide (toStringPrim l < toStringPrim r)))
     else .prim (.bool (decide (toNumberPrim l < toNumberPrim r)))

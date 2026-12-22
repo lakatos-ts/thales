@@ -133,7 +133,7 @@ private def x : Expr := .ident "x"
           (.index (.ident "xs") (num 1.0))) ]
   == "1:2:1"
 
-/-! ## The five compound operators -/
+/-! ## The compound operators -/
 
 private def compound (op : BinaryOp) (start amount : Float) : String :=
   outcome [letX (num start), .exprStmt (.compoundAssign op (.ident "x") (num amount))]
@@ -143,6 +143,48 @@ private def compound (op : BinaryOp) (start amount : Float) : String :=
 #guard compound .mul 2.0 3.0 == "6"
 #guard compound .div 6.0 2.0 == "3"
 #guard compound .rem 6.0 4.0 == "2"
+#guard compound .shl 1.0 4.0 == "16"
+#guard compound .sar (-16.0) 2.0 == "-4"
+#guard compound .shr (-1.0) 28.0 == "15"
+#guard compound .bitAnd 12.0 10.0 == "8"
+#guard compound .bitOr 12.0 10.0 == "14"
+#guard compound .bitXor 12.0 10.0 == "6"
+
+/-! ## The shifts, the bitwise operators, and `~`
+
+Each is the library's operator on ToNumber of what ToPrimitive answers, so
+what is pinned here is the dispatch and the coercion; the arithmetic is
+pinned in `Test/Js/IntegerConversionsTest.lean`. -/
+
+private def binop (op : BinaryOp) (l r : Expr) : String := outcome [.exprStmt (.binary op l r)]
+
+#guard binop .shl (num 1.0) (num 31.0) == "-2147483648"
+#guard binop .sar (num (-5.0)) (num 1.0) == "-3"
+#guard binop .shr (num (-1.0)) (num 0.0) == "4294967295"
+#guard binop .bitAnd (num 5.0) (num 3.0) == "1"
+#guard binop .bitOr (num 5.0) (num 3.0) == "7"
+#guard binop .bitXor (num 5.0) (num 3.0) == "6"
+#guard outcome [.exprStmt (.unary .bitNot (num 5.0))] == "-6"
+
+-- `"3" << "2"`, `true | 0`, `null ^ 1`, `undefined | 0`: operands go
+-- through ToNumber, and a NaN is the word 0.
+#guard binop .shl (.strLit "3") (.strLit "2") == "12"
+#guard binop .bitOr (.boolLit true) (num 0.0) == "1"
+#guard binop .bitXor .nullLit (num 1.0) == "1"
+#guard binop .bitOr .undefLit (num 0.0) == "0"
+#guard outcome [.exprStmt (.unary .bitNot (.strLit "x"))] == "-1"
+
+-- `({ valueOf() { return 6; } }) & 3`: an object operand goes through
+-- ToPrimitive with the number hint first.
+#guard binop .bitAnd
+    (.objectLit [.init "valueOf" (.funcExpr none [] [.returnStmt (some (num 6.0))])]) (num 3.0)
+  == "2"
+
+-- `Symbol() | 0` and `~Symbol()` are TypeErrors: a symbol has no ToNumber.
+#guard binop .bitOr (.call (.ident "Symbol") []) (num 0.0)
+  == "uncaught: TypeError: Cannot convert a Symbol value to a number"
+#guard outcome [.exprStmt (.unary .bitNot (.call (.ident "Symbol") []))]
+  == "uncaught: TypeError: Cannot convert a Symbol value to a number"
 
 -- `let s = "a"; s += 1; s;` — `+=` is `+`, so a string operand
 -- concatenates rather than coercing to a number.
