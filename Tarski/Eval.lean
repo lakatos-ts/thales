@@ -347,6 +347,18 @@ def toBooleanPrim : Value → Bool
   | .obj _ => true
   | .sym _ => true
 
+/-- Whether a short-circuiting operator goes on to its right operand,
+given the value of its left: `&&` when that is truthy, `||` when it is
+falsy, `??` when it is `null` or `undefined`. One test for the infix
+operators and for the logical assignments, which make it on the target's
+value before deciding whether to write at all. -/
+def LogicalOp.takesRight : LogicalOp → Value → Bool
+  | .and, l => toBooleanPrim l
+  | .or, l => !toBooleanPrim l
+  | .coalesce, .prim .undef => true
+  | .coalesce, .prim .null => true
+  | .coalesce, _ => false
+
 /-- `===` on values: the library's test on primitives, reference identity
 on objects, and `false` across the two. -/
 def strictEqValue : Value → Value → Bool
@@ -877,6 +889,8 @@ def mentionsArgumentsExpr : Expr → Bool
   | .arrow params body => mentionsArgumentsParams params || mentionsArgumentsArrow body
   | .assign target value => mentionsArgumentsTarget target || mentionsArgumentsExpr value
   | .compoundAssign _ target value =>
+    mentionsArgumentsTarget target || mentionsArgumentsExpr value
+  | .logicalAssign _ target value =>
     mentionsArgumentsTarget target || mentionsArgumentsExpr value
   | .update _ _ target => mentionsArgumentsTarget target
   | .delete operand => mentionsArgumentsExpr operand
@@ -1757,13 +1771,7 @@ def evalExpr (env : Env) : Expr → EvalM Value
     -- Short-circuiting: the answer is one of the operands, never a
     -- boolean of its own, and the right one may not run at all.
     let l ← evalExpr env left
-    match op with
-    | .and => if toBooleanPrim l then evalExpr env right else pure l
-    | .or => if toBooleanPrim l then pure l else evalExpr env right
-    | .coalesce =>
-      match l with
-      | .prim .undef | .prim .null => evalExpr env right
-      | _ => pure l
+    if op.takesRight l then evalExpr env right else pure l
   | .cond test consequent alternate => do
     let t ← evalExpr env test
     if toBooleanPrim t then evalExpr env consequent else evalExpr env alternate
@@ -1980,6 +1988,67 @@ def evalExpr (env : Env) : Expr → EvalM Value
       let result ← applyCoercing op l r
       superWrite parent receiver k result
       pure result
+  | .logicalAssign op target value =>
+    -- 13.15.2's three short-circuiting rows. The target's reference is
+    -- evaluated once and read, as for a compound assignment, and there the
+    -- likeness ends: when the operator's test on that value does not ask
+    -- for the right operand, it is not evaluated and *nothing is written*
+    -- — no setter runs and a `const` is not refused — and the value is the
+    -- one read. A computed target's base is refused before its key is
+    -- converted, as compound assignment's is.
+    match target with
+    | .ident name => do
+      let l ← evalExpr env (.ident name)
+      if op.takesRight l then
+        -- NamedEvaluation: `f ??= function () {}` names the function `f`.
+        let v ← evalNamed env name value
+        putIdent env name v
+        pure v
+      else pure l
+    | .member object name => do
+      let base ← evalExpr env object
+      let l ← getProp base name
+      if op.takesRight l then
+        let v ← evalExpr env value
+        setProp base name v
+        pure v
+      else pure l
+    | .index object key => do
+      let base ← evalExpr env object
+      let kv ← evalExpr env key
+      requireReadableBase base
+      let k ← toPropertyKey kv
+      let l ← getProp base k
+      if op.takesRight l then
+        let v ← evalExpr env value
+        setProp base k v
+        pure v
+      else pure l
+    | .privateMember object name => do
+      let base ← evalExpr env object
+      let l ← readPrivate env base name
+      if op.takesRight l then
+        let v ← evalExpr env value
+        writePrivate env base name v
+        pure v
+      else pure l
+    | .superMember name => do
+      let (parent, receiver) ← superBase env
+      let l ← superRead parent receiver name
+      if op.takesRight l then
+        let v ← evalExpr env value
+        superWrite parent receiver name v
+        pure v
+      else pure l
+    | .superIndex key => do
+      let (parent, receiver, kv) ← superRef env key
+      let k ← toPropertyKey kv
+      let l ← superRead parent receiver k
+      if op.takesRight l then
+        let v ← evalExpr env value
+        superWrite parent receiver k v
+        pure v
+      else pure l
   | .update op isPrefix target =>
     -- 13.4.2–13.4.5: read the reference (a computed target's base is
     -- refused before its key is converted, as compound assignment's is),

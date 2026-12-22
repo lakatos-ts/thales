@@ -194,6 +194,9 @@ partial def exprTerm : Tarski.Expr → RenderM Term
   | .compoundAssign op target value => do
     ctorApp "compoundAssign"
       #[binaryOpTerm op, ← targetTerm target, ← exprTerm value]
+  | .logicalAssign op target value => do
+    ctorApp "logicalAssign"
+      #[logicalOpTerm op, ← targetTerm target, ← exprTerm value]
   | .update op isPrefix target => do
     ctorApp "update"
       #[updateOpTerm op, ← boolTerm isPrefix, ← targetTerm target]

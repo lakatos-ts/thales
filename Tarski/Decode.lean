@@ -184,9 +184,9 @@ private def binaryOp (s : String) : DecodeM BinaryOp :=
   | _ => throw (.unsupported s!"BinaryExpression {s}")
 
 /-- The twelve compound assignment operators the evaluator takes, as the
-`BinaryOp` each applies. The other three ESTree admits are refused under
-their own names: `&&=`, `||=`, `??=` short-circuit rather than apply an
-operator at all. -/
+`BinaryOp` each applies. The other three ESTree admits, `&&=`, `||=`,
+`??=`, short-circuit rather than apply an operator at all and are
+`logicalAssignOp`'s. -/
 private def compoundOp (s : String) : DecodeM BinaryOp :=
   match s with
   | "+=" => pure .add
@@ -202,6 +202,15 @@ private def compoundOp (s : String) : DecodeM BinaryOp :=
   | "|=" => pure .bitOr
   | "^=" => pure .bitXor
   | _ => throw (.unsupported s!"AssignmentExpression {s}")
+
+/-- The three logical assignment operators, as the `LogicalOp` whose test
+each makes on the target's value. -/
+private def logicalAssignOp (s : String) : Option LogicalOp :=
+  match s with
+  | "&&=" => some .and
+  | "||=" => some .or
+  | "??=" => some .coalesce
+  | _ => none
 
 /-- An `UpdateExpression`'s operator. -/
 private def updateOp (s : String) : DecodeM UpdateOp :=
@@ -465,7 +474,9 @@ partial def decodeExpr (j : Json) : DecodeM Expr := do
       let target ← toTarget (← decodeExpr left)
       let value ← decodeExpr (← field j "right")
       if op == "=" then pure (.assign target value)
-      else pure (.compoundAssign (← compoundOp op) target value)
+      else match logicalAssignOp op with
+        | some l => pure (.logicalAssign l target value)
+        | none => pure (.compoundAssign (← compoundOp op) target value)
   | "UpdateExpression" =>
     pure (.update (← updateOp (← strField j "operator")) (← boolField j "prefix")
       (← toTarget (← decodeExpr (← field j "argument"))))

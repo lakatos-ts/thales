@@ -264,14 +264,35 @@ private def classSlice : Program :=
         "right":{"type":"Literal","value":1,"raw":"1"}}}"#)
   == toString (repr [Stmt.exprStmt (.compoundAssign .exponent (.ident "n") (.numLit 1.0))])
 
--- A logical assignment names itself: it short-circuits, so it has no
--- operator the evaluator can delegate to.
+-- The logical assignments decode to a node of their own, each carrying
+-- the `LogicalOp` whose test it makes: they short-circuit, so there is no
+-- `BinaryOp` for a compound assignment to apply.
+#guard ["&&=", "||=", "??="].map (fun op => decode (script
+    (r#"{"type":"ExpressionStatement","expression":{
+        "type":"AssignmentExpression","operator":""# ++ op ++ r#"",
+        "left":{"type":"Identifier","name":"n"},
+        "right":{"type":"Literal","value":1,"raw":"1"}}}"#)))
+  == ([.and, .or, .coalesce] : List LogicalOp).map fun op =>
+    toString (repr [Stmt.exprStmt (.logicalAssign op (.ident "n") (.numLit 1.0))])
+
+-- On a member target too.
 #guard decode (script
     r#"{"type":"ExpressionStatement","expression":{
-        "type":"AssignmentExpression","operator":"&&=",
+        "type":"AssignmentExpression","operator":"??=",
+        "left":{"type":"MemberExpression","computed":false,
+          "object":{"type":"Identifier","name":"o"},
+          "property":{"type":"Identifier","name":"p"}},
+        "right":{"type":"Literal","value":1,"raw":"1"}}}"#)
+  == toString (repr
+    [Stmt.exprStmt (.logicalAssign .coalesce (.member (.ident "o") "p") (.numLit 1.0))])
+
+-- An operator ESTree does not have still names itself.
+#guard decode (script
+    r#"{"type":"ExpressionStatement","expression":{
+        "type":"AssignmentExpression","operator":"^^=",
         "left":{"type":"Identifier","name":"n"},
         "right":{"type":"Literal","value":1,"raw":"1"}}}"#)
-  == "unsupported: AssignmentExpression &&="
+  == "unsupported: AssignmentExpression ^^="
 
 -- The two remaining unary operators ESTree spells here.
 #guard decode (script
