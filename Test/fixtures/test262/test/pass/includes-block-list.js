@@ -5,7 +5,7 @@ includes:
   - compareArray.js
 features:
   - Symbol
-  - Proxy
+  - Symbol.iterator
 ---*/
 
 const $fake = "fake: exit 0";

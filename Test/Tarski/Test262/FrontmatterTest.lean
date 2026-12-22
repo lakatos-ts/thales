@@ -47,9 +47,9 @@ def wrap (body : String) : String :=
 #guard parseFrontMatter "var x = 1;\n" == {}
 -- answers empty for an unterminated block
 #guard parseFrontMatter "/*---\nflags: [async]\n" == {}
--- reads only the three keys; `features` is one of the ones it does not
+-- reads only the four keys
 #guard parseFrontMatter (wrap "esid: sec-assert\ndescription: a test\nauthor: someone\nfeatures: [Symbol]\nincludes: [a.js]\n") ==
-  { includes := #["a.js"] }
+  { includes := #["a.js"], features := #["Symbol"] }
 
 -- The regular expressions' own edges: a CRLF line is no key with a value,
 -- `\s` is wider than ASCII, and a later key wins.
@@ -57,3 +57,8 @@ def wrap (body : String) : String :=
 #guard (parseFrontMatter (wrap "includes:\n  - a.js\n")).includes == #["a.js"]
 #guard (parseFrontMatter (wrap "flags: [raw]\nflags: [async]\n")).flags == #["async"]
 #guard trim "  a b \t\r\n" == "a b"
+-- reads features, flow or block
+#guard (parseFrontMatter (wrap "features: [Symbol.iterator, Proxy]\n")).features == #["Symbol.iterator", "Proxy"]
+#guard (parseFrontMatter (wrap "features:\n  - generators\n  - BigInt\nflags: [onlyStrict]\n")).features ==
+  #["generators", "BigInt"]
+#guard (parseFrontMatter (wrap "flags: [onlyStrict]\n")).features == #[]

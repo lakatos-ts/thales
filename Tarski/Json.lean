@@ -25,7 +25,7 @@ becomes U+FFFD here where the specification names a string this domain
 has no room for; a surrogate *pair* is combined into its code point, as
 the UTF-16 text it stands for would be. `quoteJsonString` therefore never
 meets a lone surrogate to escape. The `JSON` tests that turn on the
-difference are classified under #391 in `test262/failures.md`. -/
+difference fail until #61. -/
 
 namespace Tarski
 

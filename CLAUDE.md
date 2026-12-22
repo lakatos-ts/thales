@@ -80,7 +80,7 @@ sh scripts/check-boundary.sh && sh scripts/check-imports.sh
 
 ### test262
 
-The PR-gated slice is `test262/slice.txt`, scored against `test262/expected.json`; every failure is hand-classified in `test262/failures.md`. **To ratchet:** run `.lake/build/bin/tarski-test262 --slice-file test262/slice.txt --write test262/expected.json`, reclassify what moved in `failures.md`, and commit both (`tests/tarski/test262-failures.test.ts` checks the sums). Strict mode only. `results.md` is linked by URL from outside this repo, so don't rename it.
+The PR-gated slice is `test262/slice.txt`, scored against `test262/expected.json`. What is out of scope is skipped by the runner, by path, feature tag, or harness include (`Tarski/Test262/Plan.lean`); nothing documents why an in-scope test fails. **To ratchet:** run `.lake/build/bin/tarski-test262 --slice-file test262/slice.txt --write test262/expected.json` and commit it. Strict mode only. `results.md` is linked by URL from outside this repo, so don't rename it.
 
 ## Conventions
 

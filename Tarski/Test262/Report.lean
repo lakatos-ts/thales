@@ -7,7 +7,7 @@ import Tarski.Test262.Classify
 against the expectations.
 
 One row per directory: the unit a slice is named by and the unit the
-expectations pin. Skipped tests are in no row: what `intl402` and the
+expectations pin. Skipped tests are in no row: what is out of scope and the
 parse-phase negatives amount to is a property of the pinned commit, not of
 the evaluator. -/
 
