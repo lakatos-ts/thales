@@ -257,6 +257,12 @@ inductive Expr where
   | logical (op : LogicalOp) (left right : Expr)
   /-- ESTree `ConditionalExpression`. -/
   | cond (test consequent alternate : Expr)
+  /-- The comma operator, which the bridge sends as a `BinaryExpression`
+  with `operator: ","`. The left operand is evaluated for its effects and
+  its value discarded; the right one is the answer. It is not a
+  `BinaryOp` because neither operand is coerced: `({}, 1)` does not run
+  ToPrimitive. `a, b, c` arrives nested on the left. -/
+  | comma (left right : Expr)
   /-- ESTree `MemberExpression` with `computed: false`. -/
   | member (object : Expr) (name : String)
   /-- ESTree `MemberExpression` with `computed: true`. The key is an

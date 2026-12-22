@@ -48,6 +48,9 @@ test/language/expressions/bitwise-xor
 test/language/expressions/bitwise-not
 test/language/expressions/compound-assignment
 
+# The comma operator.
+test/language/expressions/comma
+
 # The statements it maps (#383).
 test/language/statements/if
 test/language/statements/let

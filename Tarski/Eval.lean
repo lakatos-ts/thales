@@ -850,6 +850,7 @@ def mentionsArgumentsExpr : Expr → Bool
   | .logical _ l r => mentionsArgumentsExpr l || mentionsArgumentsExpr r
   | .cond t c a =>
     mentionsArgumentsExpr t || mentionsArgumentsExpr c || mentionsArgumentsExpr a
+  | .comma l r => mentionsArgumentsExpr l || mentionsArgumentsExpr r
   | .member object _ => mentionsArgumentsExpr object
   | .index object key => mentionsArgumentsExpr object || mentionsArgumentsExpr key
   | .privateMember object _ => mentionsArgumentsExpr object
@@ -1739,6 +1740,11 @@ def evalExpr (env : Env) : Expr → EvalM Value
   | .cond test consequent alternate => do
     let t ← evalExpr env test
     if toBooleanPrim t then evalExpr env consequent else evalExpr env alternate
+  | .comma left right => do
+    -- The left operand runs for its effects only: its value is dropped
+    -- uncoerced, and a throw in it means the right one never runs.
+    let _ ← evalExpr env left
+    evalExpr env right
   | .member object name => do
     let o ← evalExpr env object
     getProp o name
