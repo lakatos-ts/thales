@@ -126,6 +126,7 @@ def binaryOpTerm : Tarski.BinaryOp → Term
 def logicalOpTerm : Tarski.LogicalOp → Term
   | .and => dotCtor "and"
   | .or => dotCtor "or"
+  | .coalesce => dotCtor "coalesce"
 
 def updateOpTerm : Tarski.UpdateOp → Term
   | .inc => dotCtor "inc"

@@ -162,13 +162,16 @@ deriving Repr, DecidableEq, Inhabited
 
 /-- The short-circuiting infix operators. They are not `BinaryOp`
 because they do not evaluate both operands, let alone coerce them: the
-value of `a && b` is one of the two operands, not a boolean. `??` is
-absent — it is nullish-specific and arrives with optional chaining. -/
+value of `a && b` is one of the two operands, not a boolean. -/
 inductive LogicalOp where
   /-- `&&`. -/
   | and
   /-- `||`. -/
   | or
+  /-- `??`. The right operand runs only when the left is `null` or
+  `undefined`; the other falsy values are answers, which is the whole
+  difference from `||`. -/
+  | coalesce
 deriving Repr, DecidableEq, Inhabited
 
 /-- What a class element's key is written with. A private name is not a

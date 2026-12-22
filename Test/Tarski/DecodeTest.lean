@@ -991,13 +991,21 @@ than a failure. The refusal is syntactic: the dotted spelling on the
           {"type":"Literal","value":1,"raw":"1"}]}}"#)
   == "unsupported: SpreadElement"
 
--- `??` is a logical operator the slice does not have.
+-- `a ?? 1;` — the third logical operator, beside `&&` and `||`.
 #guard decode (script
     r#"{"type":"ExpressionStatement","expression":{
         "type":"LogicalExpression","operator":"??",
         "left":{"type":"Identifier","name":"a"},
         "right":{"type":"Literal","value":1,"raw":"1"}}}"#)
-  == "unsupported: LogicalExpression ??"
+  == toString (repr ([.exprStmt (.logical .coalesce (.ident "a") (.numLit 1.0))] : Program))
+
+-- A logical operator ESTree does not have.
+#guard decode (script
+    r#"{"type":"ExpressionStatement","expression":{
+        "type":"LogicalExpression","operator":"^^",
+        "left":{"type":"Identifier","name":"a"},
+        "right":{"type":"Literal","value":1,"raw":"1"}}}"#)
+  == "unsupported: LogicalExpression ^^"
 
 -- A `switch` whose clause list holds something that is not a clause:
 -- the bridge has no other node to put there, so the producer is broken
