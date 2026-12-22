@@ -98,6 +98,8 @@ literal already share. -/
   `(.logical .coalesce (.ident "a") (.ident "b"))
 #guard rendersSyntax (exprTerm (.cond (.ident "t") (.ident "a") (.ident "b")))
   `(.cond (.ident "t") (.ident "a") (.ident "b"))
+#guard rendersSyntax (exprTerm (.comma (.ident "a") (.ident "b")))
+  `(.comma (.ident "a") (.ident "b"))
 #guard rendersSyntax (exprTerm (.member (.ident "o") "p")) `(.member (.ident "o") "p")
 #guard rendersSyntax (exprTerm (.index (.ident "o") (.strLit "p")))
   `(.index (.ident "o") (.strLit "p"))

@@ -385,6 +385,10 @@ partial def decodeExpr (j : Json) : DecodeM Expr := do
         pure (.privateIn (← strField left "name") (← decodeExpr (← field j "right")))
       else
         bad s!"BinaryExpression {op} has a PrivateIdentifier operand"
+    else if op == "," then
+      -- The comma operator arrives as a `BinaryExpression` too, and is an
+      -- `Expr` of its own: it applies nothing to its operands' values.
+      pure (.comma (← decodeExpr left) (← decodeExpr (← field j "right")))
     else
       pure (.binary (← binaryOp op) (← decodeExpr left) (← decodeExpr (← field j "right")))
   | "LogicalExpression" =>

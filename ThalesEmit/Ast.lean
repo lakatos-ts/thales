@@ -160,6 +160,8 @@ partial def exprTerm : Tarski.Expr → RenderM Term
   | .cond test consequent alternate => do
     ctorApp "cond"
       #[← exprTerm test, ← exprTerm consequent, ← exprTerm alternate]
+  | .comma left right => do
+    ctorApp "comma" #[← exprTerm left, ← exprTerm right]
   | .member object name => do
     ctorApp "member" #[← exprTerm object, strTerm name]
   | .index object key => do

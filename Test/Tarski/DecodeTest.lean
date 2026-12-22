@@ -244,6 +244,18 @@ private def classSlice : Program :=
   == ([.shl, .sar, .shr, .bitAnd, .bitOr, .bitXor] : List BinaryOp).map fun op =>
     toString (repr [Stmt.exprStmt (.binary op (.ident "n") (.numLit 1.0))])
 
+-- The comma operator is a `BinaryExpression` on the wire and an `Expr` of
+-- its own here, since it coerces neither operand. `a, b, c` nests on the
+-- left.
+#guard decode (script
+    r#"{"type":"ExpressionStatement","expression":{
+        "type":"BinaryExpression","operator":",",
+        "left":{"type":"BinaryExpression","operator":",",
+          "left":{"type":"Identifier","name":"a"},
+          "right":{"type":"Identifier","name":"b"}},
+        "right":{"type":"Identifier","name":"c"}}}"#)
+  == toString (repr [Stmt.exprStmt (.comma (.comma (.ident "a") (.ident "b")) (.ident "c"))])
+
 -- `**=` is `**` applied in place, as the other arithmetic ones are.
 #guard decode (script
     r#"{"type":"ExpressionStatement","expression":{
@@ -801,6 +813,14 @@ private def literalOf (props : List PropDef) : String :=
         "left":{"type":"PrivateIdentifier","name":"x"},
         "right":{"type":"Identifier","name":"o"}}}"#)
   == "malformed: BinaryExpression + has a PrivateIdentifier operand"
+
+-- The comma operator included.
+#guard decode (script
+    r#"{"type":"ExpressionStatement","expression":{
+        "type":"BinaryExpression","operator":",",
+        "left":{"type":"PrivateIdentifier","name":"x"},
+        "right":{"type":"Identifier","name":"o"}}}"#)
+  == "malformed: BinaryExpression , has a PrivateIdentifier operand"
 
 -- `new.target` likewise; #486 owns the syntax.
 #guard decode (script

@@ -32,3 +32,12 @@ example : runProgram program = some (.ok (some (.prim (.num 1.0)))) := by
 /-- info: some (Except.ok (some (Tarski.Value.prim (Js.JsVal.num 1.000000)))) -/
 #guard_msgs in
 #eval repr (runProgram program)
+
+/-- `let x = 3; (x = 4, x)` — the comma operator is an arm of `evalExpr`
+like any other, so it reduces without an unfolding of its own. -/
+private def commaProgram : Program :=
+  [ .varDecl .«let» [{ target := "x", init := some (.numLit 3.0) }],
+    .exprStmt (.comma (.assign (.ident "x") (.numLit 4.0)) (.ident "x")) ]
+
+example : runProgram commaProgram = some (.ok (some (.prim (.num 4.0)))) := by
+  simp [tarski_eval, commaProgram]
