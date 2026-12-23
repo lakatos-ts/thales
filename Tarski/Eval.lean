@@ -1767,9 +1767,9 @@ def evalExpr (env : Env) : Expr → EvalM Value
             "or returning from derived constructor")
     | none => pure undefValue
   | .newTarget =>
-    -- Unbound only at the top level of a script, where `new.target` is
-    -- an early error this evaluator does not check; `undefined` is what
-    -- `this` answers there too.
+    -- Unbound only at the top level of a script, which the bridge
+    -- refuses as an early error, so no document reaches this arm; a
+    -- hand-built AST can, and gets `undefined`, as `this` does there.
     match Env.lookup env newTargetName with
     | some r => readCell newTargetName r
     | none => pure undefValue

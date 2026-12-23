@@ -152,7 +152,8 @@ private def seesC (body : List Stmt) : Program :=
 
 /-! ## Outside any function
 
-An early `SyntaxError` in JavaScript, which nothing here checks: the
-binding is absent and the read answers `undefined`, as `this` does. -/
+An early `SyntaxError` in JavaScript, which the bridge refuses, so no
+script reaches the evaluator this way. A hand-built AST can: the binding
+is absent and the read answers `undefined`, as `this` does. -/
 
 #guard outcome [.exprStmt .newTarget] == "undefined"
