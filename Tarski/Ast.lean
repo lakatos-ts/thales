@@ -223,8 +223,9 @@ structure TemplateString where
 deriving Repr, DecidableEq, Inhabited
 
 /-- Whether an operator coerces its operands before comparing them, the
-way ApplyStringOrNumericBinaryOperator does: ToPrimitive on both, left
-first. The two strict-equality tests do not: they answer on the values
+way ApplyStringOrNumericBinaryOperator and IsLessThan do: ToPrimitive on
+each, left first — in what order relative to the conversions that follow
+is `BinaryOp.numericOnly`'s. The two strict-equality tests do not: they answer on the values
 themselves, so an object operand is not run through ToPrimitive. Neither
 does `instanceof`, which is about references and has a dispatch of its
 own. The two loose-equality tests convert, but not *both* operands and
@@ -233,6 +234,18 @@ which one, if either — so they have a dispatch of their own as well. -/
 def BinaryOp.coerces : BinaryOp → Bool
   | .strictEq | .strictNe | .looseEq | .looseNe | .instanceof | .«in» => false
   | _ => true
+
+/-- Whether an operator is ToNumeric on each operand and nothing else:
+the arithmetic operators but `+`, the shifts, and the bitwise operators.
+ApplyStringOrNumericBinaryOperator (13.15.3) converts the left operand
+of one of these completely — ToPrimitive and then ToNumber — before it
+touches the right. `+` cannot: it has to see both primitives to choose
+between concatenation and addition, so it runs ToPrimitive on both
+first, and IsLessThan does the same for the four relations. -/
+def BinaryOp.numericOnly : BinaryOp → Bool
+  | .sub | .mul | .div | .rem | .exponent
+  | .shl | .sar | .shr | .bitAnd | .bitOr | .bitXor => true
+  | _ => false
 
 mutual
 

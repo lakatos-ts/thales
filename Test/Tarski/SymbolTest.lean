@@ -348,3 +348,65 @@ private def withHandlerValue (handler : Expr) (e : Expr) : Program :=
     .exprStmt (.binary .instanceof (.new (.ident "F") []) (.ident "F")) ] == "true"
 #guard outcome (expr (.binary .instanceof (.numLit 1.0) (.objectLit [])))
   == "uncaught: TypeError: Right-hand side of 'instanceof' is not callable"
+
+/-! ## A symbol operand and the order of the conversions (#14)
+
+ApplyStringOrNumericBinaryOperator converts the left operand all the way
+— ToPrimitive and then ToNumber — before it touches the right one, for
+every operator but `+`. ToNumber on a primitive fails only on a symbol,
+so a symbol on the left is what shows the order: the right operand's
+`valueOf` must not have run. `+` and the relations run ToPrimitive on
+both operands first. -/
+
+/-- `{ valueOf() { log = log + <tag>; return 1; } }`. -/
+private def logging (tag : String) : Expr :=
+  .objectLit [.init "valueOf" (.funcExpr none []
+    [ .exprStmt (.assign (.ident "log") (.binary .add (.ident "log") (.strLit tag))),
+      .returnStmt (some (.numLit 1.0)) ])]
+
+/-- `let log = ""; let err = "none"; let x = Symbol();
+try { <e>; } catch (e) { err = e.name; } err + ":" + log`: what was
+thrown, and which `valueOf`s had run by then. -/
+private def order (e : Expr) : String :=
+  outcome
+    [ .varDecl .«let» [{ target := "log", init := some (.strLit "") }],
+      .varDecl .«let» [{ target := "err", init := some (.strLit "none") }],
+      .varDecl .«let» [{ target := "x", init := some (.call (.ident "Symbol") []) }],
+      .tryStmt [.exprStmt e]
+        (some { param := some (.target (.ident "e")),
+                body := [.exprStmt (.assign (.ident "err") (.member (.ident "e") "name"))] })
+        none,
+      .exprStmt (.binary .add (.binary .add (.ident "err") (.strLit ":")) (.ident "log")) ]
+
+-- The eleven numeric operators: the symbol on the left is refused before
+-- the right operand is converted.
+#guard order (.binary .sub (.ident "x") (logging "r")) == "TypeError:"
+#guard order (.binary .mul (.ident "x") (logging "r")) == "TypeError:"
+#guard order (.binary .div (.ident "x") (logging "r")) == "TypeError:"
+#guard order (.binary .rem (.ident "x") (logging "r")) == "TypeError:"
+#guard order (.binary .exponent (.ident "x") (logging "r")) == "TypeError:"
+#guard order (.binary .shl (.ident "x") (logging "r")) == "TypeError:"
+#guard order (.binary .sar (.ident "x") (logging "r")) == "TypeError:"
+#guard order (.binary .shr (.ident "x") (logging "r")) == "TypeError:"
+#guard order (.binary .bitAnd (.ident "x") (logging "r")) == "TypeError:"
+#guard order (.binary .bitOr (.ident "x") (logging "r")) == "TypeError:"
+#guard order (.binary .bitXor (.ident "x") (logging "r")) == "TypeError:"
+
+-- Compound assignment is the same computation.
+#guard order (.compoundAssign .sub (.ident "x") (logging "r")) == "TypeError:"
+#guard order (.compoundAssign .shl (.ident "x") (logging "r")) == "TypeError:"
+
+-- `+` runs ToPrimitive on both operands before it converts either, and
+-- so do the relations (IsLessThan).
+#guard order (.binary .add (.ident "x") (logging "r")) == "TypeError:r"
+#guard order (.compoundAssign .add (.ident "x") (logging "r")) == "TypeError:r"
+#guard order (.binary .lt (.ident "x") (logging "r")) == "TypeError:r"
+#guard order (.binary .ge (.ident "x") (logging "r")) == "TypeError:r"
+
+-- A symbol on the right is refused after the left operand's conversion,
+-- under either order.
+#guard order (.binary .sub (logging "l") (.ident "x")) == "TypeError:l"
+#guard order (.binary .add (logging "l") (.ident "x")) == "TypeError:l"
+
+-- With no symbol, both conversions run, left first.
+#guard order (.binary .sub (logging "l") (logging "r")) == "none:lr"

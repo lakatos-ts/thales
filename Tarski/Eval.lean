@@ -2187,13 +2187,24 @@ def evalSuperCall (env : Env) (args : List Expr) : EvalM Value := do
     | _ => throwJsError .syntaxError "'super' keyword unexpected here"
   partial_fixpoint
 
-/-- ApplyStringOrNumericBinaryOperator: ToPrimitive on each operand with
-the number hint, left first, and then the operator. `a op b` and
-`a op= b` are the same computation once each side has a value, which is
-what this names. -/
+/-- ApplyStringOrNumericBinaryOperator (13.15.3), and IsLessThan for the
+four relations. `a op b` and `a op= b` are the same computation once
+each side has a value, which is what this names.
+
+The order of the conversions depends on the operator. A numeric-only one
+(`BinaryOp.numericOnly`) is `ToNumeric(l)` and then `ToNumeric(r)`, so
+the left operand is converted completely — ToPrimitive, then ToNumber —
+before the right is touched. ToNumber on a primitive fails only on a
+symbol, so that is the one check that has to sit between the two
+ToPrimitives: a symbol on the left is refused before the right operand's
+`valueOf` runs. `+` and the relations run ToPrimitive on both operands
+first and only then convert either. -/
 def applyCoercing (op : BinaryOp) (l r : Value) : EvalM Value := do
   let hint := match op with | .add => PrimHint.«default» | _ => PrimHint.number
   let lp ← toPrimitive hint l
+  if op.numericOnly then
+    if let .sym _ := lp then
+      throwJsError .typeError "Cannot convert a Symbol value to a number"
   let rp ← toPrimitive hint r
   match lp, rp with
   | .prim a, .prim b => pure (applyBinary op a b)
