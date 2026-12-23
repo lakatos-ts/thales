@@ -79,7 +79,7 @@ attribute [tarski_eval]
 -- `iteratorStep`, and `iteratorClose` call user code and stop; the
 -- pattern walk recurses on syntax; `callIteratorNative` is split out of
 -- `callNative` for `callReflectNative`'s reason but is **in** the set,
--- its seven arms being far below the equation-lemma ceiling — which is
+-- its nine arms being far below the equation-lemma ceiling — which is
 -- what lets a closed destructuring or one `for`-`of` step reduce with no
 -- local lemma list at all.
 attribute [tarski_eval]
@@ -280,6 +280,7 @@ attribute [tarski_eval]
   aggregateErrorProtoRef aggregateErrorCtorRef functionHasInstanceRef
   objectGetOwnPropertySymbolsRef errorIsErrorRef
   iteratorProtoRef iteratorProtoIteratorRef arrayIteratorProtoRef arrayIteratorNextRef
+  iteratorProtoToStringTagGetRef iteratorProtoToStringTagSetRef
   arrayKeysRef arrayValuesRef arrayEntriesRef objectFromEntriesRef objectGroupByRef
   stringIteratorProtoRef stringIteratorNextRef stringProtoIteratorRef
   symbolCellRef jsonCellRef aggregateErrorCellRef wellKnownSymbolCellBase

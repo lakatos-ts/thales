@@ -71,8 +71,10 @@ the literal against the constants so the two cannot drift apart.
 | 185       | `get Array[@@species]`                                    |
 | 186–187   | `isNaN`, `isFinite`, the global predicates                |
 | 188–193   | `Array.prototype.findLast`, `findLastIndex`, `toReversed`, `toSorted`, `toSpliced`, `with` — ES2023's six, after everything that came before |
+| 194–195   | `Math.clz32`, `Math.imul`                                 |
+| 196–197   | `get` and `set %IteratorPrototype%[@@toStringTag]`        |
 
-A hundred and ninety-four objects, then, and thirty-nine cells. The
+A hundred and ninety-eight objects, then, and thirty-nine cells. The
 first twenty-four global bindings are cells 0–23: the seven `Error`
 constructors, then `Object`, `Array`, `String`, `print`, `$262`,
 `Number`, `Boolean`, `Math`, `NaN`, `Infinity`, `parseFloat`,
@@ -97,7 +99,10 @@ intrinsics**: nothing in source names either one — `Iterator`, the
 constructor, is outside this epic — and they are reached only through
 `[].values()` and `Object.getPrototypeOf`. `%IteratorPrototype%`'s
 `@@iterator` answers its own receiver, which is what makes every
-iterator that inherits from it iterable; `%ArrayIteratorPrototype%`'s
+iterator that inherits from it iterable, and its `@@toStringTag` is an
+**accessor** — a getter answering `"Iterator"` and a setter that is
+SetterThatIgnoresPrototypeProperties — where every other tag in the
+realm is a data property (#67); `%ArrayIteratorPrototype%`'s
 `@@toStringTag` is `"Array Iterator"`, which is where
 `[object Array Iterator]` comes from, there being no `builtinTag` row
 for it. `Array.prototype[@@iterator]` *is* `Array.prototype.values`
@@ -752,6 +757,12 @@ def mathClz32Ref : Ref := 194
 
 /-- `Math.imul`. -/
 def mathImulRef : Ref := 195
+
+/-- `get %IteratorPrototype%[@@toStringTag]`. -/
+def iteratorProtoToStringTagGetRef : Ref := 196
+
+/-- `set %IteratorPrototype%[@@toStringTag]`. -/
+def iteratorProtoToStringTagSetRef : Ref := 197
 
 /-- A built-in function object with extra own properties after its
 `length` and `name`: 17.1's shape, which is what makes
@@ -1611,9 +1622,15 @@ def Heap.initial : Heap where
        -- 143: String.prototype.valueOf
        Obj.builtin (.string .valueOf) "valueOf" 0,
        -- 144: %IteratorPrototype%. Unbound: nothing in source names it.
+       -- Its tag is an accessor and not the data property every other
+       -- tag is, so that `it[Symbol.toStringTag] = v` on an inheriting
+       -- object defines an own property instead of refusing (#67).
        { proto := some 15,
          properties :=
-           [ (WellKnownSymbol.iterator.key, Property.method (.obj 145)) ] },
+           [ (WellKnownSymbol.iterator.key, Property.method (.obj 145)),
+             (WellKnownSymbol.toStringTag.key,
+               { slot := .accessor { getter := some (.obj 196), setter := some (.obj 197) },
+                 enumerable := false, configurable := true }) ] },
        -- 145: %IteratorPrototype%[@@iterator], which answers its own
        -- receiver.
        Obj.builtin .iteratorProtoIterator "[Symbol.iterator]" 0,
@@ -1730,6 +1747,10 @@ def Heap.initial : Heap where
        -- 194: Math.clz32
        Obj.builtin .mathClz32 "clz32" 1,
        -- 195: Math.imul
-       Obj.builtin .mathImul "imul" 2 ]
+       Obj.builtin .mathImul "imul" 2,
+       -- 196: get %IteratorPrototype%[@@toStringTag]
+       Obj.builtin .iteratorProtoToStringTagGet "get [Symbol.toStringTag]" 0,
+       -- 197: set %IteratorPrototype%[@@toStringTag]
+       Obj.builtin .iteratorProtoToStringTagSet "set [Symbol.toStringTag]" 1 ]
 
 end Tarski
