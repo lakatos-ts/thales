@@ -2988,10 +2988,12 @@ def joinElements (arr : Value) (i len : Nat) (sep : JsString) : EvalM JsString :
 
 /-- ToPrimitive (7.1.1). A primitive — a `JsVal` or a symbol — is
 itself; an object is asked for its `@@toPrimitive` handler first, and
-falls back to OrdinaryToPrimitive: `valueOf` then `toString` under the
-number and default hints, `toString` then `valueOf` under the string one.
-The first callable method whose result is a primitive wins, and a
-`TypeError` if neither gives one.
+falls back to OrdinaryToPrimitive only when that handler is `undefined`
+or `null`: `valueOf` then `toString` under the number and default hints,
+`toString` then `valueOf` under the string one. The first callable
+method whose result is a primitive wins, and a `TypeError` if neither
+gives one. A handler that is present, not nullish, and not callable is
+GetMethod's `TypeError`, and neither method is asked.
 
 The answer is a `Value` rather than a `JsVal` because a symbol is a
 primitive ToPrimitive returns unchanged — `toPropertyKey(Object(sym))`
@@ -3003,20 +3005,23 @@ def toPrimitive (hint : PrimHint) (v : Value) : EvalM Value :=
   | .prim _ => pure v
   | .sym _ => pure v
   | .obj _ => do
-    -- GetMethod(v, @@toPrimitive) (7.1.1 step 2.a–c): a callable handler
-    -- is called with the hint's name and must answer a primitive.
-    let handler ← getProp v WellKnownSymbol.toPrimitive.key
-    if ← isCallable handler then
-      match ← callFunction handler v [.prim (.str hint.name)] with
-      | .obj _ => throwJsError .typeError "Cannot convert object to primitive value"
-      | p => pure p
-    else
+    -- GetMethod(v, @@toPrimitive) (7.1.1 step 2.a–c): a nullish handler
+    -- is no handler, a callable one is called with the hint's name and
+    -- must answer a primitive, and anything else is GetMethod's refusal.
+    match ← getProp v WellKnownSymbol.toPrimitive.key with
+    | .prim .undef | .prim .null =>
       match ← primitiveFrom v (hintOrder hint).1 with
       | some p => pure p
       | none =>
         match ← primitiveFrom v (hintOrder hint).2 with
         | some p => pure p
         | none => throwJsError .typeError "Cannot convert object to primitive value"
+    | handler =>
+      if ← isCallable handler then
+        match ← callFunction handler v [.prim (.str hint.name)] with
+        | .obj _ => throwJsError .typeError "Cannot convert object to primitive value"
+        | p => pure p
+      else throwJsError .typeError "not a function"
   partial_fixpoint
 
 /-- ToString on values: ToPrimitive with hint string, then ToString on
