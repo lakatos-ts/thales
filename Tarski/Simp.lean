@@ -173,6 +173,7 @@ attribute [tarski_eval]
 -- the evaluator only dispatches onto it.
 attribute [tarski_eval]
   applyBinary applyUnary applyStrict applyCoercing BinaryOp.coerces
+  looselyEqual looseEqValue looseEqPrim looseEqNum isNullish
   toPrimitive toNumberPrim toBooleanPrim LogicalOp.takesRight toStringPrim isStrPrim
   PrimHint.name
   symbolOperandRefusal

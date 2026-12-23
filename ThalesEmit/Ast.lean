@@ -120,6 +120,8 @@ def binaryOpTerm : Tarski.BinaryOp → Term
   | .ge => dotCtor "ge"
   | .strictEq => dotCtor "strictEq"
   | .strictNe => dotCtor "strictNe"
+  | .looseEq => dotCtor "looseEq"
+  | .looseNe => dotCtor "looseNe"
   | .instanceof => dotCtor "instanceof"
   | .«in» => dotCtor "«in»"
 

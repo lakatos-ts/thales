@@ -150,6 +150,13 @@ inductive BinaryOp where
   | strictEq
   /-- `!==`. -/
   | strictNe
+  /-- `==`, IsLooselyEqual (7.2.13). `null` and `undefined` equal each
+  other and nothing else, a Number and a String compare as numbers, a
+  Boolean is its ToNumber, and an object against a primitive is its
+  ToPrimitive under the default hint; two objects compare by identity. -/
+  | looseEq
+  /-- `!=`, the negation of `==`. -/
+  | looseNe
   /-- `instanceof`. Neither operand is coerced: the left is compared
   against a prototype chain by identity, and the right must be a
   function. -/
@@ -215,12 +222,16 @@ structure TemplateString where
   raw : String
 deriving Repr, DecidableEq, Inhabited
 
-/-- Whether an operator coerces its operands before comparing them. The
-two strict-equality tests do not: they answer on the values themselves,
-so an object operand is not run through ToPrimitive. Neither does
-`instanceof`, which is about references and has a dispatch of its own. -/
+/-- Whether an operator coerces its operands before comparing them, the
+way ApplyStringOrNumericBinaryOperator does: ToPrimitive on both, left
+first. The two strict-equality tests do not: they answer on the values
+themselves, so an object operand is not run through ToPrimitive. Neither
+does `instanceof`, which is about references and has a dispatch of its
+own. The two loose-equality tests convert, but not *both* operands and
+not with the number hint — IsLooselyEqual decides from the pair of types
+which one, if either — so they have a dispatch of their own as well. -/
 def BinaryOp.coerces : BinaryOp → Bool
-  | .strictEq | .strictNe | .instanceof | .«in» => false
+  | .strictEq | .strictNe | .looseEq | .looseNe | .instanceof | .«in» => false
   | _ => true
 
 mutual

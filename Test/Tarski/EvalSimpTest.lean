@@ -41,3 +41,15 @@ private def commaProgram : Program :=
 
 example : runProgram commaProgram = some (.ok (some (.prim (.num 4.0)))) := by
   simp [tarski_eval, commaProgram]
+
+/-- `1 == true ? (null != undefined ? 0 : 1) : 0` — loose equality is in
+the set: the comparison reduces to the library's ToNumber and `===`. -/
+private def looseProgram : Program :=
+  [ .exprStmt (.cond (.binary .looseEq (.numLit 1.0) (.boolLit true))
+      (.cond (.binary .looseNe .nullLit .undefLit) (.numLit 0.0) (.numLit 1.0))
+      (.numLit 0.0)) ]
+
+@[local simp] private theorem one_self : ((1.0 : Float) == 1.0) = true := by decide
+
+example : runProgram looseProgram = some (.ok (some (.prim (.num 1.0)))) := by
+  simp [tarski_eval, looseProgram]
