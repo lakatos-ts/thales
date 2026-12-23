@@ -95,13 +95,16 @@ describe("the committed files", () => {
     const summary = JSON.parse(read("results.json")) as Summary;
     expect(summary.test262).toEqual({ commit: pin.commit });
     expect(summary.slices).toEqual(["test/language", "test/built-ins"]);
-    expect(Object.keys(summary.skipped).sort()).toEqual([
-      "annex-b",
-      "intl402",
-      "out-of-scope",
-      "parse-negative",
-      "resolution-negative",
-    ]);
+    // `parse-negative` is a key only of a table written before parse
+    // negatives were scored (#132), so it is neither required nor refused.
+    expect(Object.keys(summary.skipped)).toEqual(
+      expect.arrayContaining([
+        "annex-b",
+        "intl402",
+        "out-of-scope",
+        "resolution-negative",
+      ]),
+    );
     // What the runner leaves out is counted there and has no row here.
     expect(summary.skipped["out-of-scope"]).toBeGreaterThan(0);
     expect(Object.keys(summary.directories)).not.toContain(
@@ -147,7 +150,7 @@ describe.runIf(process.env.LAKATOS_TARSKI_E2E === "1")(
       );
       expect(r.status, r.stderr).toBe(0);
       expect(r.stdout).toContain(
-        "test/pass     6     0            0        0              0        0",
+        "test/pass     7     0            0        0              0        0",
       );
     });
 

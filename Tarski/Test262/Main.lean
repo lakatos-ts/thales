@@ -128,7 +128,8 @@ def parseArgs (argv : List String) : IO (Except String Options) := ExceptT.run d
 
 /-- What one test is, ready for its turn in the pool. -/
 inductive Prepared where
-  /-- Skipped, not run, or a plan that failed: nothing to spawn. -/
+  /-- Skipped, not run, a plan that failed, or a parse-phase negative,
+  which lemma's answer settles: nothing to spawn. -/
   | settled (r : Result)
   /-- A run whose source lemma did not turn into a program. -/
   | parseFailed (r : Result) (detail : String)
@@ -155,9 +156,21 @@ name the parse was given before lemma was a subprocess. -/
 def refusalDetail (file message : String) : String :=
   if message.startsWith s!"{file}:" then s!"test262{message.drop file.length}" else message
 
+/-- What a parse-phase negative fails with when lemma parses it. -/
+def parseNegativeAccepted : String :=
+  "expected a parse-phase SyntaxError, lemma produced a program"
+
+/-- Whether the test must fail at the parse. -/
+def parseNegative (r : Result) : Bool :=
+  match r.plan with
+  | .run (some { phase := "parse", .. }) => true
+  | _ => false
+
 /-- Plan tests `lo … hi-1`, write each run's source, and parse them in one
 lemma call. `parse := false` (the budget is spent) settles every run as
-`budget` without parsing. -/
+`budget` without parsing. A parse-phase negative is settled here: a pass
+when lemma refuses the script as syntax, a fail when it answers with a
+program. -/
 def prepareBatch (cfg : RunConfig) (tests : Array String) (lo hi : Nat) (parse : Bool)
     (harness : IO.Ref (Std.HashMap String (Option String))) : IO (Array Prepared) := do
   let readHarness (name : String) : IO (Option String) := do
@@ -201,10 +214,17 @@ def prepareBatch (cfg : RunConfig) (tests : Array String) (lo hi : Nat) (parse :
     for ((k, file), doc) in pending.zip docs do
       let .parseFailed r _ := out[k]! | continue
       match doc with
-      | .refused _ _ _ message .. =>
-        out := out.set! k (.parseFailed r (refusalDetail file message))
+      | .refused _ _ reason message .. =>
+        -- Any other refusal is not the SyntaxError the test asks for, and
+        -- stays the harness error it is for every test.
+        if parseNegative r && reason == "syntax" then
+          out := out.set! k (.settled { r with outcome := some .pass })
+        else
+          out := out.set! k (.parseFailed r (refusalDetail file message))
       | .program _ _ json _ =>
-        match json.getObjVal? "program" with
+        if parseNegative r then
+          out := out.set! k (.settled { r with outcome := some (.fail parseNegativeAccepted) })
+        else match json.getObjVal? "program" with
         | .error _ => out := out.set! k (.parseFailed r "lemma's document has no program")
         | .ok program =>
           let ast := cfg.scratch / "ast" / s!"{k + lo}.json"
@@ -251,7 +271,7 @@ def runSlices (cfg : RunConfig) : IO (Array Result) := do
       return .settled (if ← spent then budget r else { r with outcome := some (.harnessError detail) })
     | .ready r ast =>
       if ← spent then return .settled (budget r)
-      let negative := match r.plan with | .run n => n | _ => none
+      let negative := match r.plan with | .run n => n.map (·.type) | _ => none
       return .spawn do
         -- A child the runner cannot read (stderr that is not UTF-8) is one
         -- test's harness error, not the run's.

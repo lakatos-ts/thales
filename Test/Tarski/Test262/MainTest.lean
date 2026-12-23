@@ -49,10 +49,10 @@ def overPass (extra : List String := []) : IO (List String) := do
 table shape and every row of it at once. -/
 def TABLE : String := "\n".intercalate [
   "directory           pass  fail  unsupported  timeout  harness-error  not-run",
-  "test/fail              0     4            0        0              0        0",
+  "test/fail              0     5            0        0              0        0",
   "test/harness-error     0     0            0        0              2        0",
   "test/not-run           0     0            0        0              0        4",
-  "test/pass              6     0            0        0              0        0",
+  "test/pass              7     0            0        0              0        0",
   "test/timeout           0     0            0        1              0        0",
   "test/unsupported       0     0            3        0              0        0"]
 
@@ -62,10 +62,12 @@ def TABLE : String := "\n".intercalate [
   expect "status 0" (r.status == 0)
   expect "the table" (r.stdout.startsWith TABLE)
   expect "not-run reasons" (has r.stdout "not run:\n  async  1\n  module  1\n  noStrict  1\n  raw  1")
-  expect "skip reasons" (has r.stdout "skipped:\n  annex-b  1\n  intl402  1\n  out-of-scope  2\n  parse-negative  1\n  resolution-negative  1")
+  expect "skip reasons" (has r.stdout "skipped:\n  annex-b  1\n  intl402  1\n  out-of-scope  2\n  resolution-negative  1")
   expect "unsupported kinds" (has r.stdout "unsupported:\n  FunctionDeclaration generator  2\n  $262.evalScript  1")
   expect "a failure" (has r.stdout "test/fail/assert-fails.js  Uncaught Test262Error: boom")
   expect "a wrong class" (has r.stdout "test/fail/negative-wrong-class.js  expected an uncaught TypeError, got Uncaught RangeError: r")
+  expect "a parse negative lemma parsed" (has r.stdout "test/fail/parse-negative-accepted.js  expected a parse-phase SyntaxError, lemma produced a program")
+  expect "a parse negative lemma refused is no failure" (!has r.stdout "test/pass/parse-negative.js")
   expect "a missing include" (has r.stdout "test/harness-error/missing-include.js  no harness file nope.js")
   expect "a syntax error, named as the parse names it" (has r.stdout "test/harness-error/syntax-error.js  test262:")
   expect "the timeout" (has r.stdout "timeouts:\n  test/timeout/loops.js")
@@ -85,7 +87,7 @@ def TABLE : String := "\n".intercalate [
   IO.FS.writeFile file (renderExpectations (table.map fun (d, c) => if d == "test/pass" then (d, { c with pass := 5 }) else (d, c)))
   let checked ← invoke (← overPass ["--check", toString file])
   expect "exit 1" (checked.status == 1)
-  expect "names the count" (has checked.stderr "test/pass: pass expected 5, got 6")
+  expect "names the count" (has checked.stderr "test/pass: pass expected 5, got 7")
 
 -- --check with an expectations file that cannot be read
 #eval show IO Unit from do
@@ -99,9 +101,9 @@ def TABLE : String := "\n".intercalate [
   expect "counts" (has r.stdout "not run:" && has r.stdout "skipped:" && has r.stdout "unsupported:")
   expect "no lists" (!has r.stdout "failures:" && !has r.stdout "harness errors:" && !has r.stdout "timeouts:")
   expect "progress" (r.stderr == "\n".intercalate [
-    "  1/26  test/annexB", "  5/26  test/fail", "  7/26  test/harness-error", "  8/26  test/intl402",
-    "  12/26  test/not-run", "  14/26  test/out-of-scope", "  20/26  test/pass", "  22/26  test/skipped",
-    "  23/26  test/timeout", "  26/26  test/unsupported"])
+    "  1/27  test/annexB", "  6/27  test/fail", "  8/27  test/harness-error", "  9/27  test/intl402",
+    "  13/27  test/not-run", "  15/27  test/out-of-scope", "  22/27  test/pass", "  23/27  test/skipped",
+    "  24/27  test/timeout", "  27/27  test/unsupported"])
 
 -- --budget 0: every planned run is `budget` and nothing is spawned; the
 -- timeout row's zero is the witness, its test diverging if spawned.
@@ -110,13 +112,13 @@ def TABLE : String := "\n".intercalate [
   expect "status" (r.status == 0)
   expect "the table" (r.stdout.startsWith ("\n".intercalate [
     "directory           pass  fail  unsupported  timeout  harness-error  not-run",
-    "test/fail              0     0            0        0              0        4",
+    "test/fail              0     0            0        0              0        5",
     "test/harness-error     0     0            0        0              1        1",
     "test/not-run           0     0            0        0              0        4",
-    "test/pass              0     0            0        0              0        6",
+    "test/pass              0     0            0        0              0        7",
     "test/timeout           0     0            0        0              0        1",
     "test/unsupported       0     0            0        0              0        3"]))
-  expect "budget count" (has r.stdout "budget  15")
+  expect "budget count" (has r.stdout "budget  17")
 
 -- a budget that is not a non-negative integer
 #eval show IO Unit from do
@@ -135,7 +137,7 @@ def TABLE : String := "\n".intercalate [
   expect "null commit" ((j.getObjValD "test262").getObjValD "commit" == Lean.Json.null)
   expect "slices" (j.getObjValD "slices" == Lean.Json.arr #["test/pass"])
   expect "timeout" (j.getObjValD "timeoutMs" == (10000 : Nat))
-  expect "totals" ((j.getObjValD "totals").getObjValD "pass" == (6 : Nat))
+  expect "totals" ((j.getObjValD "totals").getObjValD "pass" == (7 : Nat))
   expect "no warning" (!has r.stderr "the pin is")
   let doc ← IO.FS.readFile md
   expect "markdown" (doc.startsWith "# test262 results\n" && has doc "| test/pass |")
@@ -328,7 +330,7 @@ def marked (marker : String) : String := s!"/*---\ndescription: x\n---*/\nconst 
       (lemma := pure (.ok lemma))
     expect s!"{mode}: status" (r.status == 0)
     expect s!"{mode}: the batch" (has r.stdout "test/not-run     0     0            0        0              0        4")
-    expect s!"{mode}: harness errors" (has r.stdout "test/pass        0     0            0        0              6        0")
+    expect s!"{mode}: harness errors" (has r.stdout "test/pass        0     0            0        0              7        0")
     expect s!"{mode}: said once" ((r.stderr.splitOn "tarski-test262: lemma").length == 2)
     expect s!"{mode}: the detail" (has r.stdout "test/pass/passes.js  lemma did not answer for this batch")
 

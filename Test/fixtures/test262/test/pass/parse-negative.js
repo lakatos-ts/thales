@@ -1,8 +1,8 @@
 // Copyright (C) 2026 the lakatos authors. All rights reserved.
 /*---
 description: |
-    The parser is TypeScript's, not this evaluator's, so a parse-phase
-    negative test says nothing about the evaluator and is not scored.
+    A parse-phase negative is scored against the bridge: lemma refuses
+    this script as syntax, which is the pass. Nothing is evaluated.
 negative:
   phase: parse
   type: SyntaxError

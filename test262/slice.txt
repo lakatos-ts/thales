@@ -159,3 +159,8 @@ test/language/expressions/does-not-equals
 
 # `new.target` (#40).
 test/language/expressions/new.target
+
+# Global code (#132): what a script may not say at its top level, most of
+# it parse-phase negatives. The six for `new.target` and `super` are the
+# bridge's refusals (lakatos-ts/lemma#10).
+test/language/global-code
