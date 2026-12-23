@@ -20,7 +20,7 @@ def planned (rel : String) : IO (Option Plan) := do
   return (← plan rel).toOption
 
 /-- The run plan's source and negative, or a failure naming what came back. -/
-def runOf (rel : String) : IO (String × Option String) := do
+def runOf (rel : String) : IO (String × Option Negative) := do
   match ← plan rel with
   | .ok (.run source negative) => return (source, negative)
   | other => throw (IO.userError s!"{rel}: expected a run, got {repr other}")
@@ -78,7 +78,6 @@ def offset (hay needle : String) : Option Nat :=
   (rules.map (·.key)).toList.eraseDups.length == rules.size
 -- A path rule is a directory, so it cannot match a sibling by prefix.
 #guard outOfScopePaths.all (·.key.endsWith "/")
-#eval do expect "a parse-phase negative" ((← planned "test/skipped/parse-negative.js") == some (Plan.skip .parseNegative))
 #eval do expect "a resolution-phase negative" ((← planned "test/skipped/resolution-negative.js") == some (Plan.skip .resolutionNegative))
 -- The resolution negative is also flagged `module`; the phase is read first.
 #eval do expect "phase before module" (match ← planned "test/skipped/resolution-negative.js" with | some (.skip _) => true | _ => false)
@@ -126,7 +125,20 @@ def offset (hay needle : String) : Option Nat :=
 
 #eval do
   let (_, negative) ← runOf "test/pass/negative-runtime.js"
-  expect "a runtime negative's class" (negative == some "TypeError")
+  expect "a runtime negative's class" (negative == some (Negative.mk "runtime" "TypeError"))
+
+-- A parse-phase negative is planned like any run, harness and all: lemma's
+-- answer settles it, in `prepareBatch`.
+#eval do
+  let (source, negative) ← runOf "test/pass/parse-negative.js"
+  expect "a parse negative's phase" (negative == some (Negative.mk "parse" "SyntaxError"))
+  expect "a parse negative is assembled" (source.startsWith "\"use strict\";\n" && source.endsWith "var var var;\n")
+-- What leaves any other test out leaves a parse negative out too.
+#eval do
+  let front := "/*---\nfeatures: [generators]\nnegative:\n  phase: parse\n  type: SyntaxError\n---*/\n"
+  expect "out of scope before the parse" ((← planTest "test/x.js" front readHarness) matches .ok (.skip .outOfScope))
+  let front := "/*---\nflags: [noStrict]\nnegative:\n  phase: parse\n  type: SyntaxError\n---*/\n"
+  expect "noStrict before the parse" ((← planTest "test/x.js" front readHarness) matches .ok (.notRun .noStrict))
 
 -- startsStrict's own edges: comments before the directive, either quote,
 -- and an unterminated comment.
@@ -140,10 +152,10 @@ def offset (hay needle : String) : Option Nat :=
   expect "a directory, sorted" ((← listTests ROOT #["test/pass"]) == #[
     "test/pass/includes-block-list.js", "test/pass/negative-runtime.js",
     "test/pass/negative-test262error.js", "test/pass/only-strict.js",
-    "test/pass/passes.js", "test/pass/raw-strict.js"])
+    "test/pass/parse-negative.js", "test/pass/passes.js", "test/pass/raw-strict.js"])
 #eval do
   expect "module fixtures excluded" ((← listTests ROOT #["test/skipped"]) ==
-    #["test/skipped/parse-negative.js", "test/skipped/resolution-negative.js"])
+    #["test/skipped/resolution-negative.js"])
 #eval do expect "a single file" ((← listTests ROOT #["test/pass/passes.js"]) == #["test/pass/passes.js"])
 #eval do expect "a single fixture" ((← listTests ROOT #["test/skipped/x_FIXTURE.js"]) == #[])
 #eval do

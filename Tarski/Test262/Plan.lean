@@ -9,9 +9,16 @@ file's `includes` in order, then the test, all one script with
 
 Strict mode only, so `noStrict` is not run, and neither is a `raw` test
 whose text does not start strict; `async` needs the job queue and `module`
-needs modules. Parse- and resolution-phase negatives are not scored (the
-parser is TypeScript's), and neither is `intl402`, Annex B
-(`annexBPaths`), nor what `outOfScope` lists.
+needs modules. Resolution-phase negatives are not scored, and neither is
+`intl402`, Annex B (`annexBPaths`), nor what `outOfScope` lists.
+
+A parse-phase negative is scored against the bridge, not the evaluator:
+it is assembled like any other test and handed to lemma, and it passes
+when lemma refuses the script as syntax and fails when lemma answers with
+a program. Nothing is evaluated either way. The parser is TypeScript's
+and the bridge adds few early errors of its own, so most of these fail;
+the table carries that number, and a refusal the bridge loses shows as a
+pass that moved.
 
 The exclusions live here, where they are enforced: pulling a feature into
 scope is deleting its line and moving the ratchet. A test the runner does
@@ -36,16 +43,15 @@ def NotRunReason.name : NotRunReason → String
 
 /-- Why a test is outside the table entirely. -/
 inductive SkipReason where
-  | intl402 | parseNegative | resolutionNegative | annexB | outOfScope
+  | intl402 | resolutionNegative | annexB | outOfScope
 deriving Repr, BEq, Inhabited
 
 /-- Every skip reason, in the order the rows are written. -/
-def SkipReason.all : Array SkipReason := #[.parseNegative, .resolutionNegative, .intl402, .annexB, .outOfScope]
+def SkipReason.all : Array SkipReason := #[.resolutionNegative, .intl402, .annexB, .outOfScope]
 
 def SkipReason.name : SkipReason → String
-  | .intl402 => "intl402" | .parseNegative => "parse-negative"
-  | .resolutionNegative => "resolution-negative" | .annexB => "annex-b"
-  | .outOfScope => "out-of-scope"
+  | .intl402 => "intl402" | .resolutionNegative => "resolution-negative"
+  | .annexB => "annex-b" | .outOfScope => "out-of-scope"
 
 /-- Where test262 tests Annex B, which tarski does not implement: the annex
 is normative but optional when the host is not a web browser (its
@@ -183,10 +189,11 @@ def outOfScope? (relPath : String) (front : FrontMatter) : Option Exclusion :=
   <|> (outOfScopeFeatures.find? fun e => front.features.contains e.key)
   <|> (outOfScopeIncludes.find? fun e => front.includes.contains e.key)
 
-/-- What the runner does with one test. `negative` is a runtime-phase
-negative's class. -/
+/-- What the runner does with one test. `negative` is the phase and class
+a negative test must fail with: `parse`, settled by lemma's answer, or
+`runtime`, settled by the evaluator's. -/
 inductive Plan where
-  | run (source : String) (negative : Option String)
+  | run (source : String) (negative : Option Negative)
   | notRun (reason : NotRunReason)
   | skip (reason : SkipReason)
 deriving Repr, BEq, Inhabited
@@ -231,11 +238,9 @@ def planTest (relPath source : String) (readHarness : String → IO (Option Stri
   if relPath.startsWith "test/intl402/" then return .ok (.skip .intl402)
   if isAnnexB relPath then return .ok (.skip .annexB)
   let front := parseFrontMatter source
-  let negative := front.negative.map (·.type)
-  match front.negative with
-  | some { phase := "parse", .. } => return .ok (.skip .parseNegative)
-  | some { phase := "resolution", .. } => return .ok (.skip .resolutionNegative)
-  | _ => pure ()
+  let negative := front.negative
+  if let some { phase := "resolution", .. } := negative then
+    return .ok (.skip .resolutionNegative)
   if (outOfScope? relPath front).isSome then return .ok (.skip .outOfScope)
   if front.flags.contains "module" then return .ok (.notRun .module)
   if front.flags.contains "raw" then

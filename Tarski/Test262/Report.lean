@@ -7,9 +7,9 @@ import Tarski.Test262.Classify
 against the expectations.
 
 One row per directory: the unit a slice is named by and the unit the
-expectations pin. Skipped tests are in no row: what is out of scope and the
-parse-phase negatives amount to is a property of the pinned commit, not of
-the evaluator. -/
+expectations pin. Skipped tests are in no row: what is out of scope amounts
+to is a property of the pinned commit, not of the evaluator. A parse-phase
+negative is in its directory's row, pass or fail by what lemma answered. -/
 
 namespace Tarski.Test262
 
@@ -69,7 +69,7 @@ abbrev Table := Array (String × DirectoryCounts)
 /-- What became of one test: a `Plan` with its assembled text dropped, so
 a whole-suite run does not hold every source. -/
 inductive Disposition where
-  | run (negative : Option String)
+  | run (negative : Option Negative)
   | notRun (reason : NotRunReason)
   | skip (reason : SkipReason)
 deriving Repr, BEq, Inhabited

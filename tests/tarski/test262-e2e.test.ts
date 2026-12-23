@@ -58,7 +58,7 @@ describe.runIf(process.env.LAKATOS_TARSKI_E2E === "1")(
 
     it("passes the tests the fake tree says pass", () => {
       expect(real.stdout).toContain(
-        "test/pass              6     0            0        0              0        0",
+        "test/pass              7     0            0        0              0        0",
       );
     });
 

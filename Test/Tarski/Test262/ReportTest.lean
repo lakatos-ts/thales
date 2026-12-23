@@ -54,7 +54,7 @@ def skippedAt (directory : String) (reason : SkipReason) : Result :=
 -- renderDetails: the reasons in the order first seen, the histogram, and the three lists
 #guard renderDetails #[
     notRunAt "test/a" "one.js" .async, notRunAt "test/a" "two.js" .async, notRunAt "test/a" "three.js" .raw,
-    { path := "test/a/four.js", directory := "test/a", plan := .skip .parseNegative },
+    { path := "test/a/four.js", directory := "test/a", plan := .skip .resolutionNegative },
     ran "test/a" "five.js" (.unsupported "ForOfStatement"),
     ran "test/a" "six.js" (.unsupported "TemplateExpression"),
     ran "test/a" "seven.js" (.unsupported "TemplateExpression"),
@@ -62,7 +62,7 @@ def skippedAt (directory : String) (reason : SkipReason) : Result :=
     ran "test/a" "nine.js" (.harnessError "no harness file nope.js"),
     ran "test/a" "ten.js" .timeout,
     ran "test/a" "eleven.js" .pass] ==
-  "not run:\n  async  2\n  raw  1\nskipped:\n  parse-negative  1\nunsupported:\n  TemplateExpression  2\n" ++
+  "not run:\n  async  2\n  raw  1\nskipped:\n  resolution-negative  1\nunsupported:\n  TemplateExpression  2\n" ++
   "  ForOfStatement  1\nfailures:\n  test/a/eight.js  Uncaught Test262Error: boom\nharness errors:\n" ++
   "  test/a/nine.js  no harness file nope.js\ntimeouts:\n  test/a/ten.js"
 -- renderDetails: a histogram tie breaks by name, whichever came first
@@ -94,7 +94,7 @@ def sample : Array Result := #[
   notRunAt "test/language/statements/if" "eight.js" .budget,
   notRunAt "test/language/statements/if" "nine.js" .async,
   skippedAt "test/intl402/Collator" .intl402,
-  skippedAt "test/language/statements/if" .parseNegative]
+  skippedAt "test/language/statements/if" .resolutionNegative]
 
 def COMMIT : String := "419d3e0a2273ba01a3bfcbec423f2801425b8e93"
 
@@ -112,7 +112,7 @@ def summaryOf (results : Array Result) (commit : Option String) : Summary :=
   { pass := 1, fail := 1, unsupported := 3, timeout := 1, harnessError := 1, notRun := { async := 1, budget := 1 } }
 -- summarize: every skip reason, zeros included, and the histogram in order
 #guard (summaryOf sample (some COMMIT)).skipped ==
-  #[(.parseNegative, 1), (.resolutionNegative, 0), (.intl402, 1), (.annexB, 0), (.outOfScope, 0)]
+  #[(.resolutionNegative, 1), (.intl402, 1), (.annexB, 0), (.outOfScope, 0)]
 #guard (summaryOf sample (some COMMIT)).unsupported == #[("SwitchStatement", 2), ("ForStatement", 1)]
 -- summarize: a null commit passes through
 #guard (summaryOf sample none).commit == none
@@ -140,8 +140,7 @@ def summaryOf (results : Array Result) (commit : Option String) : Summary :=
   "| async               |     1 | not-run column    |",
   "| module              |     0 | not-run column    |",
   "| budget              |     1 | not-run column    |",
-  "| parse-negative      |     1 | outside the table |",
-  "| resolution-negative |     0 | outside the table |",
+  "| resolution-negative |     1 | outside the table |",
   "| intl402             |     1 | outside the table |",
   "| annex-b             |     0 | outside the table |",
   "| out-of-scope        |     0 | outside the table |",
@@ -174,7 +173,7 @@ def summaryOf (results : Array Result) (commit : Option String) : Summary :=
 #guard ((summaryOf sample none).toJson.getObjValD "test262").getObjValD "commit" == Json.null
 #guard (summaryOf sample (some COMMIT)).toJson.getObjValD "slices" ==
   Json.arr #["test/language", "test/built-ins", "test/intl402"]
-#guard ((summaryOf sample (some COMMIT)).toJson.getObjValD "skipped").getObjValD "parse-negative" == (1 : Nat)
+#guard ((summaryOf sample (some COMMIT)).toJson.getObjValD "skipped").getObjValD "resolution-negative" == (1 : Nat)
 
 -- the expectations round-trip through --write's text
 #guard (readExpectations (renderExpectations (summaryOf sample none).directories)).toOption ==
