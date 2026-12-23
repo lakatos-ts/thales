@@ -291,6 +291,32 @@ private def echoHint : List Stmt := [.returnStmt (some (.ident "h"))]
   (.binary .add (.ident "o") (.strLit "")))
   == "uncaught: TypeError: Cannot convert object to primitive value"
 
+/-- `const o = { valueOf: function () { return 7; } }; Object.defineProperty(o, Symbol.toPrimitive, { value: <handler> });`
+and then one expression: a handler that is whatever value `handler` is,
+beside a `valueOf` OrdinaryToPrimitive would answer from. -/
+private def withHandlerValue (handler : Expr) (e : Expr) : Program :=
+  [ .varDecl .«const» [{ target := "o", init := some (.objectLit
+      [.init "valueOf" (.funcExpr none [] [.returnStmt (some (.numLit 7.0))])]) }],
+    .exprStmt (.call (.member (.ident "Object") "defineProperty")
+      [ .ident "o", .member (.ident "Symbol") "toPrimitive",
+        .objectLit [.init "value" handler] ]),
+    .exprStmt e ]
+
+-- GetMethod (7.3.11) refuses a handler that is present, not nullish, and
+-- not callable, under every hint: `valueOf` is never asked (#58).
+#guard outcome (withHandlerValue (.numLit 1.0) (.binary .add (.ident "o") (.numLit 1.0)))
+  == "uncaught: TypeError: not a function"
+#guard outcome (withHandlerValue (.numLit 1.0) (.call (.ident "String") [.ident "o"]))
+  == "uncaught: TypeError: not a function"
+#guard outcome (withHandlerValue (.numLit 1.0) (.binary .sub (.ident "o") (.numLit 0.0)))
+  == "uncaught: TypeError: not a function"
+#guard outcome (withHandlerValue (.objectLit []) (.binary .add (.ident "o") (.numLit 1.0)))
+  == "uncaught: TypeError: not a function"
+
+-- A nullish handler is no handler, and OrdinaryToPrimitive runs.
+#guard outcome (withHandlerValue .undefLit (.binary .add (.ident "o") (.numLit 1.0))) == "8"
+#guard outcome (withHandlerValue .nullLit (.binary .add (.ident "o") (.numLit 1.0))) == "8"
+
 -- `Symbol.prototype[@@toPrimitive]` ignores its hint and answers the
 -- symbol, which is why a symbol survives ToPropertyKey.
 #guard outcome
