@@ -16,7 +16,7 @@ open Tarski
 /-! ## The shape -/
 
 #guard Heap.initial.cells.size == 39
-#guard Heap.initial.objects.size == 196
+#guard Heap.initial.objects.size == 198
 
 /-! ## Each kind's prototype
 
@@ -823,6 +823,32 @@ binding: nothing in source names one.
   | some o =>
     o.proto == some objectProtoRef
       && o.getOwn WellKnownSymbol.iterator.key == some (.obj iteratorProtoIteratorRef)
+  | none => false
+
+/-! `%IteratorPrototype%[@@toStringTag]` is an **accessor**
+(`Iterator.prototype [ %Symbol.toStringTag% ]`, #67), not the data property every other tag here is: a getter that
+answers `"Iterator"` and a setter that is
+SetterThatIgnoresPrototypeProperties, non-enumerable and configurable.
+The two functions are the last two objects of the realm, appended. -/
+
+#guard iteratorProtoToStringTagGetRef == 196 && iteratorProtoToStringTagSetRef == 197
+#guard (Heap.initial.readObj iteratorProtoRef).bind
+  (·.getOwnProperty WellKnownSymbol.toStringTag.key)
+  == some { slot := .accessor { getter := some (.obj iteratorProtoToStringTagGetRef),
+                                setter := some (.obj iteratorProtoToStringTagSetRef) },
+            enumerable := false, configurable := true }
+#guard [ (iteratorProtoToStringTagGetRef, NativeFn.iteratorProtoToStringTagGet,
+            "get [Symbol.toStringTag]", 0),
+         (iteratorProtoToStringTagSetRef, .iteratorProtoToStringTagSet,
+            "set [Symbol.toStringTag]", 1) ].all fun p =>
+  match Heap.initial.readObj p.1 with
+  | some o =>
+    (match o.callable with
+     | some (.native f) => f == p.2.1
+     | _ => false)
+      && o.getOwnProperty "name" == some (Property.attribute (.prim (.str p.2.2.1)))
+      && o.getOwnProperty "length" == some (Property.attribute (Value.ofNat p.2.2.2))
+      && o.proto == some functionProtoRef
   | none => false
 
 #guard match Heap.initial.readObj arrayIteratorProtoRef with

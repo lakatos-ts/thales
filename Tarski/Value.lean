@@ -568,6 +568,13 @@ inductive NativeFn where
   /-- `%IteratorPrototype%[@@iterator]` (27.1.2.1), which answers its own
   receiver — what makes every iterator that inherits from it iterable. -/
   | iteratorProtoIterator
+  /-- `get %IteratorPrototype%[@@toStringTag]`, which answers
+  `"Iterator"` whatever its receiver. -/
+  | iteratorProtoToStringTagGet
+  /-- `set %IteratorPrototype%[@@toStringTag]`:
+  SetterThatIgnoresPrototypeProperties, so the tag is assignable through
+  an inheriting object as a writable data property's would be. -/
+  | iteratorProtoToStringTagSet
   /-- `%ArrayIteratorPrototype%.next` (23.1.5.2.1). -/
   | arrayIteratorNext
   /-- `Array.prototype.keys` (23.1.3.19). -/

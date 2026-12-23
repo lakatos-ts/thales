@@ -46,7 +46,7 @@ private def simprocIn (n : Name) : CoreM Bool := do
   ``Tarski.readNumber,
   -- The iteration protocol and the pattern walk. `callIteratorNative` is
   -- split out of `callNative` for `callReflectNative`'s reason and is
-  -- registered all the same: seven arms are far below the equation-lemma
+  -- registered all the same: nine arms are far below the equation-lemma
   -- ceiling, and a closed destructuring has to reduce without a local
   -- lemma list (`Test/Tarski/DestructuringSimpTest.lean`).
   ``Tarski.getIterator, ``Tarski.iteratorStep, ``Tarski.iteratorClose,
@@ -79,7 +79,7 @@ private def simprocIn (n : Name) : CoreM Bool := do
 -- no equation lemmas to register, so `rw` on either diverges and putting
 -- either in the set overflows `maxRecDepth` before a proof runs.
 -- `callIteratorNative` is the one split-out group that *is* registered:
--- seven arms are far below that ceiling.
+-- nine arms are far below that ceiling.
 /-- info: false -/
 #guard_msgs in
 #eval (#[``Tarski.evalWhile, ``Tarski.evalDoWhile, ``Tarski.evalFor, ``Tarski.joinElements,

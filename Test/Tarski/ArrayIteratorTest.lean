@@ -226,6 +226,105 @@ all reach. -/
         (.member (.ident "Symbol") "iterator")) [])) "next") "call") [.objectLit []]) ]
   == "uncaught: TypeError: next method called on incompatible receiver [object Object]"
 
+/-! ## `%IteratorPrototype%`'s tag (#67)
+
+`%IteratorPrototype%[@@toStringTag]` is an accessor
+(`Iterator.prototype [ %Symbol.toStringTag% ]`): the getter answers `"Iterator"`, which is what an iterator with no tag of
+its own reads, and the setter is SetterThatIgnoresPrototypeProperties — it refuses a primitive receiver and the prototype
+itself, defines an own data property on a receiver that has none, and is
+an ordinary strict write on one that has. So assigning the tag through
+an inheriting object works as it would were the tag a writable data
+property, though the home object's is fixed. -/
+
+/-- `%IteratorPrototype%`, by the only route to it. -/
+private def iterProto : Expr := protoOf (protoOf (.call (.member twelve "values") []))
+
+/-- `Symbol.toStringTag`. -/
+private def tagKey : Expr := .member (.ident "Symbol") "toStringTag"
+
+/-- `Object.getOwnPropertyDescriptor(%IteratorPrototype%, Symbol.toStringTag)`. -/
+private def tagDesc : Expr :=
+  .call (.member (.ident "Object") "getOwnPropertyDescriptor") [iterProto, tagKey]
+
+#guard outcome [.exprStmt (tagOf iterProto)] == "[object Iterator]"
+#guard outcome [.exprStmt (.index iterProto tagKey)] == "Iterator"
+-- An iterator whose own prototype has lost its tag reads this one.
+#guard outcome
+    [ «let» "it" (.call (.member twelve "values") []),
+      .exprStmt (.delete (.index (protoOf (.ident "it")) tagKey)),
+      .exprStmt (tagOf (.ident "it")) ]
+  == "[object Iterator]"
+-- The descriptor: two functions, neither enumerable, configurable.
+#guard outcome
+    [ «let» "d" tagDesc,
+      .exprStmt (joined (.arrayLit
+        [ .unary .typeof (.member (.ident "d") "get"),
+          .unary .typeof (.member (.ident "d") "set"),
+          .member (.ident "d") "enumerable",
+          .member (.ident "d") "configurable",
+          .member (.member (.ident "d") "get") "name",
+          .member (.member (.ident "d") "set") "name",
+          .member (.member (.ident "d") "set") "length",
+          .call (.member (.member (.ident "d") "get") "call") [] ])) ]
+  == "function,function,false,true,get [Symbol.toStringTag],set [Symbol.toStringTag],1,Iterator"
+-- The setter off an object, and on the home object, refuses.
+#guard outcome
+    [ .exprStmt (.call (.member (.member tagDesc "set") "call") [.undefLit, .strLit "x"]) ]
+  == "uncaught: TypeError: Cannot set properties of undefined (setting 'Symbol(Symbol.toStringTag)')"
+#guard outcome
+    [ .exprStmt (.call (.member (.member tagDesc "set") "call") [.boolLit true, .strLit "x"]) ]
+  == "uncaught: TypeError: Cannot set properties of true (setting 'Symbol(Symbol.toStringTag)')"
+#guard outcome [.exprStmt (.assign (.index iterProto tagKey) (.strLit "x"))]
+  == "uncaught: TypeError: Cannot assign to read only property 'Symbol(Symbol.toStringTag)' of object '#<Object>'"
+-- A receiver with no own tag gets one *defined*, and the home's stays.
+#guard outcome
+    [ «let» "o" (.call (.member (.ident "Object") "create") [iterProto]),
+      .exprStmt (.assign (.index (.ident "o") tagKey) (.strLit "Mine")),
+      «let» "d" (.call (.member (.ident "Object") "getOwnPropertyDescriptor")
+        [.ident "o", tagKey]),
+      .exprStmt (joined (.arrayLit
+        [ tagOf (.ident "o"),
+          .member (.ident "d") "value", .member (.ident "d") "writable",
+          .member (.ident "d") "enumerable", .member (.ident "d") "configurable",
+          .index iterProto tagKey ])) ]
+  == "[object Mine],Mine,true,true,true,Iterator"
+-- An array iterator never reaches the setter: `%ArrayIteratorPrototype%`'s
+-- own tag is a read-only data property, found first.
+#guard outcome
+    [ .exprStmt (.assign (.index (.call (.member twelve "values") []) tagKey) (.strLit "x")) ]
+  == "uncaught: TypeError: Cannot assign to read only property 'Symbol(Symbol.toStringTag)' of object '#<Object>'"
+-- A definition, so a frozen home does not stop it …
+#guard outcome
+    [ «let» "o" (.call (.member (.ident "Object") "create") [iterProto]),
+      .exprStmt (.call (.member (.ident "Object") "freeze") [iterProto]),
+      .exprStmt (.assign (.index (.ident "o") tagKey) (.strLit "a")),
+      .exprStmt (.index (.ident "o") tagKey) ]
+  == "a"
+-- … but a non-extensible receiver does.
+#guard outcome
+    [ «let» "o" (.call (.member (.ident "Object") "preventExtensions")
+        [.call (.member (.ident "Object") "create") [iterProto]]),
+      .exprStmt (.assign (.index (.ident "o") tagKey) (.strLit "a")) ]
+  == "uncaught: TypeError: Cannot define property Symbol(Symbol.toStringTag), object is not extensible"
+-- A receiver with an own tag takes an ordinary strict write: a writable
+-- one keeps its attributes, a read-only one refuses.
+#guard outcome
+    [ «let» "o" (.objectLit []),
+      .exprStmt (.call (.member (.ident "Object") "defineProperty")
+        [ .ident "o", tagKey,
+          .objectLit [.init "value" (.strLit "a"), .init "writable" (.boolLit true)] ]),
+      .exprStmt (.call (.member (.member tagDesc "set") "call") [.ident "o", .strLit "b"]),
+      .exprStmt (joined (.arrayLit
+        [ .index (.ident "o") tagKey,
+          .call (.member (.call (.member (.ident "Object") "keys") [.ident "o"]) "join") [] ])) ]
+  == "b,"
+#guard outcome
+    [ «let» "o" (.objectLit []),
+      .exprStmt (.call (.member (.ident "Object") "defineProperty")
+        [.ident "o", tagKey, .objectLit [.init "value" (.strLit "a")]]),
+      .exprStmt (.call (.member (.member tagDesc "set") "call") [.ident "o", .strLit "b"]) ]
+  == "uncaught: TypeError: Cannot assign to read only property 'Symbol(Symbol.toStringTag)' of object '#<Object>'"
+
 /-! ## `arguments`
 
 10.4.4.6 step 8 links an `arguments` object's `@@iterator` to

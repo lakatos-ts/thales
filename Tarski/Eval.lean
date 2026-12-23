@@ -3885,9 +3885,10 @@ def callNative (f : NativeFn) (thisArg : Value) (args : List Value) : EvalM Valu
     callArrayNative f thisArg args
   -- The iterator surface is a group split out for `callReflectNative`'s
   -- reason but — unlike the others — **registered** in `tarski_eval`:
-  -- seven arms are nowhere near the ceiling, and a closed destructuring
+  -- nine arms are nowhere near the ceiling, and a closed destructuring
   -- or one `for`-`of` step has to reduce without a local lemma list.
-  | .iteratorProtoIterator | .arrayIteratorNext | .arrayKeys | .arrayValues
+  | .iteratorProtoIterator | .iteratorProtoToStringTagGet
+  | .iteratorProtoToStringTagSet | .arrayIteratorNext | .arrayKeys | .arrayValues
   | .arrayEntries | .objectFromEntries | .objectGroupBy
   | .stringProtoIterator | .stringIteratorNext =>
     callIteratorNative f thisArg args
@@ -4324,7 +4325,7 @@ It is a definition of its own for `callReflectNative`'s reason —
 `callNative`'s `match` is already past the depth at which Lean generates
 equation lemmas — but it **is** in `tarski_eval`, because a closed
 destructuring or a single `for`-`of` step must reduce without a local
-lemma list, and seven arms are far below the ceiling.
+lemma list, and nine arms are far below the ceiling.
 
 The three constructors take ToObject of their receiver (23.1.3.19 step
 1), so an array-like works and `Array.prototype.values.call({length: 1})`
@@ -4339,11 +4340,35 @@ the point starting at an index and how many units it took, which is
 exactly the step 22.1.5.1.1 takes.
 
 The arm for anything else is unreachable: `callNative` routes exactly
-the nine constructors below here. -/
+the eleven constructors below here. -/
 def callIteratorNative (f : NativeFn) (thisArg : Value) (args : List Value) :
     EvalM Value :=
   match f with
   | .iteratorProtoIterator => pure thisArg
+  | .iteratorProtoToStringTagGet => pure (.prim (.str "Iterator"))
+  | .iteratorProtoToStringTagSet =>
+    -- SetterThatIgnoresPrototypeProperties with `%IteratorPrototype%` as
+    -- home: the two refusals are the ones a write to a non-writable data
+    -- property of the home would be, an own tag takes an ordinary write,
+    -- and a receiver without one has it *defined*.
+    let key := WellKnownSymbol.toStringTag.key
+    let v := args.headD undefValue
+    match thisArg with
+    | .obj r =>
+      if r == iteratorProtoRef then
+        throwJsError .typeError
+          s!"Cannot assign to read only property '{key}' of object '#<Object>'"
+      else do
+        match (← readObj r).getOwnProperty key with
+        | none =>
+          definePropertyOrThrow r key
+            { value := some v, writable := some true, enumerable := some true,
+              configurable := some true }
+        | some _ => setProp thisArg key v
+        pure undefValue
+    | _ =>
+      throwJsError .typeError
+        s!"Cannot set properties of {formatValue thisArg} (setting '{key}')"
   | .arrayKeys | .arrayValues | .arrayEntries => do
     let o ← toObjectValue thisArg
     let kind := match f with
