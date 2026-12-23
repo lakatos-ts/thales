@@ -604,7 +604,11 @@ def residualCommand (r : EmitResidual) : RenderM (TSyntax `command) := do
   if (r.construct.splitOn "-/").length > 1 then
     throw s!"residual text '{r.construct}' would close its docstring"
   let doc : TSyntax ``Lean.Parser.Command.docComment :=
-    ⟨mkNode ``Lean.Parser.Command.docComment #[mkAtom "/--", mkAtom (r.construct ++ " -/")]⟩
+    -- The plain-text shape the parser builds: the opener, then a body
+    -- node holding the text and the closer as an atom each.
+    ⟨mkNode ``Lean.Parser.Command.docComment
+      #[mkAtom "/--",
+        mkNode `Lean.Parser.Command.commentBody #[mkAtom r.construct, mkAtom "-/"]]⟩
   `($doc:docComment noncomputable opaque $name : $ty)
 
 /-- Whether a statement tree assigns F anywhere. -/

@@ -157,10 +157,12 @@ that reads it. -/
 def withHeartbeats {α : Type} (budget : Nat) (x : Term.TermElabM α) : Term.TermElabM α :=
   controlAt CoreM fun runInBase => do
     let start ← IO.getNumHeartbeats
-    withReader (fun ctx => { ctx with
-      initHeartbeats := start
-      maxHeartbeats := budget * 1000
-      options := maxHeartbeats.set ctx.options budget }) (runInBase x)
+    -- `setOptions`, not a bare `options :=`: the context carries flags
+    -- derived from its options and a proof that the two agree.
+    withReader (fun ctx =>
+      { ctx.setOptions (maxHeartbeats.set ctx.options budget) with
+        initHeartbeats := start
+        maxHeartbeats := budget * 1000 }) (runInBase x)
 
 /-- The kernel reports its own budget exhaustion as a plain error, not a
 runtime exception, so it needs classifying by message. -/
@@ -655,6 +657,11 @@ def attemptLadder (identity : Identity) (propStx : TSyntax `term)
   -- A plain catch would let the recursion limit through to the caller,
   -- which would read this phase's failure as proof search's; budget
   -- exhaustion still propagates, as the annotation's Timeout.
+  -- An elaboration cut short leaves info trees for half a term, and the
+  -- linters read those: a binder whose body was never reached is reported
+  -- as unused, on stdout, beside the verdict. So an abort puts the info
+  -- state back to what it was before the attempt.
+  let info ← getInfoState
   let elaborated : Except Verdict Expr ←
     tryCatchRuntimeEx
       (do
@@ -664,6 +671,7 @@ def attemptLadder (identity : Identity) (propStx : TSyntax `term)
           instantiateMVars p
         return .ok p)
       (fun ex => do
+        modifyInfoState fun _ => info
         if ex.isMaxHeartbeat || (← isKernelTimeout ex) then throw ex
         return .error ⟨identity, .Error,
           s!"property elaboration failed: {← ex.toMessageData.toString}", none, none⟩)
