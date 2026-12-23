@@ -346,6 +346,7 @@ theorem toNat_one_append {w : Nat} (v : BitVec w) :
 theorem canonical_unpack (b : BitVec Format.binary64.numBits) :
     Canonical (unpack .binary64 b) := by
   rw [UnpackedFloat.unpack]
+  dsimp only
   split
   · split
     · exact .infinity _
@@ -461,6 +462,7 @@ theorem pack_unpack_of_valid {b : BitVec Format.binary64.numBits}
   have hmlt : (unpackMantissa b).toNat < 2 ^ 52 := (unpackMantissa b).isLt
   have hElt : (unpackExponent b).toNat < 2 ^ 11 := (unpackExponent b).isLt
   rw [UnpackedFloat.unpack]
+  dsimp only
   split
   · rename_i hexp
     split
