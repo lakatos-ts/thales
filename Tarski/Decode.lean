@@ -34,9 +34,9 @@ early error this epic does not check.
 
 Classes arrive whole. What a class may spell and the AST may not is
 refused here by name: a numeric or computed key, an `async` or
-generator member, an `accessor` field, and a decorator. `new.target`
-never reaches this file — the bridge has no node for it, so it arrives
-as a placeholder.
+generator member, an `accessor` field, and a decorator. A `MetaProperty`
+is `new.target` or it is `unsupported`: the bridge sends no other, and
+`import.meta` is a module's.
 
 A string literal is decoded from its `raw` source text, not from its
 `value`: `Lean.Json` replaces a lone surrogate with U+FFFD, so `"\uD800"`
@@ -409,6 +409,11 @@ partial def decodeExpr (j : Json) : DecodeM Expr := do
     pure (.cond (← decodeExpr (← field j "test")) (← decodeExpr (← field j "consequent"))
       (← decodeExpr (← field j "alternate")))
   | "ThisExpression" => pure .this
+  | "MetaProperty" => do
+    let keyword ← strField (← field j "meta") "name"
+    let property ← strField (← field j "property") "name"
+    if keyword == "new" && property == "target" then pure .newTarget
+    else throw (.unsupported s!"MetaProperty {keyword}.{property}")
   | "MemberExpression" => decodeMember j
   | "ClassExpression" => pure (.classExpr (← decodeClass j))
   | "CallExpression" =>

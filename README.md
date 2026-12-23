@@ -107,7 +107,7 @@ programs `thales` accepts: lemma type checks the project first, with the
 same refusals (exit 2).
 
 lemma is a subprocess. The first run installs the pinned release
-(`@lakatos/lemma@0.2.1`) into `~/.cache/lakatos/lemma@0.2.1` with `npm`,
+(`@lakatos/lemma@0.2.2`) into `~/.cache/lakatos/lemma@0.2.2` with `npm`,
 and later runs start `node` on it directly; `LAKATOS_LEMMA=<dir>` runs a
 built lemma checkout instead, for developing against an unreleased lemma:
 

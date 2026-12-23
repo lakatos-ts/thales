@@ -17,7 +17,7 @@
     "check:verdict-channel": "node scripts/check-verdict-channel.js"
   },
   "devDependencies": {
-    "@lakatos/lemma": "0.2.1",
+    "@lakatos/lemma": "0.2.2",
     "@types/node": "^26.6.6",
     "ajv": "^8.20.0",
     "prettier": "3.9.10",

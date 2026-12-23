@@ -836,8 +836,11 @@ def thisName : String := "this"
 pushed by a call to a function that has one. -/
 def homeName : String := "%home"
 
-/-- NewTarget's binding, spelled as the meta-property itself so that
-#486's `MetaProperty` node reads the cell as it stands. -/
+/-- NewTarget's binding, spelled as the meta-property itself. Every
+function that is not an arrow pushes one: `runConstructor` with the
+NewTarget it was entered with, a plain call and a field initializer with
+`undefined`, so that neither reads an enclosing constructor's through
+its closure. `Expr.newTarget` and `super()` read it. -/
 def newTargetName : String := "new.target"
 
 /-- The running class constructor's own function object, which is what
@@ -904,7 +907,7 @@ initializer is an early error, which this epic does not check.
 Pure and structural, so a call still reduces under `simp`. -/
 def mentionsArgumentsExpr : Expr → Bool
   | .ident name => name == "arguments"
-  | .numLit _ | .strLit _ | .boolLit _ | .undefLit | .nullLit | .this => false
+  | .numLit _ | .strLit _ | .boolLit _ | .undefLit | .nullLit | .this | .newTarget => false
   | .unary _ operand => mentionsArgumentsExpr operand
   | .binary _ l r => mentionsArgumentsExpr l || mentionsArgumentsExpr r
   | .logical _ l r => mentionsArgumentsExpr l || mentionsArgumentsExpr r
@@ -1762,6 +1765,13 @@ def evalExpr (env : Env) : Expr → EvalM Value
         throwJsError .referenceError
           ("Must call super constructor in derived class before accessing 'this' " ++
             "or returning from derived constructor")
+    | none => pure undefValue
+  | .newTarget =>
+    -- Unbound only at the top level of a script, where `new.target` is
+    -- an early error this evaluator does not check; `undefined` is what
+    -- `this` answers there too.
+    match Env.lookup env newTargetName with
+    | some r => readCell newTargetName r
     | none => pure undefValue
   | .unary op operand =>
     match op with
@@ -3188,6 +3198,15 @@ def callFunction (f : Value) (thisArg : Value) (args : List Value) : EvalM Value
         | some h => do
           let hr ← allocCell { mutable := false, value := some (.obj h) }
           pure ((homeName, hr) :: withThis)
+      -- `[[Call]]` has no NewTarget, and the closure's scope may hold an
+      -- enclosing constructor's, so a function with its own `this`
+      -- shadows it with `undefined`. An arrow keeps what it closed over.
+      let withHome ←
+        match c.kind with
+        | .arrow => pure withHome
+        | _ => do
+          let ntr ← allocCell { mutable := false, value := some undefValue }
+          pure ((newTargetName, ntr) :: withHome)
       -- FunctionDeclarationInstantiation: the `arguments` object, the
       -- parameters, the `var`s, and then the block's own declarations,
       -- whose cells are pushed last and so shadow a `var` of the same
@@ -6057,9 +6076,11 @@ def construct (f : Value) (newTarget : Value) (args : List Value) : EvalM Value 
       | .arrow | .method => throwJsError .typeError "not a constructor"
       | .classCtor derived implicit => constructClass r c derived implicit newTarget args
       | .ordinary => do
+        -- `runConstructor` rather than `callFunction`: the body is the
+        -- same, but its `new.target` is NewTarget and not `undefined`.
         let fresh ← allocFromConstructor newTarget objectProtoRef
-        match ← callFunction f (.obj fresh) args with
-        | .obj result => pure (.obj result)
+        match ← runConstructor r c (some (.obj fresh)) newTarget args with
+        | (.obj result, _) => pure (.obj result)
         | _ => pure (.obj fresh)
   partial_fixpoint
 
@@ -6199,7 +6220,10 @@ def initFields (env : Env) (home : Option Ref) (target : Value)
       | some h => do
         let hr ← allocCell { mutable := false, value := some (.obj h) }
         pure ((homeName, hr) :: withThis)
-    initFieldList inner target fields
+    -- An initializer is a method body, so its `new.target` is
+    -- `undefined` whatever the class was defined inside.
+    let ntr ← allocCell { mutable := false, value := some undefValue }
+    initFieldList ((newTargetName, ntr) :: inner) target fields
   partial_fixpoint
 
 /-- `initFields`'s loop, once its scope is built. -/
