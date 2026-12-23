@@ -576,10 +576,10 @@
   "test/language/expressions/unsigned-right-shift":
   {"unsupported": 0,
    "timeout": 0,
-   "pass": 36,
+   "pass": 37,
    "notRun": {"raw": 0, "noStrict": 1, "module": 0, "budget": 0, "async": 0},
    "harnessError": 0,
-   "fail": 2},
+   "fail": 1},
   "test/language/expressions/unary-plus":
   {"unsupported": 0,
    "timeout": 0,
@@ -618,10 +618,10 @@
   "test/language/expressions/subtraction":
   {"unsupported": 0,
    "timeout": 0,
-   "pass": 30,
+   "pass": 31,
    "notRun": {"raw": 0, "noStrict": 1, "module": 0, "budget": 0, "async": 0},
    "harnessError": 0,
-   "fail": 2},
+   "fail": 1},
   "test/language/expressions/strict-equals":
   {"unsupported": 0,
    "timeout": 0,
@@ -639,10 +639,10 @@
   "test/language/expressions/right-shift":
   {"unsupported": 0,
    "timeout": 0,
-   "pass": 28,
+   "pass": 29,
    "notRun": {"raw": 0, "noStrict": 1, "module": 0, "budget": 0, "async": 0},
    "harnessError": 0,
-   "fail": 2},
+   "fail": 1},
   "test/language/expressions/object/method-definition/forbidden-ext/b2":
   {"unsupported": 0,
    "timeout": 0,
@@ -688,17 +688,17 @@
   "test/language/expressions/multiplication":
   {"unsupported": 0,
    "timeout": 0,
-   "pass": 32,
+   "pass": 33,
    "notRun": {"raw": 0, "noStrict": 1, "module": 0, "budget": 0, "async": 0},
    "harnessError": 0,
-   "fail": 2},
+   "fail": 1},
   "test/language/expressions/modulus":
   {"unsupported": 0,
    "timeout": 0,
-   "pass": 31,
+   "pass": 32,
    "notRun": {"raw": 0, "noStrict": 1, "module": 0, "budget": 0, "async": 0},
    "harnessError": 0,
-   "fail": 2},
+   "fail": 1},
   "test/language/expressions/member-expression":
   {"unsupported": 0,
    "timeout": 0,
@@ -751,10 +751,10 @@
   "test/language/expressions/left-shift":
   {"unsupported": 0,
    "timeout": 0,
-   "pass": 36,
+   "pass": 37,
    "notRun": {"raw": 0, "noStrict": 1, "module": 0, "budget": 0, "async": 0},
    "harnessError": 0,
-   "fail": 2},
+   "fail": 1},
   "test/language/expressions/in":
   {"unsupported": 2,
    "timeout": 0,
@@ -821,10 +821,10 @@
   "test/language/expressions/division":
   {"unsupported": 0,
    "timeout": 0,
-   "pass": 35,
+   "pass": 36,
    "notRun": {"raw": 0, "noStrict": 1, "module": 0, "budget": 0, "async": 0},
    "harnessError": 0,
-   "fail": 3},
+   "fail": 2},
   "test/language/expressions/delete":
   {"unsupported": 0,
    "timeout": 0,
@@ -1052,17 +1052,17 @@
   "test/language/expressions/bitwise-xor":
   {"unsupported": 0,
    "timeout": 0,
-   "pass": 21,
+   "pass": 22,
    "notRun": {"raw": 0, "noStrict": 1, "module": 0, "budget": 0, "async": 0},
    "harnessError": 0,
-   "fail": 2},
+   "fail": 1},
   "test/language/expressions/bitwise-or":
   {"unsupported": 0,
    "timeout": 0,
-   "pass": 21,
+   "pass": 22,
    "notRun": {"raw": 0, "noStrict": 1, "module": 0, "budget": 0, "async": 0},
    "harnessError": 0,
-   "fail": 2},
+   "fail": 1},
   "test/language/expressions/bitwise-not":
   {"unsupported": 0,
    "timeout": 0,
@@ -1073,10 +1073,10 @@
   "test/language/expressions/bitwise-and":
   {"unsupported": 0,
    "timeout": 0,
-   "pass": 21,
+   "pass": 22,
    "notRun": {"raw": 0, "noStrict": 1, "module": 0, "budget": 0, "async": 0},
    "harnessError": 0,
-   "fail": 2},
+   "fail": 1},
   "test/language/expressions/assignment/dstr":
   {"unsupported": 0,
    "timeout": 0,
