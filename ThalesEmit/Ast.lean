@@ -153,6 +153,7 @@ partial def exprTerm : Tarski.Expr → RenderM Term
   | .nullLit => ctorApp "nullLit" #[]
   | .ident name => ctorApp "ident" #[strTerm name]
   | .this => ctorApp "this" #[]
+  | .newTarget => ctorApp "newTarget" #[]
   | .unary op operand => do
     ctorApp "unary" #[unaryOpTerm op, ← exprTerm operand]
   | .binary op left right => do

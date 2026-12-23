@@ -22,7 +22,7 @@ are here, and so are parameter defaults and `arguments`, and so are
 `delete`, `in`, and `for`-`in`, which are `[[Delete]]`,
 `[[HasProperty]]`, and EnumerateObjectProperties and so belong with the
 property protocol #389 defines rather than with the loops; `new.target`
-is #486's.
+(`Expr.newTarget`) is here too.
 
 **The iteration protocol's syntax is here**: `for`-`of` (`forOfStmt`,
 whose head is the same `ForInLeft` a `for`-`in` has), spread in an array
@@ -46,9 +46,8 @@ public and private instance fields, methods, getters and setters,
 `static` members, `extends`, and `super`. What a class may spell and this
 AST may not is refused by name in `Tarski/Decode.lean` — a computed key,
 an `accessor` field, and a decorator — because each is real syntax with
-semantics of its own rather than a shorthand for something here;
-`new.target` arrives from the bridge as a placeholder. Later slices add constructors; they do not reshape the
-ones here. -/
+semantics of its own rather than a shorthand for something here. Later
+slices add constructors; they do not reshape the ones here. -/
 
 namespace Tarski
 
@@ -272,6 +271,11 @@ inductive Expr where
   | ident (name : String)
   /-- ESTree `ThisExpression`. -/
   | this
+  /-- ESTree `MetaProperty`, of which `new.target` is the only one a
+  script has: the function `new` was applied to, or `undefined` in a
+  plain call. An arrow has none of its own and sees its enclosing
+  function's. -/
+  | newTarget
   /-- ESTree `UnaryExpression`. -/
   | unary (op : UnaryOp) (operand : Expr)
   /-- ESTree `BinaryExpression`. -/

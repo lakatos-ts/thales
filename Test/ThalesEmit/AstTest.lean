@@ -59,6 +59,7 @@ literal already share. -/
 
 #guard rendersSyntax (exprTerm (.ident "x")) `(.ident "x")
 #guard rendersSyntax (exprTerm .this) `(.this)
+#guard rendersSyntax (exprTerm .newTarget) `(.newTarget)
 #guard rendersSyntax (exprTerm (.unary .neg (.ident "x"))) `(.unary .neg (.ident "x"))
 #guard rendersSyntax (exprTerm (.unary .plus (.ident "x"))) `(.unary .plus (.ident "x"))
 #guard rendersSyntax (exprTerm (.unary .not (.ident "x"))) `(.unary .not (.ident "x"))

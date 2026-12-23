@@ -156,3 +156,6 @@ test/language/expressions/member-expression
 # Loose equality (#116).
 test/language/expressions/equals
 test/language/expressions/does-not-equals
+
+# `new.target` (#40).
+test/language/expressions/new.target

@@ -852,11 +852,26 @@ private def literalOf (props : List PropDef) : String :=
         "right":{"type":"Identifier","name":"o"}}}"#)
   == "malformed: BinaryExpression , has a PrivateIdentifier operand"
 
--- `new.target` likewise; #486 owns the syntax.
+-- `new.target` is the one meta-property with a node; `import.meta` is
+-- a module's, and the bridge sends it as a placeholder under tsc's kind.
+#guard decode (script
+    r#"{"type":"ExpressionStatement","expression":{
+        "type":"MetaProperty",
+        "meta":{"type":"Identifier","name":"new"},
+        "property":{"type":"Identifier","name":"target"}}}"#)
+  == toString (repr ([.exprStmt .newTarget] : Program))
+
 #guard decode (script
     r#"{"type":"ExpressionStatement","expression":{
         "type":"Unsupported","kind":"MetaProperty"}}"#)
   == "unsupported: MetaProperty"
+
+#guard decode (script
+    r#"{"type":"ExpressionStatement","expression":{
+        "type":"MetaProperty",
+        "meta":{"type":"Identifier","name":"import"},
+        "property":{"type":"Identifier","name":"meta"}}}"#)
+  == "unsupported: MetaProperty import.meta"
 
 /-! ## What a class may spell and this slice may not -/
 
