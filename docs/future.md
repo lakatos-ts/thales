@@ -23,19 +23,19 @@ available guarantee:
 
 Thales is one engine in a small constellation, each part with one job:
 
-- [lakatos](../../README.md) is the umbrella: five sibling tools that
+- [lakatos](https://github.com/lakatos-ts/lakatos) is the umbrella: five sibling tools that
   share one annotation language and one result envelope. Refute first,
   then prove, and keep the strongest verdict earned.
-- [pabst](../../pabst/) is the refutation engine: properties become
+- [pabst](https://github.com/lakatos-ts/pabst) is the refutation engine: properties become
   fast-check runs hunting for counterexamples.
 - Thales is the proof engine.
-- [Lemma](../../lemma/spec/) is the specification language the tools
+- [Lemma](https://github.com/lakatos-ts/lemma/tree/main/spec) is the specification language the tools
   share (see "The spec dialect" below).
 
 The dependency arrows point one way: the engines depend on the shared
-packages and never on each other. Thales never invokes pabst. All of
-them live in one repository — the lakatos monorepo — cut from the same
-commit, and each is usable on its own.
+packages and never on each other. Thales never invokes pabst. Each
+lives in its own repository under the lakatos-ts organization and is
+usable on its own.
 
 ## The verdict ladder
 
@@ -97,7 +97,7 @@ work, sequenced below.
 
 ## The spec dialect
 
-The dialect is [Lemma](../../lemma/spec/): `@ensures{name}` with
+The dialect is [Lemma](https://github.com/lakatos-ts/lemma/tree/main/spec): `@ensures{name}` with
 `forall` binders and `==>`, living entirely inside JSDoc, so
 `tsc --strict` and the rest of the ecosystem see ordinary TypeScript.
 The grammar was developed in pabst and now has a

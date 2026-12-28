@@ -8,9 +8,9 @@ Thales is a proof tool: the `thales` executable (`lake build thales`). It runs `
 - `Js/` — the JS semantics: `JsM`, `JsVal`, `JsString`, binary64 ops and theory, the `js_norm` simp set. Start at `Js/Runtime.lean`.
 - `Tarski/` — a definitional interpreter whose primitives are `Js`'s, plus the test262 runner. Start at `Tarski/Eval.lean`'s header.
 
-Every module opens with a header doc explaining its design; read it before editing the module. `CONTEXT.md` holds the engine's vocabulary. Annotation parsing, discovery, and the emitter itself (tsc AST → per-declaration JSON) are lemma's; this repo starts from its JSON documents.
+Most modules open with a header doc explaining their design; read it before editing the module. `CONTEXT.md` holds the engine's vocabulary. Annotation parsing, discovery, and the emitter itself (tsc AST → per-declaration JSON) are lemma's; this repo starts from its JSON documents.
 
-Docs under `docs/adr/`, `docs/specs/`, `docs/beyond-typescript.md`, and `CHANGELOG.md` describe a removed whole-file compiler (TH-code diagnostics, refinement types). Trust the code over them.
+Docs under `docs/adr/`, `docs/specs/`, `docs/beyond-typescript.md`, and `CHANGELOG.md` describe a removed whole-file compiler (TH-code diagnostics, refinement types), and `docs/future.md` was written when this code lived in the lakatos monorepo. Trust the code over them.
 
 Issues: GitHub (`docs/agents/issue-tracker.md`, `docs/agents/triage-labels.md`).
 
@@ -18,7 +18,7 @@ Issues: GitHub (`docs/agents/issue-tracker.md`, `docs/agents/triage-labels.md`).
 
 ```bash
 npm ci                           # first: installs the pinned lemma the Lean tests parse with
-lake build                       # everything
+lake build                       # everything but the tests
 lake build Test                  # every Lean test
 timeout 600 lake env lean Test/ThalesDsl/BindersTest.lean   # one test file
 npx vitest run                   # TS suites; bin suites skip without LAKATOS_PROVE_E2E=1
@@ -31,7 +31,7 @@ sh scripts/check-boundary.sh && sh scripts/check-imports.sh
 ```
 
 - **Always wrap `lake env lean` in a `timeout`**: a bad artifact can grind indefinitely.
-- **After changing `ThalesDsl` or `ThalesEmit`, run `lake build thales`.** A run's own `lake build` builds only the default target, so the binary would stay stale.
+- **After changing `ThalesDsl` or `ThalesEmit`, run `lake build thales`.** The renderer runs inside the binary, so a run started from a stale binary renders with the old `ThalesEmit`, whatever its own `lake build` rebuilds.
 - Run the binary from a project directory (where `tsconfig.json` is): `timeout 600 .../.lake/build/bin/thales <file.ts>`. `LAKATOS_LEMMA=<built lemma checkout>` runs an unreleased lemma instead of the pin.
 - The check scripts go through the real binary (`scripts/harness.js`), never a copy of its logic.
 
@@ -71,7 +71,7 @@ sh scripts/check-boundary.sh && sh scripts/check-imports.sh
 - **Boundary rule:** nothing under `Js/` or `Tarski/` imports `ThalesDsl`, `ThalesEmit`, or `Thales`, or mentions emission. `scripts/check-imports.sh` enforces it.
 - **Computability is the invariant** in `Js/`: `decide` must evaluate models over bounded domains. Float ops are built from `Float.Model`, never `extern`. `Float.toString` is never called.
 - **Arithmetic boundary:** under `Tarski/`, `Float.`-namespace calls and method-syntax Float ops are banned (`scripts/check-boundary.sh`); use the infix spellings or `Js` definitions. This is why `NativeFn` constructors are prefixed (`mathAbs`) and some are guillemet-quoted.
-- **A string is a `JsString`** (UTF-16 code units, `List UInt16`), not a Lean `String`. Property keys are still Lean `String`s via the lossy `JsString.toKey` (#519).
+- **A string is a `JsString`** (UTF-16 code units, `List UInt16`), not a Lean `String`. Property keys are still Lean `String`s via the lossy `JsString.toKey` (#60).
 - **`tarski_eval` membership** (`Tarski/Simp.lean`): recursion on syntax is a member; recursion on loops or lists (`evalWhile`, `evalFor`, `callBound`, …) is never a member and is unfolded with `rw`; recursion on the heap joins as a guarded simproc. `Test/Tarski/SimpSetTest.lean` pins it. `callNative` is too large for equation lemmas, which is why native groups are split out (`callReflectNative`, `callStringNative`, …).
 - **The realm is at fixed heap references** (`Tarski/Realm.lean`, pinned by `Test/Tarski/RealmTest.lean`). Adding an intrinsic means appending refs and updating the test.
 - The messages the evaluator raises are one table in `Tarski/Eval.lean`'s header; reuse one rather than inventing a new one.
