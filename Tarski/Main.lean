@@ -70,9 +70,9 @@ def report (printCompletion : Bool) (program : Program) : IO UInt32 :=
   | some (.error _, h) => do
     printLog h
     -- A `return` outside any function, a `break` or `continue` outside
-    -- any loop, or a jump to a label that is not on the stack. An engine
-    -- refuses each as an early error, and early errors are outside the
-    -- epic, so they are reported here as the abrupt completions they are.
+    -- any loop, or a jump to a label that is not on the stack. Each is an
+    -- early error the bridge refuses, so no document reaches this arm; a
+    -- hand-built AST can, and is reported as the abrupt completion it is.
     IO.eprintln "Uncaught: abrupt completion outside any loop, label, or function"
     pure 1
   | none => do

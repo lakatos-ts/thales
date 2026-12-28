@@ -58,10 +58,10 @@
   "test/language/statements/return":
   {"unsupported": 0,
    "timeout": 0,
-   "pass": 5,
+   "pass": 15,
    "notRun": {"raw": 0, "noStrict": 0, "module": 0, "budget": 0, "async": 0},
    "harnessError": 0,
-   "fail": 11},
+   "fail": 1},
   "test/language/statements/let/syntax":
   {"unsupported": 0,
    "timeout": 0,
@@ -86,10 +86,10 @@
   "test/language/statements/labeled":
   {"unsupported": 0,
    "timeout": 0,
-   "pass": 5,
+   "pass": 6,
    "notRun": {"raw": 0, "noStrict": 5, "module": 2, "budget": 0, "async": 0},
    "harnessError": 0,
-   "fail": 10},
+   "fail": 9},
   "test/language/statements/if":
   {"unsupported": 0,
    "timeout": 0,
@@ -156,10 +156,10 @@
   "test/language/statements/for":
   {"unsupported": 1,
    "timeout": 0,
-   "pass": 67,
+   "pass": 71,
    "notRun": {"raw": 0, "noStrict": 8, "module": 0, "budget": 0, "async": 0},
    "harnessError": 0,
-   "fail": 22},
+   "fail": 18},
   "test/language/statements/expression":
   {"unsupported": 0,
    "timeout": 0,
@@ -184,10 +184,10 @@
   "test/language/statements/continue":
   {"unsupported": 0,
    "timeout": 0,
-   "pass": 11,
+   "pass": 23,
    "notRun": {"raw": 0, "noStrict": 0, "module": 0, "budget": 0, "async": 0},
    "harnessError": 0,
-   "fail": 13},
+   "fail": 1},
   "test/language/statements/const/syntax":
   {"unsupported": 0,
    "timeout": 0,
@@ -583,17 +583,17 @@
   "test/language/statements/class":
   {"unsupported": 125,
    "timeout": 0,
-   "pass": 83,
+   "pass": 87,
    "notRun": {"raw": 0, "noStrict": 0, "module": 6, "budget": 0, "async": 0},
    "harnessError": 0,
-   "fail": 23},
+   "fail": 19},
   "test/language/statements/break":
   {"unsupported": 0,
    "timeout": 0,
-   "pass": 8,
+   "pass": 19,
    "notRun": {"raw": 0, "noStrict": 0, "module": 0, "budget": 0, "async": 0},
    "harnessError": 0,
-   "fail": 12},
+   "fail": 1},
   "test/language/statements/block/early-errors":
   {"unsupported": 0,
    "timeout": 0,
@@ -604,17 +604,17 @@
   "test/language/statements/block":
   {"unsupported": 0,
    "timeout": 0,
-   "pass": 16,
+   "pass": 17,
    "notRun": {"raw": 0, "noStrict": 0, "module": 0, "budget": 0, "async": 0},
    "harnessError": 0,
-   "fail": 1},
+   "fail": 0},
   "test/language/global-code":
   {"unsupported": 12,
    "timeout": 0,
-   "pass": 11,
+   "pass": 14,
    "notRun": {"raw": 0, "noStrict": 5, "module": 0, "budget": 0, "async": 0},
    "harnessError": 0,
-   "fail": 14},
+   "fail": 11},
   "test/language/function-code":
   {"unsupported": 8,
    "timeout": 0,
