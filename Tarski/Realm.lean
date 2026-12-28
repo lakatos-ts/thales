@@ -373,8 +373,9 @@ def numberToLocaleStringRef : Ref := 58
 /-- `%ThrowTypeError%` (10.2.4.1), the getter and the setter of a strict
 `arguments` object's `callee`. One object per realm, as the
 specification has it, which is what makes the two halves of that
-accessor the same function. It has no global binding: nothing in source
-can name it. -/
+accessor the same function. It is frozen: not extensible, its `length`
+and `name` neither writable nor configurable. It has no global binding:
+nothing in source can name it. -/
 def throwTypeErrorRef : Ref := 59
 /-- `%Function.prototype%`: callable, answering `undefined`, and the
 `[[Prototype]]` of every function object in the realm and of every
@@ -1330,8 +1331,10 @@ def Heap.initial : Heap where
        -- configurable: 10.2.4.1 makes both its `length` and its `name`
        -- non-writable, non-enumerable, and non-configurable, so a script
        -- that reaches it through `arguments.callee` cannot redefine
-       -- either.
+       -- either. Its `[[Extensible]]` slot is `false` by the same clause,
+       -- which makes it the realm's one frozen intrinsic.
        { proto := some 62,
+         extensible := false,
          callable := some (.native .throwTypeError),
          properties :=
            [ ("length", Property.constant (Value.ofNat 0)),

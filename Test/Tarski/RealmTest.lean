@@ -216,6 +216,18 @@ all. -/
       | _ => false
   | none => false
 
+/-! ## Extensibility
+
+`%ThrowTypeError%` is the one intrinsic whose `[[Extensible]]` slot is
+`false` (10.2.4.1), which with its two non-configurable, non-writable
+properties makes it frozen. Every other object of the realm is
+extensible. -/
+
+#guard (List.range Heap.initial.objects.size).all fun r =>
+  match Heap.initial.readObj r with
+  | some o => o.extensible == (r != throwTypeErrorRef)
+  | none => false
+
 #guard match (Heap.initial.readObj numberCtorRef).bind (·.getOwnProperty "EPSILON") with
   | some p => !p.enumerable && !p.configurable && p.writable? == some false
   | none => false
