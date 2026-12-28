@@ -261,6 +261,8 @@ new refusal is written against a list rather than invented.
 | `Object.fromEntries` over a non-object entry       | `TypeError`      | `Iterator value {v} is not an entry object`                   |
 | a `.spread` reached outside a list                 | `SyntaxError`    | `Unexpected token '...'`                                      |
 | a `.hole` reached outside an array literal         | `SyntaxError`    | `Unexpected token ','`                                        |
+| `includes`, `startsWith`, or `endsWith` given a regular expression | `TypeError` | `First argument to String.prototype.{who} must not be a regular expression` |
+| `replaceAll` given a regular expression without the `g` flag | `TypeError` | `String.prototype.replaceAll called with a non-global RegExp argument` |
 
 The last two `SyntaxError`s are unreachable through the decoder, which
 never places a spread or a hole outside the lists that iterate them;
@@ -4770,6 +4772,45 @@ def requireStringThis (who : String) (v : Value) : EvalM JsString := do
   | _ => toStringValue v
   partial_fixpoint
 
+/-- RequireObjectCoercible alone, with `requireStringThis`'s refusal: for
+the methods that look a symbol up on an argument before the receiver is
+ToString'd. -/
+def requireCoercibleThis (who : String) (v : Value) : EvalM Unit :=
+  match v with
+  | .prim .undef | .prim .null =>
+    throwJsError .typeError s!"String.prototype.{who} called on null or undefined"
+  | _ => pure ()
+
+/-- GetMethod (7.3.11) of a well-known symbol, as `split`, `replace`, and
+`replaceAll` ask it of their search value: only an object is asked, so a
+`Symbol.split` planted on `Number.prototype` is never read for `"a1b".split(1)`.
+`none` is no method (an absent, `undefined`, or `null` one); one that is
+there and not callable is GetMethod's refusal. -/
+def symbolMethod (v : Value) (sym : WellKnownSymbol) : EvalM (Option Value) := do
+  if !isObjectValue v then pure none
+  else
+    match ← getProp v sym.key with
+    | .prim .undef | .prim .null => pure none
+    | f => if ← isCallable f then pure (some f) else throwJsError .typeError "not a function"
+  partial_fixpoint
+
+/-- IsRegExp (7.2.8): an object whose `@@match` is truthy. An `undefined`
+`@@match` falls to `[[RegExpMatcher]]`, which no object here has. -/
+def isRegExp (v : Value) : EvalM Bool := do
+  if !isObjectValue v then pure false
+  else pure (toBooleanPrim (← getProp v WellKnownSymbol.match.key))
+  partial_fixpoint
+
+/-- The search string of `includes`, `startsWith`, and `endsWith`: a
+regular expression is refused (22.1.3.8 steps 3–4), and anything else is
+ToString'd. -/
+def searchStringArg (who : String) (v : Value) : EvalM JsString := do
+  if ← isRegExp v then
+    throwJsError .typeError
+      s!"First argument to String.prototype.{who} must not be a regular expression"
+  else toStringValue v
+  partial_fixpoint
+
 /-- ToUint32 (7.1.6) on a value: ToNumber and then the library's. -/
 def toUint32Value (v : Value) : EvalM Nat := do
   pure (Number.FloatOps.tsToUint32 (← toNumberValue v))
@@ -4855,10 +4896,14 @@ first, then the arguments left to right — because the suite's
 `return-abrupt-from-*` tests pin exactly that; what each one then
 computes is one of `Js/String/Ops.lean`'s total functions.
 
-The regex and `Symbol` branches of `split`, `replace`, `replaceAll`,
-`includes`, `startsWith`, and `endsWith` are unreachable: there is no
-`RegExp` (#376) and no `Symbol` (#392), so a non-string search value is
-ToString'd. -/
+`split`, `replace`, and `replaceAll` ask an object search value for its
+`@@split` or `@@replace` method first (`symbolMethod`) and, when it has
+one, call it with the receiver *uncoerced*: that lookup sits between
+RequireObjectCoercible and the receiver's ToString, which is why those
+three arms spell the two halves of `requireStringThis` apart. `includes`,
+`startsWith`, `endsWith`, and `replaceAll` ask IsRegExp (`isRegExp`),
+which is the `@@match` property alone: there is no `RegExp` (#376), so no
+object has a `[[RegExpMatcher]]`. -/
 def callStringNative (f : StringFn) (thisArg : Value) (args : List Value) : EvalM Value :=
   match f with
   | .fromCharCode => do
@@ -4906,14 +4951,14 @@ def callStringNative (f : StringFn) (thisArg : Value) (args : List Value) : Eval
     pure (.prim (.str (parts.foldl (fun acc t => acc ++ t) s)))
   | .endsWith => do
     let s ← requireStringThis "endsWith" thisArg
-    let pat ← toStringValue (argAt args 0)
+    let pat ← searchStringArg "endsWith" (argAt args 0)
     let stop ← match argAt args 1 with
       | .prim .undef => pure s.length
       | v => clampArg v s.length
     pure (.prim (.bool (JsString.endsWith s pat stop)))
   | .includes => do
     let s ← requireStringThis "includes" thisArg
-    let pat ← toStringValue (argAt args 0)
+    let pat ← searchStringArg "includes" (argAt args 0)
     let start ← clampArg (argAt args 1) s.length
     pure (.prim (.bool (JsString.includes s pat start)))
   | .indexOf => do
@@ -4970,23 +5015,44 @@ def callStringNative (f : StringFn) (thisArg : Value) (args : List Value) : Eval
         throwJsError .rangeError "Invalid string length"
       else pure (.prim (.str (s.repeatUnits n.toNat)))
   | .replace => do
-    let s ← requireStringThis "replace" thisArg
-    let search ← toStringValue (argAt args 0)
+    requireCoercibleThis "replace" thisArg
+    let searchValue := argAt args 0
     let repl := argAt args 1
-    let functional ← isCallable repl
-    let replStr ← if functional then pure (JsString.ofString "") else toStringValue repl
-    match JsString.indexOf s search 0 with
-    | none => pure (.prim (.str s))
-    | some p => do
-      pure (.prim (.str (← spliceMatches s search repl functional replStr 0 [p])))
+    match ← symbolMethod searchValue .replace with
+    | some replacer => callFunction replacer searchValue [thisArg, repl]
+    | none =>
+      let s ← toStringValue thisArg
+      let search ← toStringValue searchValue
+      let functional ← isCallable repl
+      let replStr ← if functional then pure (JsString.ofString "") else toStringValue repl
+      match JsString.indexOf s search 0 with
+      | none => pure (.prim (.str s))
+      | some p => do
+        pure (.prim (.str (← spliceMatches s search repl functional replStr 0 [p])))
   | .replaceAll => do
-    let s ← requireStringThis "replaceAll" thisArg
-    let search ← toStringValue (argAt args 0)
+    requireCoercibleThis "replaceAll" thisArg
+    let searchValue := argAt args 0
     let repl := argAt args 1
-    let functional ← isCallable repl
-    let replStr ← if functional then pure (JsString.ofString "") else toStringValue repl
-    pure (.prim (.str
-      (← spliceMatches s search repl functional replStr 0 (JsString.matchPositions s search))))
+    -- 22.1.3.20 step 2.a–b: a regular expression must be global, which
+    -- its `flags` say, read before the `@@replace` lookup.
+    if ← isRegExp searchValue then
+      let flags ← getProp searchValue "flags"
+      match flags with
+      | .prim .undef | .prim .null =>
+        throwJsError .typeError "Cannot convert undefined or null to object"
+      | _ => pure ()
+      if (JsString.indexOf (← toStringValue flags) (JsString.ofString "g") 0).isNone then
+        throwJsError .typeError
+          "String.prototype.replaceAll called with a non-global RegExp argument"
+    match ← symbolMethod searchValue .replace with
+    | some replacer => callFunction replacer searchValue [thisArg, repl]
+    | none =>
+      let s ← toStringValue thisArg
+      let search ← toStringValue searchValue
+      let functional ← isCallable repl
+      let replStr ← if functional then pure (JsString.ofString "") else toStringValue repl
+      pure (.prim (.str
+        (← spliceMatches s search repl functional replStr 0 (JsString.matchPositions s search))))
   | .slice => do
     let s ← requireStringThis "slice" thisArg
     let a ← relativeArg (argAt args 0) s.length
@@ -4995,19 +5061,23 @@ def callStringNative (f : StringFn) (thisArg : Value) (args : List Value) : Eval
       | v => relativeArg v s.length
     pure (.prim (.str (JsString.slice s a b)))
   | .split => do
-    let s ← requireStringThis "split" thisArg
-    let limit ← match argAt args 1 with
-      | .prim .undef => pure 4294967295
-      | v => toUint32Value v
-    let sep ← toStringValue (argAt args 0)
-    if limit == 0 then newArray []
-    else
-      match argAt args 0 with
-      | .prim .undef => newArray [.prim (.str s)]
-      | _ => newArray ((JsString.splitOn s sep limit).map (fun t => Value.prim (.str t)))
+    requireCoercibleThis "split" thisArg
+    match ← symbolMethod (argAt args 0) .split with
+    | some splitter => callFunction splitter (argAt args 0) [thisArg, argAt args 1]
+    | none =>
+      let s ← toStringValue thisArg
+      let limit ← match argAt args 1 with
+        | .prim .undef => pure 4294967295
+        | v => toUint32Value v
+      let sep ← toStringValue (argAt args 0)
+      if limit == 0 then newArray []
+      else
+        match argAt args 0 with
+        | .prim .undef => newArray [.prim (.str s)]
+        | _ => newArray ((JsString.splitOn s sep limit).map (fun t => Value.prim (.str t)))
   | .startsWith => do
     let s ← requireStringThis "startsWith" thisArg
-    let pat ← toStringValue (argAt args 0)
+    let pat ← searchStringArg "startsWith" (argAt args 0)
     let start ← clampArg (argAt args 1) s.length
     pure (.prim (.bool (JsString.startsWith s pat start)))
   | .substring => do

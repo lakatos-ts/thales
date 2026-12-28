@@ -205,3 +205,93 @@ private def thrower (method : String) (kind : String) (msg : String) : Expr :=
 #guard outcome (expr (m (.strLit "a") "padStart"
     [thrower "valueOf" "RangeError" "first", thrower "toString" "TypeError" "second"]))
   == "uncaught: RangeError: first"
+
+/-! ## The `@@split`, `@@replace`, and `@@match` lookups
+
+`split`, `replace`, and `replaceAll` ask an *object* search value for its
+symbol-keyed method before anything is ToString'd, and hand it the
+receiver uncoerced; `includes`, `startsWith`, `endsWith`, and
+`replaceAll` ask it whether it is a regular expression (IsRegExp, 7.2.8),
+which without `RegExp` is its `@@match` property alone. -/
+
+private def sym (name : String) : Expr := .member (.ident "Symbol") name
+
+/-- `{ [Symbol.name]: value }`. -/
+private def keyed (name : String) (value : Expr) : Expr :=
+  .objectLit [.init (.computed (sym name)) value]
+
+/-- `function (a, b) { return a + "|" + b; }`: what the method was handed. -/
+private def echo : Expr :=
+  .funcExpr none ["a", "b"]
+    [.returnStmt (some (.binary .add (.ident "a") (.binary .add (.strLit "|") (.ident "b"))))]
+
+/-- `{ get [Symbol.name]() { throw new RangeError("getter"); } }`. -/
+private def poisoned (name : String) : Expr :=
+  .objectLit [.method .getter (.computed (sym name)) []
+    [.throwStmt (.new (.ident "RangeError") [.strLit "getter"])]]
+
+-- The method is called with the receiver and the other argument, and its
+-- answer is the call's, whatever it is.
+#guard outcome (expr (m (.strLit "a,b") "split" [keyed "split" echo, .numLit 7.0])) == "a,b|7"
+#guard outcome (expr (m (.strLit "abc") "replace" [keyed "replace" echo, .strLit "x"])) == "abc|x"
+#guard outcome (expr (m (.strLit "abc") "replaceAll" [keyed "replace" echo, .strLit "x"]))
+  == "abc|x"
+-- The getter's throw is the call's, and it comes before the receiver's
+-- ToString.
+#guard outcome (expr (m (.strLit "a") "split" [poisoned "split"])) == "uncaught: RangeError: getter"
+#guard outcome (expr (generic "split" (thrower "toString" "TypeError" "receiver")
+    [poisoned "split"]))
+  == "uncaught: RangeError: getter"
+#guard outcome (expr (generic "replace" (thrower "toString" "TypeError" "receiver")
+    [poisoned "replace", .strLit "x"]))
+  == "uncaught: RangeError: getter"
+-- With a method the receiver is never ToString'd at all.
+#guard outcome (expr (generic "split" (thrower "toString" "TypeError" "receiver")
+    [keyed "split" (.funcExpr none [] [.returnStmt (some (.numLit 1.0))])]))
+  == "1"
+-- A `null` method is no method, and one that is not callable is refused.
+#guard outcome (expr (.member (m (.strLit "a,b") "split"
+    [.objectLit [.init (.computed (sym "split")) .nullLit,
+      .init "toString" (.funcExpr none [] [.returnStmt (some (.strLit ","))])]]) "length"))
+  == "2"
+#guard outcome (expr (m (.strLit "a") "split" [keyed "split" (.numLit 1.0)]))
+  == "uncaught: TypeError: not a function"
+-- RequireObjectCoercible still comes first.
+#guard outcome (expr (generic "split" .nullLit [poisoned "split"]))
+  == "uncaught: TypeError: String.prototype.split called on null or undefined"
+
+-- IsRegExp: a truthy `@@match` is refused by the three searches, a falsy
+-- one is not, and the getter's throw follows the receiver's ToString.
+#guard outcome (expr (m (.strLit "a") "includes" [keyed "match" (.boolLit true)]))
+  == "uncaught: TypeError: First argument to String.prototype.includes must not be a regular expression"
+#guard outcome (expr (m (.strLit "a") "startsWith" [keyed "match" (.numLit 1.0)]))
+  == "uncaught: TypeError: First argument to String.prototype.startsWith must not be a regular expression"
+#guard outcome (expr (m (.strLit "a") "endsWith" [keyed "match" (.strLit "x")]))
+  == "uncaught: TypeError: First argument to String.prototype.endsWith must not be a regular expression"
+#guard outcome (expr (m (.strLit "[object Object]") "includes" [keyed "match" (.boolLit false)]))
+  == "true"
+#guard outcome (expr (m (.strLit "a") "includes" [poisoned "match"]))
+  == "uncaught: RangeError: getter"
+#guard outcome (expr (generic "includes" (thrower "toString" "TypeError" "receiver")
+    [poisoned "match"]))
+  == "uncaught: TypeError: receiver"
+
+/-- `{ [Symbol.match]: true, flags }`. -/
+private def regexLike (flags : Expr) : Expr :=
+  .objectLit [.init (.computed (sym "match")) (.boolLit true), .init "flags" flags]
+
+-- `replaceAll` wants a `g` among a regular expression's flags, and reads
+-- them before the `@@replace` lookup and before the receiver.
+#guard outcome (expr (m (.strLit "a") "replaceAll" [regexLike .nullLit, .strLit "x"]))
+  == "uncaught: TypeError: Cannot convert undefined or null to object"
+#guard outcome (expr (m (.strLit "a") "replaceAll" [regexLike (.strLit "i"), .strLit "x"]))
+  == "uncaught: TypeError: String.prototype.replaceAll called with a non-global RegExp argument"
+#guard outcome (expr (m (.strLit "a") "replaceAll"
+    [regexLike (thrower "toString" "RangeError" "flags"), .strLit "x"]))
+  == "uncaught: RangeError: flags"
+#guard outcome (expr (generic "replaceAll" (thrower "toString" "TypeError" "receiver")
+    [poisoned "match", .strLit "x"]))
+  == "uncaught: RangeError: getter"
+#guard outcome (expr (m (.strLit "[object Object]") "replaceAll"
+    [regexLike (.strLit "g"), .strLit "x"]))
+  == "x"
