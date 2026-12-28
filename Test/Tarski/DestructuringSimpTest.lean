@@ -12,7 +12,7 @@ unfold in the set. What has to reduce for the first example to close:
 GetIterator through the realm's `Array.prototype[@@iterator]`, one
 `arrayIteratorNext`, and the write of the leaf.
 
-**One element is the ceiling, and the ceiling is #471's.** Measured on
+**One element is the ceiling, and the ceiling is #34's.** Measured on
 this branch with `maxHeartbeats 4000000` and `maxRecDepth 8000`: the
 one-element array pattern below elaborates and passes the kernel in about
 thirteen seconds, against `ObjectSimpTest`'s one and a half; a *second*

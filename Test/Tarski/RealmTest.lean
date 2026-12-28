@@ -78,9 +78,9 @@ constructor object. -/
 
 /-! ## `Object.prototype` and `Object`
 
-`Object.prototype` carries the whole of 20.1.3 but `__proto__` (#487)
-and `@@toStringTag` (#392); `Object` carries the whole of 20.1.2 but
-`getOwnPropertySymbols` (#392). -/
+`Object.prototype` carries the whole of 20.1.3 but `__proto__` (#41)
+and `@@toStringTag` (lakatos-ts/lakatos#392); `Object` carries the whole of 20.1.2 but
+`getOwnPropertySymbols` (lakatos-ts/lakatos#392). -/
 
 #guard match Heap.initial.readObj objectProtoRef with
   | some o =>
@@ -283,7 +283,7 @@ explicit about and `Array.isArray(Array.prototype)` observes. -/
 
 -- 23.1.3's own order, with `length` ahead of it: `length` is the array
 -- exotic object's own property and `Obj.ownKeys` puts it after the index
--- keys, of which `Array.prototype` has none. `@@unscopables` (#524) is
+-- keys, of which `Array.prototype` has none. `@@unscopables` (#63) is
 -- the whole of what is missing, and `@@iterator` is `values` itself.
 #guard (Heap.initial.readObj arrayProtoRef).map (·.ownKeys) ==
   some ([ Key.str "length",
@@ -801,7 +801,7 @@ private def nativeAt (r : Ref) (n : NativeFn) : Bool :=
 
 /-! ## The iterators
 
-The twelve objects #394 appended: `%IteratorPrototype%` and its
+The twelve objects lakatos-ts/lakatos#394 appended: `%IteratorPrototype%` and its
 `@@iterator`, `%ArrayIteratorPrototype%` and its `next`, the three
 `Array.prototype` iterator-producing methods, the two `Object` members
 that consume an iterable, and `%StringIteratorPrototype%` with its `next`

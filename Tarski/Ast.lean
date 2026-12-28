@@ -21,7 +21,7 @@ no dead zone. `throw` and `try`, labels, `break`/`continue`, `for`,
 are here, and so are parameter defaults and `arguments`, and so are
 `delete`, `in`, and `for`-`in`, which are `[[Delete]]`,
 `[[HasProperty]]`, and EnumerateObjectProperties and so belong with the
-property protocol #389 defines rather than with the loops; `new.target`
+property protocol lakatos-ts/lakatos#389 defines rather than with the loops; `new.target`
 (`Expr.newTarget`) is here too.
 
 **The iteration protocol's syntax is here**: `for`-`of` (`forOfStmt`,
@@ -39,7 +39,7 @@ per Parse Node. So is every object-literal member but spread: a
 shorthand, a computed key, a numeric key, a method, a getter, a setter,
 and `__proto__:`, all of them `PropDef`s over a `PropKey`. A computed
 *class* key is still refused by name — a method's or a field's key is a
-`ClassKey`, a public spelling or a private name, which is #384's shape, and widening it is not this file's business.
+`ClassKey`, a public spelling or a private name, which is lakatos-ts/lakatos#384's shape, and widening it is not this file's business.
 
 **Classes are here**: declarations and expressions, a constructor,
 public and private instance fields, methods, getters and setters,

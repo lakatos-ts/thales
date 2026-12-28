@@ -591,7 +591,7 @@ private def objectSlice : Program :=
 -- A rest parameter arrives as the `Parameter` it is, so the function
 -- survives and only the parameter is refused. A *default* is in the
 -- slice now and arrives as an `AssignmentPattern`; this kind therefore
--- means a rest parameter, which is #394's.
+-- means a rest parameter, which is lakatos-ts/lakatos#394's.
 #guard decode (script
     r#"{"type":"FunctionDeclaration","id":{"type":"Identifier","name":"f"},
         "params":[{"type":"Unsupported","kind":"Parameter"}],
@@ -1175,7 +1175,7 @@ private def controlSlice : Program :=
 
 /-! ## Unsupported: a catch parameter outside the slice -/
 
--- A destructuring `catch` binding is #394's. It is refused in place, so
+-- A destructuring `catch` binding is lakatos-ts/lakatos#394's. It is refused in place, so
 -- the message names the pattern rather than the `try`.
 #guard decode (script
     r#"{"type":"TryStatement","block":{"type":"BlockStatement","body":[]},

@@ -13,7 +13,7 @@ open Lean
 /-- A declaration's dependency closure, as `Tarski.Decode` read the
 ESTree the frontend attached: the program itself, or the construct the
 decoder refused. The refusal travels as a string rather than vanishing
-because that construct is the one thing #481's model line needs to say
+because that construct is the one thing lakatos-ts/lakatos#481's model line needs to say
 why a declaration carries no validated run. A closure the decoder calls
 *malformed* is not here at all — a broken producer fails the emission by
 name, like every other schema violation. -/

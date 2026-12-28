@@ -159,7 +159,7 @@ private def stringOf (args : List Expr) : Program :=
 #guard outcome (expr (.unary .typeof (.call (.ident "String") [.numLit 1.0]))) == "string"
 
 -- `const o = { toString: function () { return "t"; } }; String(o);` —
--- the string hint tries `toString` first. Method shorthand is #395's, so
+-- the string hint tries `toString` first. Method shorthand is lakatos-ts/lakatos#395's, so
 -- the member is a function expression.
 #guard outcome
     [ .varDecl .«const» [{ target := "o", init := some (.objectLit
@@ -203,7 +203,7 @@ private def astral : String := String.singleton (Char.ofNat 0x10000)
 
 -- The order is code units, not code points: an astral character is a
 -- high surrogate first, so it precedes U+FFFF. Lean's `String` order
--- says the opposite, and that was the defect #391 owns.
+-- says the opposite, and that was the defect lakatos-ts/lakatos#391 owns.
 #guard outcome (expr (.binary .lt (.strLit astral) (.strLit "\uFFFF"))) == "true"
 
 -- A lone surrogate prints as U+FFFD, which is what a UTF-8 stdout can

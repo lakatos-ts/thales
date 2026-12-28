@@ -99,7 +99,7 @@ describe.runIf(e2e)("tarski <file.ts>", () => {
   beforeAll(() => {
     p = tracked(
       project({
-        // #386's example, verbatim.
+        // lakatos-ts/lakatos#386's example, verbatim.
         "foo.ts":
           'export function inv(x: number): number { if (x === 0) throw new RangeError("zero"); return 1 / x; }\n' +
           "console.log(inv(4));\n" +

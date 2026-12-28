@@ -158,7 +158,7 @@ same three differ only in where the receiver lands. -/
     (expr (.member (callOn (nums [1.0]) "concat" [.arrayLit [nums [4.0]]]) "length"))
   == "2"
 -- A hole in a spread argument stays a hole. There is no elision in this
--- AST (`[1, , 2]` is #394's), so the hole is a write past the end.
+-- AST (`[1, , 2]` is lakatos-ts/lakatos#394's), so the hole is a write past the end.
 #guard outcome
     [ .varDecl .«const» [{ target := "xs", init := some (nums [1.0]) }],
       .exprStmt (.assign (.index (.ident "xs") (.numLit 2.0)) (.numLit 2.0)),
@@ -461,7 +461,7 @@ keys and `Array.prototype` has none. -/
 -- is its refusal.
 #guard outcome (expr (protoCall "map" [.undefLit, .ident "String"]))
   == "uncaught: TypeError: Cannot convert undefined or null to object"
--- A string receiver is boxed by ToObject (#391's wrapper) and read
+-- A string receiver is boxed by ToObject (lakatos-ts/lakatos#391's wrapper) and read
 -- through its index keys, as 23.1.3's generic members have it.
 #guard outcome (expr (.call (.member (protoCall "slice" [.strLit "ab"]) "join") []))
   == "a,b"

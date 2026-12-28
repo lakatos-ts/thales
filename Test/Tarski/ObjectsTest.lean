@@ -5,8 +5,8 @@ import Tarski.Format
 `typeof`, and ToPrimitive.
 
 There are no property descriptors here, and `Object.prototype` carries
-`hasOwnProperty` and nothing else (#380); the rest of its surface is
-#389's. What this file pins is the shape the descriptors will be
+`hasOwnProperty` and nothing else (lakatos-ts/lakatos#380); the rest of its surface is
+lakatos-ts/lakatos#389's. What this file pins is the shape the descriptors will be
 added to — own data properties in insertion order, a single prototype
 link, and a set that writes an own property rather than through the
 chain. -/
@@ -106,9 +106,9 @@ private def declareP : List Stmt :=
 -- `function F() {} F.prototype = 1; new F() instanceof Object;` —
 -- GetPrototypeFromConstructor's fallback. When NewTarget's `prototype`
 -- is not an object the instance is linked to `Object.prototype`, which
--- is the specification's default and what #384 changed it to; before
+-- is the specification's default and what lakatos-ts/lakatos#384 changed it to; before
 -- that the instance had a null prototype and this answered `false`.
--- `Object.getPrototypeOf` is #389's, so `instanceof` is how the link is
+-- `Object.getPrototypeOf` is lakatos-ts/lakatos#389's, so `instanceof` is how the link is
 -- observed.
 #guard outcome
     [ .funcDecl "F" [] [],

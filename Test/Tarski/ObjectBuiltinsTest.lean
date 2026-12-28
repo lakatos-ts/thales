@@ -4,13 +4,13 @@ import Tarski.Format
 /-! `Object.is`, `Object.prototype.hasOwnProperty`, `Object.keys`, and
 `Object` as a constructor.
 
-`Object.prototype` exists as of #380 and carries `hasOwnProperty` and
+`Object.prototype` exists as of lakatos-ts/lakatos#380 and carries `hasOwnProperty` and
 nothing else, so an object literal, a function's `prototype`, an error,
 and an array all reach that one method and no other. What is *not* here
 is pinned too: there are no descriptors, so `Object.keys` lists every own
 key including the ones an engine hides (`prototype` on a function,
 `message` on an error), and there is no `Object.prototype.toString`, so
-`{} + 1` still throws. Both wait for #389.
+`{} + 1` still throws. Both wait for lakatos-ts/lakatos#389.
 
 `Object.is` is the library's `sameValue`, which is the whole reason the
 two zeros and NaN behave as they do. -/
@@ -102,7 +102,7 @@ private def errHasOwn (key : Expr) : Program :=
 -- `const f = Object.prototype.hasOwnProperty; f("a");` — a plain call
 -- passes `undefined` as the receiver, which is the only way this slice
 -- can hand the method a primitive `this`: `Function.prototype.call` is
--- #389's, and a primitive base has no wrapper prototype to reach it
+-- lakatos-ts/lakatos#389's, and a primitive base has no wrapper prototype to reach it
 -- through.
 #guard outcome
     [ .varDecl .«const» [{ target := "f", init := some (.member
@@ -113,7 +113,7 @@ private def errHasOwn (key : Expr) : Program :=
 /-! ## `Object.keys`
 
 OrdinaryOwnPropertyKeys: integer indices ascending, then everything else
-in insertion order. Enumerability is #389's, so an own key an engine
+in insertion order. Enumerability is lakatos-ts/lakatos#389's, so an own key an engine
 hides is listed here and said to be. -/
 
 /-- `Object.keys(<arg>)<suffix>`. -/

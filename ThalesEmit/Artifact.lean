@@ -44,7 +44,7 @@ def prettyLines (fmt : Format) : String :=
 /-- The declaration's AST, as text under its model name: the decoded
 closure as a `Tarski.Program` def, or — when the decoder refused a
 construct — one comment line in the decoder's own message shape, which is
-the recorded construct #481 turns into the model line's reason. A
+the recorded construct lakatos-ts/lakatos#481 turns into the model line's reason. A
 declaration with no AST prints nothing at all, so an emission from before
 this field renders exactly as it did. -/
 def astBlock (base : Ident) : Option DeclAst → CoreM (Option String)
@@ -157,7 +157,7 @@ where
     | .ok cmd => pure cmd
   /-- One declaration's `#thales_validate` block, or nothing when the
   plan says the declaration carries no command at all. Classes get none
-  here: a member's obligation is #482's. -/
+  here: a member's obligation is #38's. -/
   validateBlock (e : Emission) (name : String) (plan : RenderM ValidatePlan) :
       CoreM (Option String) := do
     match RenderM.run (do validateCommand e.file name (← plan)) with

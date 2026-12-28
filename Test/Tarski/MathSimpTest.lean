@@ -4,7 +4,7 @@ import Tarski.Simp
 `simp`.
 
 `ArraySimpTest` does this for an Array exotic object and a `NativeFn`;
-this is the same shape over what #382 added, and it pins two things at
+this is the same shape over what lakatos-ts/lakatos#382 added, and it pins two things at
 once. First, **a built-in whose body is a library definition is still
 simp-transparent**: `mathUnary` and `toNumberValue` unfold, and the
 library's `tsTrunc` and `tsSign` are ordinary definitions `decide` closes,
@@ -38,7 +38,7 @@ private def program : Program :=
 -- The realm is a hundred and eighty-six objects now, so the term
 -- `simp` carries through the heap literal is deeper than the default
 -- recursion limit admits; `Test/Tarski/TrySimpTest.lean` says the same
--- and #471 is the issue.
+-- and #34 is the issue.
 set_option maxRecDepth 4000 in
 example : runProgram program = some (.ok (some (.prim (.num 1.0)))) := by
   simp [tarski_eval, program]

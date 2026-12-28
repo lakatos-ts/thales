@@ -3,7 +3,7 @@ import Tarski.Format
 
 /-! What the test262 harness files execute, run as programs.
 
-This is #380's own measure: the string and array operations the harness
+This is lakatos-ts/lakatos#380's own measure: the string and array operations the harness
 needs, exercised by the harness's own code rather than by cases invented
 here. Two pieces are transcribed.
 
@@ -12,12 +12,12 @@ have — and defines `Test262Error`, its `thrower`, its `prototype.toString`,
 and `$DONOTEVALUATE`. `harness/compareArray.js` is a deprecated empty
 file upstream; the `compareArray` the suite actually calls lives inside
 `harness/assert.js`, and it is transcribed here with `let` and `while`
-where the original writes `for (var i = 0; …)`, because `for` is #383's
-and `var` is #393's, and with a standalone `isSameValue` where the
+where the original writes `for (var i = 0; …)`, because `for` is lakatos-ts/lakatos#383's
+and `var` is lakatos-ts/lakatos#393's, and with a standalone `isSameValue` where the
 original calls `assert._isSameValue`, because `assert` itself needs
-`switch` (#393), `Object.prototype.toString.call` (#389),
-`Array.prototype.map.call` (#390), and `JSON` (#392). Assembling the
-real harness files behind a runner is #381's; what this file pins is that
+`switch` (lakatos-ts/lakatos#393), `Object.prototype.toString.call` (lakatos-ts/lakatos#389),
+`Array.prototype.map.call` (lakatos-ts/lakatos#390), and `JSON` (lakatos-ts/lakatos#392). Assembling the
+real harness files behind a runner is lakatos-ts/lakatos#381's; what this file pins is that
 the operations they call are here and answer correctly.
 
 test262 is BSD-licensed; the two transcriptions are of code from that

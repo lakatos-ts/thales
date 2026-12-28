@@ -77,7 +77,7 @@ example (x : Float) : JsVal.sameValue .undef (.num x) = false := by
 example (x : Float) : (JsVal.num x).toNumber = pure x := by grind
 example (x : Float) : JsVal.strictEq (.num x) .undef = false := by grind
 
--- The SameValue shapes the widened `Object.is` emits (#209): a boolean
+-- The SameValue shapes the widened `Object.is` emits (lakatos-ts/lakatos#209): a boolean
 -- injection against a number is false from either side, bool-to-bool is
 -- payload equality, and the undefined atom against a number is false.
 example (b : Bool) (x : Float) : JsVal.sameValue (.bool b) (.num x) = false := by

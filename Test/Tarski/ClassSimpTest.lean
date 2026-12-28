@@ -28,7 +28,7 @@ and the cost of checking the resulting proof grows faster than the chain
 does: a class that carries a *method* is over the edge, and so is a
 plain program that allocates six objects and does nothing else, on this
 branch and on `main` alike. The ceiling is the heap's representation,
-not the class machinery, and #471 owns it. Until then the program below
+not the class machinery, and #34 owns it. Until then the program below
 is the largest class program that reduces, and the getter's answer is
 pinned by `#eval` rather than proved. -/
 
@@ -57,7 +57,7 @@ private def program : Program :=
 -- and the realm the whole thing sits on is eighty-nine objects, so
 -- `simp`'s own recursion and the kernel's check both need more room than
 -- an earlier program's. That whole-program `simp` has a ceiling the
--- heap's representation sets is #471's.
+-- heap's representation sets is #34's.
 set_option maxRecDepth 8000 in
 set_option maxHeartbeats 2000000 in
 example : runProgram plain = some (.ok (some (.prim (.num 3.0)))) := by

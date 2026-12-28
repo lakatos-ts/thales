@@ -11,7 +11,7 @@ pinned below, as are `reduce` and `reduceRight`'s two ways of finding an
 initial accumulator, `flat`'s depth, `sort`'s stability and its
 `undefined`-last rule, and `Array.from`/`Array.of`'s shared allocation.
 
-There is no elision in this AST (`[1, , 2]` is #394's), so a hole is
+There is no elision in this AST (`[1, , 2]` is lakatos-ts/lakatos#394's), so a hole is
 always made here by a write past the end or by `Array(n)`. -/
 
 open Tarski

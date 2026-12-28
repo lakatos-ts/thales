@@ -155,7 +155,7 @@ private def eq (a b : Expr) : Expr := .binary .strictEq a b
 #guard outcome (expr (m (.strLit "aB") "toLocaleUpperCase" [])) == "AB"
 #guard outcome (expr (m (.strLit "aB") "toLocaleLowerCase" [])) == "ab"
 -- Case mapping is ASCII-only: Lean has no Unicode character database,
--- and #518 owns the rest.
+-- and #59 owns the rest.
 #guard outcome (expr (m (.strLit "aé") "toUpperCase" [])) == "Aé"
 #guard outcome (expr (m (.strLit " a ") "trim" [])) == "a"
 #guard outcome (expr (m (.strLit " a ") "trimStart" [])) == "a "

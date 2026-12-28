@@ -139,7 +139,7 @@ example : (tsPow 0.5 1000000.0).toBits = 0 := by decide +kernel
 A negative base under a fractional exponent is NaN by the specification,
 and that row is real. A positive one is NaN only because this library has
 no transcendental model and core's `Float.pow` has none either: `tsPow
-4.0 0.5` is 2 in JavaScript. GitHub #434 is the model that would fix it;
+4.0 0.5` is 2 in JavaScript. GitHub #13 is the model that would fix it;
 until then the `Math.pow` and `**` built-ins carry this limit through,
 and `Test/Tarski/MathTest.lean` pins the same row at the evaluator. -/
 

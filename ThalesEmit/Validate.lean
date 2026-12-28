@@ -183,7 +183,7 @@ def astReason (name : String) : Option DeclAst → Option String
 tainted one, a closure-less one, and one the decoder refused each get the
 bare form; a parameter outside `number` and `boolean` gets it too — a
 `JsVal` needs a literal map and a tag split the closer does not have
-yet, and a class parameter is #482's. -/
+yet, and a class parameter is #38's. -/
 def fnPlan (e : Emission) (f : EmitFn) : RenderM ValidatePlan := do
   if f.module.isSome then return .none
   if f.tainted then return .bare (taintReason e f)

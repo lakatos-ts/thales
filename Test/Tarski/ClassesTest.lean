@@ -5,7 +5,7 @@ import Tarski.Format
 private fields, methods, getters and setters, `static`, `extends`, and
 `super`.
 
-The two acceptance cases of #384 open the file: the issue's own example,
+The two acceptance cases of lakatos-ts/lakatos#384 open the file: the issue's own example,
 and the three class fixtures `thales` proves `Theorem`s over —
 `tests/fixtures/classes.ts` — transcribed as terms with
 one witness per `@ensures`, so `lake build Test` checks the
@@ -15,8 +15,8 @@ What is refused rather than evaluated is `Tarski/Decode.lean`'s business
 and pinned there: a computed key and a decorator never reach an AST.
 `new.target` is `Test/Tarski/NewTargetTest.lean`'s. Private methods and accessors are
 `Test/Tarski/PrivateElementsTest.lean`'s. What is *out of scope* is
-descriptors (#389), so `Object.keys` still lists a method and a
-class's `name` does not exist; its `length` is #393's and does, which
+descriptors (lakatos-ts/lakatos#389), so `Object.keys` still lists a method and a
+class's `name` does not exist; its `length` is lakatos-ts/lakatos#393's and does, which
 `Test/Tarski/ParamsTest.lean` pins. -/
 
 open Tarski

@@ -235,7 +235,7 @@ private def pushOnPlainObject (tail : Expr) : Program :=
       .exprStmt (callOnXs "push" []) ]
   == "uncaught: TypeError: Cannot assign to read only property 'length' of object '#<Object>'"
 
--- A string receiver is boxed by ToObject (#391's wrapper), and a String
+-- A string receiver is boxed by ToObject (lakatos-ts/lakatos#391's wrapper), and a String
 -- exotic object's `length` is not writable, so `push`'s final write is
 -- what refuses rather than ToObject.
 #guard outcome
@@ -288,7 +288,7 @@ private def isArray (e : Expr) : Program :=
 
 One Number argument is a length, not an element. `new` and a plain call
 build the same thing: `Array` allocates its own instance either way, and
-NewTarget's `prototype` is ignored until subclassing (#384). -/
+NewTarget's `prototype` is ignored until subclassing (lakatos-ts/lakatos#384). -/
 
 #guard outcome (expr (.member (.call (.ident "Array") []) "length")) == "0"
 #guard outcome (expr (.member (.call (.ident "Array") [.numLit 3.0]) "length")) == "3"

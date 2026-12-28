@@ -14,8 +14,8 @@ over while `Object.getOwnPropertySymbols`, `in`, `delete`,
 `@@toPrimitive`, `@@toStringTag`, and `@@hasInstance` have their
 semantics here because each is a single step in a definition this slice
 already owns. The other ten well-known symbols are values and nothing
-more: `@@iterator` waits for #394, `@@species` and
-`@@isConcatSpreadable` for #390. -/
+more: `@@iterator` waits for lakatos-ts/lakatos#394, `@@species` and
+`@@isConcatSpreadable` for lakatos-ts/lakatos#390. -/
 
 open Tarski
 

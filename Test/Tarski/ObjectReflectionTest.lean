@@ -215,7 +215,7 @@ whose read throws leaves nothing defined. -/
 OrdinaryOwnPropertyKeys: index keys ascending, then the rest in
 insertion order, accessor properties among them rather than after them.
 The literal is built by assignment because a numeric key in an object
-literal is #395's. -/
+literal is lakatos-ts/lakatos#395's. -/
 
 #guard outcome
     [ «let» "o" empty,
@@ -433,6 +433,6 @@ non-writable data property refuses a write on the instance. -/
   == "uncaught: TypeError: Cannot assign to read only property 'PI' of object '#<Object>'"
 
 -- `NaN` is still a cell, not a property, so it keeps the message an
--- assignment to a `const` gets. #487 makes it a global-object property.
+-- assignment to a `const` gets. #41 makes it a global-object property.
 #guard outcome (expr (.assign (.ident "NaN") (.numLit 1.0)))
   == "uncaught: TypeError: Assignment to constant variable."

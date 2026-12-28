@@ -101,7 +101,7 @@ describe("the emission over thales's fixtures", () => {
  * and a script would need a renaming the emitter never writes. Naming
  * each one keeps any other exception visible. */
 const WITHOUT_AST: Record<string, string[]> = {
-  // #570: the importer's `b` is dep's `inner`.
+  // lakatos-ts/lakatos#570: the importer's `b` is dep's `inner`.
   "tests/conformance/theorem/aliased-export/main.ts": ["top"],
 };
 

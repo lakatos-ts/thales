@@ -31,7 +31,7 @@ that assigns `RangeError.prototype.name = "Nope"` cannot change what a
 throw projects to, and neither can a `name` own property on the thrown
 object. A subclass instance carries its *own* class's prototype, so
 `class E extends RangeError {}; throw new E()` is `other`: the model has
-no kind for it, and #478 records that as a residual site rather than a
+no kind for it, and lakatos-ts/lakatos#478 records that as a residual site rather than a
 correspondence.
 
 **A private field is found by name, through the constructor's closure.**

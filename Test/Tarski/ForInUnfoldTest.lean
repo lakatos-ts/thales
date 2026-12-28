@@ -21,7 +21,7 @@ Whole-program `simp` over the realm is exercised by
 `Test/Tarski/ObjectSimpTest.lean` and its neighbours and is minutes of
 wall time here, the realm being eighty-nine objects and
 `Obj.ownKeys` reading every key of every level as a possible array index
-(#471 is the ceiling that sets). What this file is about is the shape of
+(#34 is the ceiling that sets). What this file is about is the shape of
 the enumeration, which two objects show as well as a realm does.
 `Test/Tarski/ForInTest.lean` is where the behaviour is checked. -/
 

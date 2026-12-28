@@ -69,7 +69,7 @@ private def thrownObj : Program := [.throwStmt (.objectLit [])]
 
 /-- `class E extends RangeError {} throw new E();` — the instance carries
 `E.prototype`, not `RangeError.prototype`, so the model has no kind for
-it. #478 records that as a residual site rather than a correspondence. -/
+it. lakatos-ts/lakatos#478 records that as a residual site rather than a correspondence. -/
 private def thrownSubclass : Program :=
   [ .classDecl "E"
       { name := some "E", superClass := some (.ident "RangeError"), elements := [] },
