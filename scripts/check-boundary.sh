@@ -28,7 +28,7 @@
 # is stripped of its comments and its string-literal text before the
 # pattern runs: `Error.prototype.toString` is a JavaScript method this
 # file has opinions about only when Lean calls it, and the same will hold
-# of `Math.round` (#382) and `Number.prototype.toString` (#388). An
+# of `Math.round` (lakatos-ts/lakatos#382) and `Number.prototype.toString` (lakatos-ts/lakatos#388). An
 # interpolated term inside `s!"…{e}…"` is code and is kept. Line numbers
 # survive the stripping, so a hit still names its line.
 #

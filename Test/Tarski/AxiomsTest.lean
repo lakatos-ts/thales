@@ -216,7 +216,7 @@ private def onlyStandard (n : Name) : CoreM Bool := do
 #guard_msgs in
 #eval onlyStandard ``Tarski.runProgram
 
--- The object operations #380 added: the array shape, the two
+-- The object operations lakatos-ts/lakatos#380 added: the array shape, the two
 -- conversions at the arithmetic boundary, and the two allocators.
 /-- info: true -/
 #guard_msgs in
@@ -266,7 +266,7 @@ private def onlyStandard (n : Name) : CoreM Bool := do
 #guard_msgs in
 #eval onlyStandard ``Tarski.Obj.hasOwn
 
--- #383's statements and operators: the `for` loop and its head, the
+-- lakatos-ts/lakatos#383's statements and operators: the `for` loop and its head, the
 -- `switch`, the `var` pass every script now runs, and the pure helpers
 -- the three of them share.
 /-- info: true -/
@@ -375,7 +375,7 @@ private def onlyStandard (n : Name) : CoreM Bool := do
 #guard_msgs in
 #eval onlyStandard ``Tarski.throwJsError
 
--- #382's dispatch: the coercions the built-ins go through, the shared
+-- lakatos-ts/lakatos#382's dispatch: the coercions the built-ins go through, the shared
 -- body of the unary `Math` members, the two `thisXValue` projections,
 -- the radix check, and what `new` does to a wrapper native.
 /-- info: true -/
@@ -681,7 +681,7 @@ private def onlyStandard (n : Name) : CoreM Bool := do
 #guard_msgs in
 #eval onlyStandard ``Js.Number.FloatOps.natOfIntegral
 
--- #394's iteration protocol, destructuring walk, and the two `Object`
+-- lakatos-ts/lakatos#394's iteration protocol, destructuring walk, and the two `Object`
 -- members that consume an iterable.
 
 /-- info: true -/

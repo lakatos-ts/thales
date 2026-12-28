@@ -13,7 +13,7 @@ what `Tarski/Simp.lean` exists to make possible.
 The closing recipe for a guarded body is a **case split on the `Bool`**
 the comparison denotes, `by_cases h : Float.lt a 0.0 = true`, and not a
 `split` on the goal: `split` picks the projection's own outer `match`,
-which is not the branch in question. #481's tactic has to split the
+which is not the branch in question. lakatos-ts/lakatos#481's tactic has to split the
 `Float.lt`, `Float.le`, and `JsVal.strictEq` Bools an emitted guard is
 built from, on both sides at once.
 
@@ -29,9 +29,9 @@ branch with `maxHeartbeats 4000000` and `maxRecDepth 8000`: the
 constructor obligation elaborates and then runs past seven minutes
 without an answer, and the full getter obligation timed out in the
 kernel after eight minutes while this slice was being planned. The
-ceiling is the heap's representation, not the class machinery, and #471
+ceiling is the heap's representation, not the class machinery, and #34
 owns it — `Test/Tarski/ClassSimpTest.lean` records the same wall. So
-`Gate` is stated below as `#eval` pins at two witnesses. When #471 lands,
+`Gate` is stated below as `#eval` pins at two witnesses. When #34 lands,
 the `Gate` obligation is the first example's two-line proof with
 `closure` and `model` swapped, and this paragraph goes. -/
 
@@ -41,10 +41,10 @@ open Tarski Js
 -- cell per declared name before the constructor's first statement runs,
 -- and a symbolic argument keeps both branches alive, so `simp`'s own
 -- recursion needs more room than a closed program's. The realm is
--- eighty-nine objects with attributes on every property since #389, and
+-- eighty-nine objects with attributes on every property since lakatos-ts/lakatos#389, and
 -- the kernel's check of either obligation runs past the default
 -- heartbeat budget on it; that whole-program `simp` has a ceiling the
--- heap's representation sets is #471's.
+-- heap's representation sets is #34's.
 set_option maxRecDepth 8000
 set_option maxHeartbeats 4000000
 
@@ -113,7 +113,7 @@ example (a : Float) :
 ```
 
 with `modelG a := if Float.lt a 0.0 then .error (.error "RangeError") else .ok a` —
-the same two lines as the first example. It is #471's to make checkable.
+the same two lines as the first example. It is #34's to make checkable.
 What holds today is each branch at a witness. -/
 
 /-- `class Gate { #lo; constructor(a) { if (a < 0) throw new RangeError("neg");

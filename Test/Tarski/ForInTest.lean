@@ -10,7 +10,7 @@ reached, a key is visited only if it is **still** own and enumerable
 when its turn comes, and every key already seen shadows the prototypes'.
 
 `for`-`in` lands with the property protocol rather than with the loops
-because the enumerability it reads is #389's; `harness/propertyHelper.js`
+because the enumerability it reads is lakatos-ts/lakatos#389's; `harness/propertyHelper.js`
 needs both it and `delete`, and without them every `verifyProperty` test
 stays refused. -/
 
@@ -46,7 +46,7 @@ private def collect (o : Expr) (setup : List Stmt := []) : Program :=
       joinSeen ]
 
 /-- An object built by assignment, since a numeric key in an object
-literal is #395's: `{ b: 1, 2: 1, a: 1, 1: 1 }`. -/
+literal is lakatos-ts/lakatos#395's: `{ b: 1, 2: 1, a: 1, 1: 1 }`. -/
 private def mixedKeys : List Stmt :=
   [ «let» "o" (.objectLit []),
     .exprStmt (.assign (.member (.ident "o") "b") (.numLit 1.0)),

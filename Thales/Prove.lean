@@ -8,7 +8,7 @@ import Thales.Join
 
 /-! The pipeline: admission, run directory, plan, run, envelope, exit
 code. The order of every note and every envelope entry is the contract,
-the same order core's runner (`core/src/runner.ts`) gives pabst. -/
+the same order the lakatos runner gives pabst. -/
 
 namespace Thales
 

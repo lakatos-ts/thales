@@ -73,7 +73,7 @@ completion value is `undefined`, which is what `print` answers. -/
 
 /-! ## `console.log`
 
-`tarski <file.ts>`'s output binding (#386), and `print`'s twin: it writes to
+`tarski <file.ts>`'s output binding (lakatos-ts/lakatos#386), and `print`'s twin: it writes to
 the *same* log, so a program that mixes the two gets one sequence in
 program order. Unlike `print` it takes **every** argument through
 ToString and joins the parts with one space.

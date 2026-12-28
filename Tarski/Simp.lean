@@ -34,8 +34,8 @@ constructor, passes a *bound* parent reference, so the guard does stop
 it, exactly as it stops `getFromUp` and the other two prototype walks.
 
 **`Heap.initial` stays in the set.** Folding the realm behind per-
-reference read lemmas was measured while planning #479 and did not lift
-the kernel ceiling #471 records; it made elaboration slower instead. A
+reference read lemmas was measured while planning lakatos-ts/lakatos#479 and did not lift
+the kernel ceiling #34 records; it made elaboration slower instead. A
 hundred-and-seventy-four-object literal heap is something `simp` pushes
 `readObj` through.
 
@@ -98,7 +98,7 @@ attribute [tarski_eval]
 -- `callReflectNative`, the `Object` and `Function` surface `callNative`
 -- defers to, is not here: its twenty-nine arms are past the depth at
 -- which Lean generates a match's equation lemmas, so registering it
--- overflows `maxRecDepth` before any proof runs (#471's ceiling, seen
+-- overflows `maxRecDepth` before any proof runs (#34's ceiling, seen
 -- from the other side). `callSymbolNative` and `callJsonNative`, the two
 -- groups `callNative` defers the `Symbol` surface and `JSON` to, stay
 -- out for that same reason, and with them the heap walks they own —

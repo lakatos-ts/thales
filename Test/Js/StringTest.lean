@@ -10,7 +10,7 @@ Lean `String` at all. The first section below is that claim, stated as
 kernel-checked facts — `decide` reduces a `JsString` literal, which is
 why `List UInt16` was chosen over `Array UInt16`.
 
-The second claim is the defect filed as #391: the relational order is **code-unit** order, under which
+The second claim is the defect filed as lakatos-ts/lakatos#391: the relational order is **code-unit** order, under which
 `"\u{10000}"` is less than `"￿"`, where Lean's `String` order —
 code points — says the opposite.
 
@@ -70,7 +70,7 @@ example : ((S "ab" == S "ab") = true) := by decide
 
 /-! ## Code-unit order
 
-The defect #391 owns. The astral literal is spelled with `Char.ofNat`
+The defect lakatos-ts/lakatos#391 owns. The astral literal is spelled with `Char.ofNat`
 because Lean's `\u` escape takes exactly four hex digits. -/
 
 private def astral : String := String.singleton (Char.ofNat 0x10000)
@@ -146,7 +146,7 @@ left `Zs` in Unicode 6.3, and `trim/u180e.js` checks that it stands. -/
 
 /-! ## Case, ASCII only
 
-The limit is the absence of a Unicode character database; #518 owns
+The limit is the absence of a Unicode character database; #59 owns
 it. -/
 
 #guard upperAscii (S "aé") == S "Aé"

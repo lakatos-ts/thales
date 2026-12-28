@@ -235,7 +235,7 @@ const OPTIONAL_FIXTURES = [
   `${CONFORMANCE}/countersatisfiable/optional-misread.ts`,
 ];
 
-/** The SameValue-over-JsVal slice (#209): Object.is widened to the tags
+/** The SameValue-over-JsVal slice (lakatos-ts/lakatos#209): Object.is widened to the tags
  * the domain carries — boolean operands, the undefined atom — so a
  * statically cross-tag comparison answers false instead of refusing,
  * plus the string refusal Object.is must keep. */

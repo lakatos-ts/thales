@@ -19,7 +19,7 @@ JSON number grammar being a sublanguage of StrDecimalLiteral — so no
 arithmetic is spelled here at all and `-0` parses to the negative zero
 `Object.is` can see.
 
-**Lone surrogates are #391's.** A Lean `String` is a sequence of code
+**Lone surrogates are lakatos-ts/lakatos#391's.** A Lean `String` is a sequence of code
 points and cannot hold one, so a `\uD800` with no low surrogate after it
 becomes U+FFFD here where the specification names a string this domain
 has no room for; a surrogate *pair* is combined into its code point, as
@@ -101,7 +101,7 @@ def isTrailingSurrogate (n : Nat) : Bool := 56320 ≤ n && n ≤ 57343
 /-- A list of UTF-16 code units as the string they stand for: a
 surrogate *pair* is the code point it encodes, and a surrogate on its own
 becomes U+FFFD, a Lean `String` having no room for one. See the header,
-and #391. A code point above U+FFFF arrives whole — a raw character of
+and lakatos-ts/lakatos#391. A code point above U+FFFF arrives whole — a raw character of
 the text is never a surrogate — and passes through. -/
 def codeUnitsToChars : List Nat → List Char
   | [] => []

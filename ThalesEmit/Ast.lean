@@ -424,7 +424,7 @@ own model name, which is why `ast` is a reserved member spelling. -/
 def astIdent (base : Ident) : Ident := mkIdent (base.getId ++ `ast)
 
 /-- The def a decoded closure prints as. No attribute: nothing unfolds it
-in a proof, and #481's command names it. -/
+in a proof, and lakatos-ts/lakatos#481's command names it. -/
 def astCommand (name : Ident) (p : Tarski.Program) :
     RenderM (TSyntax `command) := do
   let body ← programTerm p

@@ -83,7 +83,7 @@ private def refusal (text : String) : String :=
 #guard parsed "\"\\t\"" == some (.str "\t")
 #guard parsed "\"\\u0041\"" == some (.str "A")
 -- A surrogate pair is the code point it encodes; a lone surrogate has
--- no code point a Lean `String` can hold, and U+FFFD stands in (#391).
+-- no code point a Lean `String` can hold, and U+FFFD stands in (lakatos-ts/lakatos#391).
 #guard parsed "\"\\ud834\\udd1e\"" == some (.str (String.ofList [Char.ofNat 119070]))
 #guard parsed "\"\\ud800\"" == some (.str (String.ofList [Char.ofNat 65533]))
 

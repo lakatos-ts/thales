@@ -203,7 +203,7 @@ structure Closure where
   made — `makeFunction` and `evalClass` are the only two that set it, and
   nothing sets it by hand. An arrow has no `arguments` of its own, so it
   is always `false` for one. Without `eval` and the `Function`
-  constructor, which #376 excludes, a function that never spells the name
+  constructor, which #6 excludes, a function that never spells the name
   cannot observe the object, so not allocating one is the specification's
   behaviour on every program this evaluator accepts. See
   `mentionsArguments` in `Tarski/Eval.lean`. -/
@@ -256,8 +256,8 @@ whose name is not the method's.
 
 The regex-taking members (`match`, `matchAll`, `search`), the iterator,
 and Annex B's methods (`substr`, the HTML methods, `trimLeft`,
-`trimRight`) are not here: a `RegExp` is outside #376, the iterator is
-#394's, and Annex B is out of scope (#100; `Tarski/Test262/Plan.lean`
+`trimRight`) are not here: a `RegExp` is outside #6, the iterator is
+lakatos-ts/lakatos#394's, and Annex B is out of scope (#100; `Tarski/Test262/Plan.lean`
 skips its tests). -/
 inductive StringFn where
   /-- `String.fromCharCode`. -/
@@ -597,7 +597,7 @@ inductive NativeFn where
   -- `callNative` routes the whole group to `callArrayNative`, for the
   -- reason it routes the `Object` and `Function` group to
   -- `callReflectNative`.
-  /-- `Array.from` (23.1.2.1). The iterable path is #394's; an array-like is read by index here. -/
+  /-- `Array.from` (23.1.2.1). The iterable path is lakatos-ts/lakatos#394's; an array-like is read by index here. -/
   | arrayFrom
   /-- `Array.of` (23.1.2.3). -/
   | arrayOf

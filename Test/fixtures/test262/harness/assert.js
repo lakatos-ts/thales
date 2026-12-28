@@ -1,6 +1,6 @@
 // Not the suite's own assert.js: that one opens with a `switch` and goes
 // on to `var`, `for`, `Object.prototype.toString.call`, and `JSON`, none
-// of which the evaluator has yet (#383, #389, #392, #393). This is the
+// of which the evaluator has yet (lakatos-ts/lakatos#383, lakatos-ts/lakatos#389, lakatos-ts/lakatos#392, lakatos-ts/lakatos#393). This is the
 // same surface written inside the fragment, so that the fake tree can
 // exercise a real pass and a real failure end to end while the real
 // suite's floor stays what it is.

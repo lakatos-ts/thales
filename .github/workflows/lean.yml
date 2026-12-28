@@ -157,14 +157,14 @@ jobs:
           out=$(.lake/build/bin/tarski run Test/Tarski/fixtures/counter.json)
           test "$out" = "true" || { echo "expected true, got $out"; exit 1; }
 
-      # #379's example: a thrown RangeError caught by `instanceof`, its
+      # lakatos-ts/lakatos#379's example: a thrown RangeError caught by `instanceof`, its
       # message concatenated in a `finally`.
       - name: Run the errors script
         run: |
           out=$(.lake/build/bin/tarski run Test/Tarski/fixtures/errors.json)
           test "$out" = "zero!" || { echo "expected zero!, got $out"; exit 1; }
 
-      # #380's example: string concatenation and comparison, an array's
+      # lakatos-ts/lakatos#380's example: string concatenation and comparison, an array's
       # live `length`, `push`, `join`, `Array.isArray`, and `Object.is`
       # through the library's `sameValue`.
       - name: Run the harness-floor script
@@ -180,7 +180,7 @@ jobs:
           out=$(.lake/build/bin/tarski run Test/Tarski/fixtures/compare-array.json)
           test "$out" = "true" || { echo "expected true, got $out"; exit 1; }
 
-      # #383's example: a `let` head copied per iteration, so the closures
+      # lakatos-ts/lakatos#383's example: a `let` head copied per iteration, so the closures
       # the body made read 0 and 2; a `switch` with a `default`; `+=`,
       # `-=`, `i++`, `void`; and a `var` hoisted past its own declaration.
       - name: Run the for-switch-var script
@@ -188,7 +188,7 @@ jobs:
           out=$(.lake/build/bin/tarski run Test/Tarski/fixtures/for-switch-var.json)
           test "$out" = "true" || { echo "expected true, got $out"; exit 1; }
 
-      # #384's example: a private field, a constructor that throws a
+      # lakatos-ts/lakatos#384's example: a private field, a constructor that throws a
       # `RangeError`, a getter, a method that constructs another instance,
       # and `instanceof`.
       - name: Run the class-box script
@@ -216,7 +216,7 @@ jobs:
           out=$(.lake/build/bin/tarski run Test/Tarski/fixtures/emitter-classes.json)
           test "$out" = "true" || { echo "expected true, got $out"; exit 1; }
 
-      # #393's example: a hoisted function read by `typeof` ahead of its
+      # lakatos-ts/lakatos#393's example: a hoisted function read by `typeof` ahead of its
       # own text, `arguments.length`, a labelled `continue` through a
       # `switch`, and the dead zone at script level caught as a
       # `ReferenceError`.
@@ -225,7 +225,7 @@ jobs:
           out=$(.lake/build/bin/tarski run Test/Tarski/fixtures/hoisting-arguments.json)
           test "$out" = "true" || { echo "expected true, got $out"; exit 1; }
 
-      # #395's example: a shorthand, a computed key, a method reading
+      # lakatos-ts/lakatos#395's example: a shorthand, a computed key, a method reading
       # `this`, a getter, a cooked template with two substitutions, and a
       # tagged template whose tag reads `raw` and counts its arguments.
       - name: Run the template-object script
@@ -253,7 +253,7 @@ jobs:
           expected=$(printf 'a\n2\nt\nundefined')
           test "$out" = "$expected" || { echo "expected a/2/t/undefined, got $out"; exit 1; }
 
-      # #382's example: `Math.fround`, `Number.isSafeInteger`,
+      # lakatos-ts/lakatos#382's example: `Math.fround`, `Number.isSafeInteger`,
       # `Math.round` of `-0.4` read through `Object.is`, `Math.max`
       # propagating a NaN, and `Number.EPSILON` against `2 ** -52` — every
       # one of them the library's own definition.
@@ -262,7 +262,7 @@ jobs:
           out=$(.lake/build/bin/tarski run Test/Tarski/fixtures/number-math.json)
           test "$out" = "true" || { echo "expected true, got $out"; exit 1; }
 
-      # #388's example: the shortest round-tripping digits of `0.1 + 0.2`,
+      # lakatos-ts/lakatos#388's example: the shortest round-tripping digits of `0.1 + 0.2`,
       # the `1e21` threshold, a twenty-one-digit integer, radix 16, and
       # StringToNumber's hex, white-space, separator, and empty-string
       # cases — every one of them the library's own definition over
@@ -272,7 +272,7 @@ jobs:
           out=$(.lake/build/bin/tarski run Test/Tarski/fixtures/number-conversions.json)
           test "$out" = "true" || { echo "expected true, got $out"; exit 1; }
 
-      # #386's example, and what `exec` does differently from `run`: the
+      # lakatos-ts/lakatos#386's example, and what `exec` does differently from `run`: the
       # program's `console.log` reaches stdout, the uncaught throw is
       # reported on stderr with exit 1, and there is no completion-value
       # line after either.
@@ -288,7 +288,7 @@ jobs:
           test "$err" = "Uncaught RangeError: zero" || {
             echo "expected the RangeError report, got: $err"; exit 1; }
 
-      # #389's example: a non-writable, non-enumerable own property
+      # lakatos-ts/lakatos#389's example: a non-writable, non-enumerable own property
       # refusing a strict-mode write, its descriptor read back,
       # `Object.keys` hiding it, `call` and `bind` giving a function its
       # `this`, `for`-`in` in own-key order, and `delete`.
@@ -297,7 +297,7 @@ jobs:
           out=$(.lake/build/bin/tarski run Test/Tarski/fixtures/object-function.json)
           test "$out" = "true" || { echo "expected true, got $out"; exit 1; }
 
-      # #392's example: a computed symbol key that `JSON.stringify` passes
+      # lakatos-ts/lakatos#392's example: a computed symbol key that `JSON.stringify` passes
       # over, a round trip through `JSON.parse`, `typeof`, `description`,
       # the registry, and an `Error` `cause`.
       - name: Run the symbol-json-error script
@@ -305,7 +305,7 @@ jobs:
           out=$(.lake/build/bin/tarski run Test/Tarski/fixtures/symbol-json-error.json)
           test "$out" = "true" || { echo "expected true, got $out"; exit 1; }
 
-      # #391's example: the `String` surface, UTF-16 code units — a
+      # lakatos-ts/lakatos#391's example: the `String` surface, UTF-16 code units — a
       # surrogate pair coming apart and joining back, and the code-unit
       # order — and the String wrapper object's own keys.
       - name: Run the string-builtins script
@@ -313,7 +313,7 @@ jobs:
           out=$(.lake/build/bin/tarski run Test/Tarski/fixtures/string-builtins.json)
           test "$out" = "true" || { echo "expected true, got $out"; exit 1; }
 
-      # #394's example: a user iterator under `for`-`of`, a spread into
+      # lakatos-ts/lakatos#394's example: a user iterator under `for`-`of`, a spread into
       # `Math.max`, an array pattern with a hole and a rest, and an object
       # pattern with a nested default and a rest.
       - name: Run the iterators script
@@ -321,7 +321,7 @@ jobs:
           out=$(.lake/build/bin/tarski run Test/Tarski/fixtures/iterators.json)
           test "$out" = "true" || { echo "expected true, got $out"; exit 1; }
 
-      # #390's example: a comparator sort, `map` and `filter` through
+      # lakatos-ts/lakatos#390's example: a comparator sort, `map` and `filter` through
       # ArraySpeciesCreate, `indexOf`, an unbounded `flat`, and
       # `Array.from` over an array-like with a mapper.
       - name: Run the array-builtins script
@@ -364,13 +364,13 @@ jobs:
       # committed table is the ratchet, and a count that moved in either
       # direction fails until it is written down.
       - name: test262 PR-gated slice
-        # The two class directories #384 joined are about five thousand
+        # The two class directories lakatos-ts/lakatos#384 joined are about five thousand
         # tests on their own, which roughly doubled the step's wall clock,
-        # #393's fifteen add about 2,600 more, #391's
-        # `test/built-ins/String` adds 1,223, #394's ten add about 1,500
+        # lakatos-ts/lakatos#393's fifteen add about 2,600 more, lakatos-ts/lakatos#391's
+        # `test/built-ins/String` adds 1,223, lakatos-ts/lakatos#394's ten add about 1,500
         # with every other directory's `dstr` subtree behind them, and
-        # #390's `Array` adds 2,958 whose callbacks are evaluator calls
-        # of their own. Eight minutes locally, against three before #390.
+        # lakatos-ts/lakatos#390's `Array` adds 2,958 whose callbacks are evaluator calls
+        # of their own. Eight minutes locally, against three before lakatos-ts/lakatos#390.
         # A shard cannot be checked against the committed table on its
         # own: the expectations are per directory and compared in both
         # directions, so every directory this shard was not given reads as

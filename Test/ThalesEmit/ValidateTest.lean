@@ -150,7 +150,7 @@ private def twoSites : Emission :=
   "unsupported: FunctionDeclaration async"
 
 -- A parameter this slice cannot quantify: a union needs a literal map and
--- a tag split, an option and a class instance are #482's.
+-- a tag split, an option and a class instance are #38's.
 private def withParam (ty : ParamTy) : EmitFn :=
   { name := "f", params := #[{ name := "x", ty }], source := "f",
     body := #[.ret (.num "1")], ast := closed }

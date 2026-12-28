@@ -12,7 +12,7 @@ InstallErrorCause for all of them; it is non-enumerable and defined after
 `ErrorKind`: `ErrorKind` is the set the evaluator itself throws and the
 set the emitter accepts by name, and its order fixes the realm's first
 references and cells. Its `errors` is read as an **array-like** rather
-than iterated — IterableToList is #394's — which is the one place this
+than iterated — IterableToList is lakatos-ts/lakatos#394's — which is the one place this
 differs from the specification, and it differs only for an argument that
 has a `length` and no `@@iterator`.
 

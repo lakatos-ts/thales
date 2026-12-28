@@ -23,7 +23,7 @@ private def program : Program :=
 -- three properties and a `prototype` object of its own, so the term
 -- `simp` carries — and the kernel then checks — is deeper than the
 -- default limits admit. That whole-program `simp` has a ceiling the
--- heap's representation sets is #471's; raising the limits is the knob
+-- heap's representation sets is #34's; raising the limits is the knob
 -- until then.
 set_option maxRecDepth 4000 in
 set_option maxHeartbeats 1000000 in

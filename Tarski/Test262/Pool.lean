@@ -1,6 +1,6 @@
 /-! Children under a deadline, at most `jobs` at once.
 
-The process handling is a copy of `thales/Thales/Engine.lean`'s: tarski
+The process handling is a copy of `Thales/Engine.lean`'s: tarski
 may not import thales. A child still running at its deadline is killed,
 its descendants first with SIGTERM and then, past a grace period, with
 SIGKILL, so an orphan cannot hold the stderr pipe open. -/

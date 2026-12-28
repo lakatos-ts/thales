@@ -15,7 +15,7 @@ What is *not* here is pinned too. `Math` has no `[[Call]]` and no
 `[[Construct]]`, and the transcendental members and `random` are absent
 rather than faked — a missing member reads `undefined`,
 which is an honest answer, where a wrong one would not be. `Math.pow` of a
-non-integral exponent is the library's placeholder (#434), and it is
+non-integral exponent is the library's placeholder (#13), and it is
 pinned as such. -/
 
 open Tarski
@@ -180,7 +180,7 @@ NaN. A fold that coerced lazily would print `a`. -/
   == "NaN"
 
 -- `Math.pow(4, 0.5);` — **the placeholder, not the truth**: JavaScript
--- answers 2. The library has no transcendental model (#434), and
+-- answers 2. The library has no transcendental model (#13), and
 -- `Test/Js/FloatPowTest.lean` says so at the source.
 #guard outcome (expr (math "pow" [.numLit 4.0, .numLit 0.5])) == "NaN"
 
@@ -269,7 +269,7 @@ second is coerced. -/
 
 `Math` is an ordinary object with neither `[[Call]]` nor `[[Construct]]`.
 The members below are absent rather than faked: `cbrt` and `random` have
-no model in the library (#434 is the transcendental one), and a missing
+no model in the library (#13 is the transcendental one), and a missing
 member reads `undefined`, which is honest. Every built-in carries the
 `length` 17.1 gives it; `Test/Tarski/FunctionBuiltinsTest.lean` pins the
 attributes it carries it with. -/

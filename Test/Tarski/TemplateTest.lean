@@ -57,7 +57,7 @@ private def declareIdTag : Stmt :=
 -- code unit.
 #guard outcome (expr (.member (.template ["\n"] []) "length")) == "1"
 
--- `const o = { v: 2, dyn1: 1 }; `${o.v}-${o.dyn1}`;` — #395's example's
+-- `const o = { v: 2, dyn1: 1 }; `${o.v}-${o.dyn1}`;` — lakatos-ts/lakatos#395's example's
 -- first conjunct.
 #guard outcome
     [ .varDecl .«const»

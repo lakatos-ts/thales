@@ -92,7 +92,7 @@ well-known symbols are *values* here: `@@toPrimitive`, `@@toStringTag`,
 `@@hasInstance`, and `@@iterator` have their semantics in the evaluator,
 and the other nine wait for the protocols that read them. `@@species`
 and `@@isConcatSpreadable` are two of the nine no longer waiting:
-`ArraySpeciesCreate` and `concat` read them (#390).
+`ArraySpeciesCreate` and `concat` read them (lakatos-ts/lakatos#390).
 
 `%IteratorPrototype%` and `%ArrayIteratorPrototype%` are **unbound
 intrinsics**: nothing in source names either one — `Iterator`, the
@@ -159,7 +159,7 @@ hooks — `evalScript`, `createRealm`, `detachArrayBuffer`, `gc`, `agent`,
 than failed; the object itself exists, empty, so that `typeof $262` is
 `"object"` and `$262.IsHTMLDDA` reads `undefined`, which is what the
 suite asks of a host that does not provide it. There is still no global
-*object*: `globalThis`, a top-level `this`, and `$262.global` are #487's,
+*object*: `globalThis`, a top-level `this`, and `$262.global` are #41's,
 because a global object whose properties *are* these cells is a change to
 `Env` and `hoistVars` that no part of the intrinsics' surface needs.
 
@@ -167,7 +167,7 @@ because a global object whose properties *are* these cells is a change to
 ordinary program writes its output through. Its `log` appends to the
 *same* `%PrintLog%` `print` does, so a run's stdout is one sequence in
 program order however the two were mixed, and it holds no other member:
-`console.error`, `console.warn`, and the rest are outside #386.
+`console.error`, `console.warn`, and the rest are outside lakatos-ts/lakatos#386.
 
 `Object.prototype` carries its whole required surface: `toString`,
 `valueOf`, `toLocaleString`, `isPrototypeOf`, `propertyIsEnumerable`,
@@ -193,7 +193,7 @@ the decoder refuses by name and `callNative` refuses through an alias.
 `Array.prototype` is itself an Array exotic object of length 0, as the
 spec has it, which is why `Array.isArray(Array.prototype)` is true. It
 carries the whole of 23.1.3 but the four iterator members — `keys`,
-`values`, `entries`, and `@@iterator`, which are #394's — and
+`values`, `entries`, and `@@iterator`, which are lakatos-ts/lakatos#394's — and
 `@@unscopables` (23.1.3.38), which is filed as a follow-up; `Array`
 carries `from`, `isArray`, `of`, and the `@@species` accessor.
 
@@ -921,7 +921,7 @@ def isFiniteCellRef : CellRef := 38
 
 /-- The scope a script's own declarations are instantiated on top of:
 `ErrorKind.all.map (fun k => (k.name, k.cellRef))`, written out so that
-`simp` sees a literal list. There is no global *object* (#487), so a
+`simp` sees a literal list. There is no global *object* (#41), so a
 binding here is an ordinary cell and `globalThis` is absent. -/
 def globalEnv : Env :=
   [ ("Error", 0),
@@ -1124,7 +1124,7 @@ def Heap.initial : Heap where
        -- 19: Object.keys
        Obj.builtin .objectKeys "keys" 1,
        -- 20: Array.prototype, an array of length 0. The whole of 23.1.3
-       -- but `@@unscopables` (#524), in the section's own order, and
+       -- but `@@unscopables` (#63), in the section's own order, and
        -- `@@iterator` is `values` itself (23.1.3.40) rather than a
        -- second function object.
        { proto := some 15,
@@ -1264,7 +1264,7 @@ def Heap.initial : Heap where
        -- 41: Math. No `callable`: `Math()` is `not a function` and
        -- `new Math()` is `not a constructor`. The members are exactly
        -- the ones the library expresses — the transcendental family and
-       -- `random` are absent rather than faked (#434 for the first);
+       -- `random` are absent rather than faked (#13 for the first);
        -- `clz32` and `imul` are the library's ToUint32 members. The
        -- eight constants have no attribute at all, so `Math.PI = 1` is
        -- the strict-mode refusal it is in an engine.

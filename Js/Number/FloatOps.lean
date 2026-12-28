@@ -243,7 +243,7 @@ nowhere in general.
 A **non-integral** exponent has no answer here at all. This library is
 built from `Float.Model` and never from an `extern`, core's `Float.pow`,
 `Float.exp`, and `Float.log` carry no model, and a transcendental model
-is its own piece of work (GitHub #434). So that case answers `floatNaN`,
+is its own piece of work (GitHub #13). So that case answers `floatNaN`,
 the same kind of honest placeholder as `Tarski.Format.formatNumber` on a
 value needing an exponent: `Test/Js/FloatPowTest.lean` pins
 `tsPow 4.0 0.5` as a limit rather than as the truth.
@@ -288,7 +288,7 @@ In that last arm an integral exponent is `powNat` of its magnitude,
 divided into 1 when it is negative. A non-integral exponent is
 `floatNaN`: for a negative base that is the specification's own answer,
 and for a positive base it is the placeholder the section header
-describes (#434). -/
+describes (#13). -/
 def tsPow (base exponent : Float) : Float :=
   match base.toModel.unpack, exponent.toModel.unpack with
   | _, .notANumber => floatNaN

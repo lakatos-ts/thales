@@ -151,7 +151,7 @@ than erasing it.
 
 Every member of `Array.prototype` is **generic over an array-like**, as
 23.1.3 has each of them: the receiver goes through `toObjectValue` — so a
-string receiver meets #391's refusal until the wrapper object exists —
+string receiver meets lakatos-ts/lakatos#391's refusal until the wrapper object exists —
 its length through `lengthOfArrayLike`, its elements are read with
 `getProp` and their presence asked with `hasProperty`, so that a hole is
 a key that is not there; writes go through `setProp` (Set with Throw
@@ -159,7 +159,7 @@ true), deletes through `deleteProp` (DeletePropertyOrThrow), and a result
 is filled in with `createDataPropertyOrThrow`. `arraySpeciesCreate` is
 ArraySpeciesCreate whole, **`@@species` read and all**, and `spreadInto`
 carries IsConcatSpreadable whole: both symbols are in the realm as of
-#392, and `get Array[@@species]` is the intrinsic that makes a subclass
+lakatos-ts/lakatos#392, and `get Array[@@species]` is the intrinsic that makes a subclass
 its own species.
 
 `callArrayNative` is the surface's own dispatcher, outside the simp set
@@ -1276,7 +1276,7 @@ def requireWritableBase (base : Value) : EvalM Unit :=
 
 /-- ToObject (7.1.18) on a value, shared by the `Object` natives and by
 `Object.prototype`'s methods. A Number, a Boolean, or a String gets a
-fresh wrapper; a bigint is still the refusal #392 removes.
+fresh wrapper; a bigint is still the refusal lakatos-ts/lakatos#392 removes.
 
 Outside the fixpoint block: it allocates and it throws, but it cannot
 reach user code. -/
@@ -1755,7 +1755,7 @@ def evalExpr (env : Env) : Expr → EvalM Value
     | none => throwJsError .referenceError s!"{name} is not defined"
   | .this =>
     -- No global object yet, so an unbound `this` is `undefined` rather
-    -- than a `ReferenceError`: #389 gives the top level a receiver. A
+    -- than a `ReferenceError`: lakatos-ts/lakatos#389 gives the top level a receiver. A
     -- *bound but uninitialized* one is a derived constructor before its
     -- `super()`, and that has a message of its own rather than the
     -- dead zone's.
@@ -2491,7 +2491,7 @@ def bindRest (env : Env) (mode : BindMode) (ir : IteratorRecord) (done : Bool)
 
 /-- CopyDataProperties (7.3.26). A nullish source copies nothing; every
 other primitive goes through ToObject, which is where a string meets
-#391's refusal until the wrapper object exists. -/
+lakatos-ts/lakatos#391's refusal until the wrapper object exists. -/
 def copyDataProperties (target : Ref) (source : Value) (excluded : List Key) :
     EvalM Unit := do
   match source with
@@ -2700,7 +2700,7 @@ it in the bind: a pattern-matching bind puts a `match` on a pair between
 `evalCallee` and `callFunction`, and `simp` pays for it — spelled this
 way `Test/Tarski/CallSimpTest.lean` runs in the time it took before this
 definition existed, and spelled the other way it took three times as
-long (#471). -/
+long (#34). -/
 def evalCallee (env : Env) : Expr → EvalM (Value × Value)
   | .member object name => do
     let base ← evalExpr env object
@@ -3463,7 +3463,7 @@ def defineArrayLength (r : Ref) (o : Obj) (len : Nat) (lengthWritable : Bool)
       -- they come **before** the attribute table of step 12: a
       -- `{ value: -1, configurable: true }` is the `RangeError`, not the
       -- refusal the `configurable` alone would be. The two coercions the
-      -- steps spell are one here (#520).
+      -- steps spell are one here (lakatos-ts/lakatos#520).
       let n ← match uint32Of? (← toNumberValue v) with
         | none => throwJsError .rangeError "Invalid array length"
         | some n => pure n
@@ -3627,7 +3627,7 @@ the receiver, each defaulting when absent, joined by `": "` unless one of
 them is empty. The uncaught-error report runs this same algorithm, which
 is the reason it is exposed at all.
 
-The rest are #380's floor. `String(v)` is ToString and nothing else;
+The rest are lakatos-ts/lakatos#380's floor. `String(v)` is ToString and nothing else;
 `new String(v)` is `constructNative`'s, and the two differ only there, as
 `Number`'s two spellings do. `Object(v)` is an ordinary object for a
 nullish argument and ToObject otherwise — the argument itself for an
@@ -3646,7 +3646,7 @@ every `Math` member does, through `toNumberValue`. `Math.max` and
 `tsMax`/`tsMin` from the identities its header names, `-∞` and `+∞`, so
 the empty call answers an infinity and a NaN anywhere propagates.
 `Math.pow` is `tsPow`, the same definition `**` is, and carries the same
-limit on a non-integral exponent (#434).
+limit on a non-integral exponent (#13).
 
 `Number.prototype.toString` is the library's `toRadixString`, and the
 `toFixed` family is the library's three formatters. Each arm keeps the
@@ -4261,7 +4261,7 @@ def callSymbolNative (f : NativeFn) (thisArg : Value) (args : List Value) : Eval
     | .prim .undef :: _ => do pure (.sym (← allocSymbol none))
     | d :: _ => do
       -- A description is a Lean `String`, as a property key is, so it is
-      -- lossy at a lone surrogate (#519's boundary).
+      -- lossy at a lone surrogate (#60's boundary).
       let text ← toStringValue d
       pure (.sym (← allocSymbol (some text.toStringLossy)))
   | .symbolFor => do
@@ -4308,7 +4308,7 @@ def callSymbolNative (f : NativeFn) (thisArg : Value) (args : List Value) : Eval
     -- 20.5.7.1.1, in its order: `message`, then the cause, then
     -- `errors`, which step 4 reads with IterableToList. A string
     -- argument is therefore `is not iterable` until `String.prototype`
-    -- has an `@@iterator` (#391).
+    -- has an `@@iterator` (lakatos-ts/lakatos#391).
     match args[1]?.getD undefValue with
     | .prim .undef => pure ()
     | m => do
@@ -4622,7 +4622,7 @@ def serializeJsonValue (st : JsonState) (stack : List Ref) (indent : String) (va
   | .prim .null => pure (some "null")
   | .prim (.bool b) => pure (some (if b then "true" else "false"))
   -- The JSON text is a Lean `String`, so a lone surrogate in the value is
-  -- U+FFFD here rather than 25.5.2.3's `\ud800` escape (#522).
+  -- U+FFFD here rather than 25.5.2.3's `\ud800` escape (#61).
   | .prim (.str text) => pure (some (quoteJsonString text.toStringLossy))
   | .prim (.num x) =>
     -- A finite Number is `Number::toString`, which is what makes `-0`
@@ -4725,7 +4725,7 @@ def callJsonNative (f : NativeFn) (_thisArg : Value) (args : List Value) : EvalM
   match f with
   | .jsonParse => do
     -- The grammar reads a Lean `String`, so a lone surrogate in the text
-    -- is U+FFFD before it is parsed (#522).
+    -- is U+FFFD before it is parsed (#61).
     let text ← toStringValue (args.headD undefValue)
     match parseJson text.toStringLossy with
     | .error e => throwJsError .syntaxError e.message
@@ -4902,7 +4902,7 @@ one, call it with the receiver *uncoerced*: that lookup sits between
 RequireObjectCoercible and the receiver's ToString, which is why those
 three arms spell the two halves of `requireStringThis` apart. `includes`,
 `startsWith`, `endsWith`, and `replaceAll` ask IsRegExp (`isRegExp`),
-which is the `@@match` property alone: there is no `RegExp` (#376), so no
+which is the `@@match` property alone: there is no `RegExp` (#6), so no
 object has a `[[RegExpMatcher]]`. -/
 def callStringNative (f : StringFn) (thisArg : Value) (args : List Value) : EvalM Value :=
   match f with
@@ -5630,7 +5630,7 @@ def reverseInto (src out : Ref) (k len : Nat) : EvalM Unit := do
   partial_fixpoint
 
 /-- The rest of the `Array` surface: the whole of 23.1.3 but the four
-iterator members (#394), plus `Array.from` and `Array.of`.
+iterator members (lakatos-ts/lakatos#394), plus `Array.from` and `Array.of`.
 
 It is a definition of its own rather than twenty-nine more arms of
 `callNative` for the reason `callReflectNative` is one — `NativeFn` has
@@ -7141,7 +7141,7 @@ def runProgram (p : Program) : Option (Except Completion (Option Value)) :=
 identifies the class of an uncaught error by name, and the name is what
 this line carries. A primitive has no `toString` to run, and an object
 with none of its own — every plain object until `Object.prototype`
-grows one (#389) — ends abruptly here; both answer `none` and fall back
+grows one (lakatos-ts/lakatos#389) — ends abruptly here; both answer `none` and fall back
 to the printed form. -/
 def thrownSummary (v : Value) : EvalM (Option String) := do
   match v with

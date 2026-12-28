@@ -339,7 +339,7 @@ runs. -/
 Right-associativity is the parser's, and is already resolved by the time
 the tree arrives; the AST case below is the right-nested one it produces.
 `**` and `Math.pow` are one library definition, so the placeholder for a
-non-integral exponent (#434) is the same one. -/
+non-integral exponent (#13) is the same one. -/
 
 -- `2 ** 3 ** 2;` is `2 ** (3 ** 2)`, so 512 rather than 64.
 #guard outcome (expr (pow (.numLit 2.0) (pow (.numLit 3.0) (.numLit 2.0)))) == "512"
@@ -352,7 +352,7 @@ non-integral exponent (#434) is the same one. -/
 
 /-! ## The issue's example
 
-GitHub #388's own acceptance case, as one term:
+GitHub lakatos-ts/lakatos#388's own acceptance case, as one term:
 
 ```js
 String(0.1 + 0.2) === "0.30000000000000004" && String(1e21) === "1e+21" &&

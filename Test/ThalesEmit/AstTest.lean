@@ -440,7 +440,7 @@ private def keywordsDoc : String := r#"{"type":"VariableDeclaration","kind":"var
 #eval show Elab.Command.CommandElabM Unit from
   documentRoundTrips `keywordsRoundTrip keywordsDoc
 
-/-- The bridge's own output for the shapes #395 added: every object-literal
+/-- The bridge's own output for the shapes lakatos-ts/lakatos#395 added: every object-literal
 member form, an untagged template with and without substitutions, and two
 tagged ones, the second holding a raw text the cooked grammar refuses. The
 source it came from:

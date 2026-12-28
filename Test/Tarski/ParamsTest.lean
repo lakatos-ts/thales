@@ -19,7 +19,7 @@ implemented rather than approximated.
 default *or rest parameter* — as an own data property on every function
 and class constructor. What a rest parameter and a pattern parameter do
 to it, and to step 28's `var` scope, is
-`Test/Tarski/DestructuringTest.lean`'s. Its attributes are #389's, as `prototype`'s are, and so is
+`Test/Tarski/DestructuringTest.lean`'s. Its attributes are lakatos-ts/lakatos#389's, as `prototype`'s are, and so is
 `name`. -/
 
 open Tarski

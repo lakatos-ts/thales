@@ -24,7 +24,7 @@ private def program : Program :=
 
 -- The realm is eighty-nine objects now, so the term `simp` carries and
 -- the kernel then checks is deeper than the default limits admit; see
--- `Test/Tarski/CallSimpTest.lean` and #471.
+-- `Test/Tarski/CallSimpTest.lean` and #34.
 set_option maxRecDepth 4000 in
 set_option maxHeartbeats 1000000 in
 example : runProgram program = some (.ok (some (.prim (.num 2.0)))) := by

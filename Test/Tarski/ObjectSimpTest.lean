@@ -32,7 +32,7 @@ private def program : Program :=
 -- The realm is a hundred and eighty-six objects now, so the term
 -- `simp` carries through the heap literal is deeper than the default
 -- recursion limit admits; `Test/Tarski/TrySimpTest.lean` says the same
--- and #471 is the issue.
+-- and #34 is the issue.
 set_option maxRecDepth 4000 in
 example : runProgram program = some (.ok (some (.prim (.num 1.0)))) := by
   simp [tarski_eval, program]
