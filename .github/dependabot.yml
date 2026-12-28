@@ -6,8 +6,15 @@ updates:
       interval: "weekly"
     # The lemma release is pinned exactly to match `Tarski/Lemma.lean`'s
     # `version`; the two move together by hand.
+    #
+    # TypeScript stays on the major version lemma is on: 6.x, until 7
+    # parses a JavaScript file the way lemma's bridge needs
+    # (lakatos-ts/lemma#6). Remove that rule when lemma moves.
     ignore:
       - dependency-name: "@lakatos/lemma"
+      - dependency-name: "typescript"
+        update-types:
+          - "version-update:semver-major"
     groups:
       minor-and-patch:
         applies-to: version-updates
