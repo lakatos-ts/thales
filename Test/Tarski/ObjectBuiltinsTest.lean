@@ -100,15 +100,38 @@ private def errHasOwn (key : Expr) : Program :=
 #guard outcome (errHasOwn (.strLit "name")) == "false"
 
 -- `const f = Object.prototype.hasOwnProperty; f("a");` — a plain call
--- passes `undefined` as the receiver, which is the only way this slice
--- can hand the method a primitive `this`: `Function.prototype.call` is
--- lakatos-ts/lakatos#389's, and a primitive base has no wrapper prototype to reach it
--- through.
+-- passes `undefined` as the receiver, and ToObject refuses it.
 #guard outcome
     [ .varDecl .«const» [{ target := "f", init := some (.member
         (.member (.ident "Object") "prototype") "hasOwnProperty") }],
       .exprStmt (.call (.ident "f") [.strLit "a"]) ]
-  == "uncaught: TypeError: Cannot convert a primitive to an object"
+  == "uncaught: TypeError: Cannot convert undefined or null to object"
+
+/-- `Object.prototype.hasOwnProperty.call(<receiver>, <key>);` -/
+private def hasOwnCall (receiver key : Expr) : Program :=
+  expr (.call (.member (.member (.member (.ident "Object") "prototype") "hasOwnProperty") "call")
+    [receiver, key])
+
+#guard outcome (hasOwnCall .nullLit (.strLit "a"))
+  == "uncaught: TypeError: Cannot convert undefined or null to object"
+
+-- ToPropertyKey is step 1 and ToObject step 2 (20.1.3.2), so a key whose
+-- conversion throws is heard before a receiver that has no object:
+-- `….call(null, { toString() { throw new RangeError("key"); } });`
+#guard outcome
+    (hasOwnCall .nullLit
+      (.objectLit [.init "toString" (.funcExpr none []
+        [.throwStmt (.new (.ident "RangeError") [.strLit "key"])])]))
+  == "uncaught: RangeError: key"
+
+-- `….call(undefined, { [Symbol.toPrimitive](h) { throw new RangeError(h); } });`
+-- — the same order, and the hint is the string one.
+#guard outcome
+    (hasOwnCall .undefLit
+      (.objectLit
+        [ .method .method (.computed (.member (.ident "Symbol") "toPrimitive")) ["h"]
+            [.throwStmt (.new (.ident "RangeError") [.ident "h"])] ]))
+  == "uncaught: RangeError: string"
 
 /-! ## `Object.keys`
 
