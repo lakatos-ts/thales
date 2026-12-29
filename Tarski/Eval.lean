@@ -3711,9 +3711,12 @@ def callNative (f : NativeFn) (thisArg : Value) (args : List Value) : EvalM Valu
     newArray ((← readObj r).enumerableKeys.map (fun k => .prim (.str (JsString.ofString k))))
   | .objectHasOwnProperty =>
     match thisArg with
+    -- ToPropertyKey is step 1 and ToObject step 2 (20.1.3.2), so every
+    -- arm converts the key before it looks at the receiver, and a
+    -- `toString` on the key runs — and may throw — whatever `this` is.
+    --
     -- ToObject of a Number or a Boolean has no own properties, so the
-    -- answer is `false` — but the key is converted first, as the spec
-    -- orders it, so a `toString` on it still runs.
+    -- answer is `false`.
     | .prim (.num _) | .prim (.bool _) => do
       let _ ← toPropertyKey (args[0]?.getD undefValue)
       pure (.prim (.bool false))
@@ -3729,7 +3732,12 @@ def callNative (f : NativeFn) (thisArg : Value) (args : List Value) : EvalM Valu
     | .sym _ => do
       let _ ← toPropertyKey (args[0]?.getD undefValue)
       pure (.prim (.bool false))
-    | .prim _ => throwJsError .typeError "Cannot convert a primitive to an object"
+    -- `null`, `undefined`, and a bigint: ToObject's refusal, but only
+    -- after the key's conversion has had its say.
+    | .prim _ => do
+      let _ ← toPropertyKey (args[0]?.getD undefValue)
+      let _ ← toObjectValue thisArg
+      pure (.prim (.bool false))
   | .arrayCtor =>
     -- `Array(n)` with one Number argument is a length, not an element;
     -- every other argument list is the elements themselves.
