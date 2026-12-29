@@ -262,6 +262,9 @@ new refusal is written against a list rather than invented.
 | `new Iterator()`, NewTarget being `Iterator` itself | `TypeError`      | `Abstract class Iterator not directly constructable`          |
 | `Iterator.from` of a primitive that is not a String, or an `Iterator.prototype` method off an object | `TypeError` | `{method} called on non-object` |
 | `Iterator.prototype.reduce` of an empty iterator with no initial value | `TypeError` | `Reduce of empty iterator with no initial value` |
+| `take` or `drop` with a limit that is NaN, negative, or finite and past 2^53 - 1 | `RangeError` | `Iterator limit must be a non-negative number` |
+| a `flatMap` mapper answering a primitive            | `TypeError`      | `Iterator.prototype.flatMap mapper result is not an object`   |
+| an Iterator Helper's `next` or `return` while it is running | `TypeError` | `Generator is already running`                          |
 | an object pattern destructuring `undefined` or `null` | `TypeError`   | `Cannot destructure '{v}' as it is {undefined\|null}.`        |
 | `Object.fromEntries` over a non-object entry       | `TypeError`      | `Iterator value {v} is not an entry object`                   |
 | a `.spread` reached outside a list                 | `SyntaxError`    | `Unexpected token '...'`                                      |
@@ -3964,6 +3967,11 @@ def callNative (f : NativeFn) (thisArg : Value) (args : List Value) : EvalM Valu
   | .iteratorToArray | .iteratorForEach | .iteratorSome | .iteratorEvery
   | .iteratorFind | .iteratorReduce =>
     callIteratorHelperNative f thisArg args
+  -- The lazy helpers and the two methods of the object they answer are
+  -- one more group, with the same standing.
+  | .iteratorMap | .iteratorFilter | .iteratorTake | .iteratorDrop | .iteratorFlatMap
+  | .iteratorHelperNext | .iteratorHelperReturn =>
+    callIteratorLazyNative f thisArg args
   | .print => do
     -- The host's output binding. There is no IO in `EvalM`, so the line
     -- is appended to `%PrintLog%` and the binary writes the log out once
@@ -4562,13 +4570,13 @@ def getIteratorDirect (obj : Value) : EvalM IteratorRecord := do
 /-- GetIteratorFlattenable (7.4.4). `iterateStrings` is the
 specification's *iterate-string-primitives*: a String primitive is then
 asked for its iterator like an object, and every other primitive is
-refused either way, under `who`'s name. An operand with no `@@iterator`
-is taken to be an iterator already. -/
-def getIteratorFlattenable (v : Value) (iterateStrings : Bool) (who : String) :
+refused either way, with `refusal` as the message. An operand with no
+`@@iterator` is taken to be an iterator already. -/
+def getIteratorFlattenable (v : Value) (iterateStrings : Bool) (refusal : String) :
     EvalM IteratorRecord := do
   let admitted := isObjectValue v ||
     (iterateStrings && match v with | .prim (.str _) => true | _ => false)
-  if !admitted then throwJsError .typeError s!"{who} called on non-object"
+  if !admitted then throwJsError .typeError refusal
   else do
     let iterator ← match ← getMethod v WellKnownSymbol.iterator.key with
       | none => pure v
@@ -4700,7 +4708,8 @@ def callIteratorHelperNative (f : NativeFn) (thisArg : Value) (args : List Value
     setterThatIgnoresPrototypeProperties thisArg iteratorProtoRef "constructor"
       (args.headD undefValue)
   | .iteratorFrom => do
-    let ir ← getIteratorFlattenable (args.headD undefValue) true "Iterator.from"
+    let ir ← getIteratorFlattenable (args.headD undefValue) true
+      "Iterator.from called on non-object"
     let inherits ← match ir.iterator with
       | .obj o => protoChainHas o iteratorProtoRef
       | _ => pure false
@@ -4745,6 +4754,248 @@ def callIteratorHelperNative (f : NativeFn) (thisArg : Value) (args : List Value
       match ← iteratorStep ir with
       | none => throwJsError .typeError "Reduce of empty iterator with no initial value"
       | some first => iteratorReduceFrom ir fn first 1
+  | _ => pure undefValue
+  partial_fixpoint
+
+/-- A receiver closed because an argument's own conversion threw: the
+completion `c` is what escapes, whatever `return` did
+(IfAbruptCloseIterator on the receiver, before `next` is read). -/
+def closeReceiverWith (thisArg : Value) (c : Completion) : EvalM IteratorRecord := do
+  iteratorClose { iterator := thisArg, next := undefValue } (some c)
+  throwCompletion c
+  partial_fixpoint
+
+/-- `take`'s and `drop`'s entry (27.1.4.12, 27.1.4.2 steps 2–7): the
+receiver is an object; the limit goes through ToNumber; NaN, a finite
+limit past 2^53 - 1, and a limit whose integer part is negative are a
+`RangeError`; and each of those failures closes the receiver. Only then
+is `next` read. `none` is a limit of `+∞`. The sign is read off the
+*truncated* limit, so `-0.5` is a limit of 0. -/
+def iteratorLimitEntry (who : String) (thisArg limit : Value) :
+    EvalM (IteratorRecord × Option Nat) := do
+  requireIteratorReceiver who thisArg
+  let refusal := "Iterator limit must be a non-negative number"
+  match ← attempt (toNumberValue limit) with
+  | .error c => do
+    let ir ← closeReceiverWith thisArg c
+    pure (ir, none)
+  | .ok x =>
+    let integer := Number.FloatOps.integerOrInfinity? x
+    let refused := x != x || match integer with
+      | some n => n < 0 || n > 9007199254740991
+      | none => x < 0.0
+    if refused then do
+      let ir ← closeReceiverAndThrow thisArg .rangeError refusal
+      pure (ir, none)
+    else do
+      let ir ← getIteratorDirect thisArg
+      pure (ir, integer.map Int.toNat)
+  partial_fixpoint
+
+/-- A helper's callback called on a value and its index, a throw closing
+`ir` before it escapes (IfAbruptCloseIterator). -/
+def callClosing (ir : IteratorRecord) (fn v : Value) (k : Nat) : EvalM Value := do
+  match ← attempt (callFunction fn undefValue [v, Value.ofNat k]) with
+  | .ok r => pure r
+  | .error c => do
+    iteratorClose ir (some c)
+    throwCompletion c
+  partial_fixpoint
+
+/-- `filter`'s body from one yield to the next (27.1.4.4 step 6.b): step
+until the predicate is truthy. `none` is the end. -/
+def filterStep (ir : IteratorRecord) (fn : Value) (k : Nat) :
+    EvalM (Option (Value × HelperState)) := do
+  match ← iteratorStep ir with
+  | none => pure none
+  | some v =>
+    let selected ← callClosing ir fn v k
+    if toBooleanPrim selected then pure (some (v, .filter ir fn (k + 1)))
+    else filterStep ir fn (k + 1)
+  partial_fixpoint
+
+/-- `drop`'s skipping (27.1.4.2 step 8.b): step `n` times, answering
+whether the iterator outlasted them. An infinite limit steps until the
+iterator ends, which is the specification's loop. -/
+def dropSkip (ir : IteratorRecord) : Option Nat → EvalM Bool
+  | some 0 => pure true
+  | remaining => do
+    match ← iteratorStep ir with
+    | none => pure false
+    | some _ => dropSkip ir (remaining.map (· - 1))
+  partial_fixpoint
+
+/-- `flatMap`'s body from one yield to the next (27.1.4.6 step 6.b). With
+an inner iterator open, step it — a throw there closes the outer one —
+and answer its value, or fall back to the outer loop when it ends.
+Without one, step the outer iterator, map, and open what the mapper
+answered, each failure closing the outer iterator. A primitive mapper
+result is refused, a string included. -/
+def flatMapStep (ir : IteratorRecord) (fn : Value) (k : Nat) :
+    Option IteratorRecord → EvalM (Option (Value × HelperState))
+  | some inner => do
+    match ← attempt (iteratorStep inner) with
+    | .error c => do
+      iteratorClose ir (some c)
+      throwCompletion c
+    | .ok (some v) => pure (some (v, .flatMap ir fn k (some inner)))
+    | .ok none => flatMapStep ir fn (k + 1) none
+  | none => do
+    match ← iteratorStep ir with
+    | none => pure none
+    | some v =>
+      match ← attempt (do
+        let mapped ← callFunction fn undefValue [v, Value.ofNat k]
+        getIteratorFlattenable mapped false
+          "Iterator.prototype.flatMap mapper result is not an object") with
+      | .error c => do
+        iteratorClose ir (some c)
+        throwCompletion c
+      | .ok inner => flatMapStep ir fn k (some inner)
+  partial_fixpoint
+
+/-- One helper body run from where it is suspended to its next yield:
+the value yielded and the state to suspend in, or `none` at the end. A
+throw is the body's own; `iteratorHelperNext` completes the helper on
+one.
+
+`take` asked past its limit **closes** its iterator with a normal
+completion before it ends (27.1.4.12 step 8.b.i), so a `return` that
+throws there is what escapes. -/
+def helperStep : HelperState → EvalM (Option (Value × HelperState))
+  | .map ir fn k => do
+    match ← iteratorStep ir with
+    | none => pure none
+    | some v =>
+      let mapped ← callClosing ir fn v k
+      pure (some (mapped, .map ir fn (k + 1)))
+  | .filter ir fn k => filterStep ir fn k
+  | .take ir (some 0) => do
+    iteratorClose ir none
+    pure none
+  | .take ir remaining => do
+    match ← iteratorStep ir with
+    | none => pure none
+    | some v => pure (some (v, .take ir (remaining.map (· - 1))))
+  | .drop ir remaining => do
+    if ← dropSkip ir remaining then
+      match ← iteratorStep ir with
+      | none => pure none
+      | some v => pure (some (v, .drop ir (some 0)))
+    else pure none
+  | .flatMap ir fn k inner => flatMapStep ir fn k inner
+  partial_fixpoint
+
+/-- What `return` at a yield does to a helper's iterators: the yield
+completes abruptly with a return completion, and each body's
+IfAbruptCloseIterator closes what it holds. `flatMap` closes the inner
+iterator first; if that throws, the outer one is closed with the throw
+and the throw escapes, and otherwise the outer one is closed normally. -/
+def helperClose : HelperState → EvalM Unit
+  | .map ir _ _ | .filter ir _ _ | .take ir _ | .drop ir _ | .flatMap ir _ _ none =>
+    iteratorClose ir none
+  | .flatMap ir _ _ (some inner) => do
+    match ← attempt (iteratorClose inner none) with
+    | .error c => do
+      iteratorClose ir (some c)
+      throwCompletion c
+    | .ok () => iteratorClose ir none
+  partial_fixpoint
+
+/-- The underlying Iterator Record of a helper that has not started. -/
+def HelperState.underlying : HelperState → IteratorRecord
+  | .map ir _ _ | .filter ir _ _ | .take ir _ | .drop ir _ | .flatMap ir _ _ _ => ir
+
+/-- A fresh Iterator Helper suspended at its start. -/
+def newIteratorHelper (state : HelperState) : EvalM Value := do
+  let r ← allocObj
+    { proto := some iteratorHelperProtoRef, kind := .iteratorHelper .suspendedStart state }
+  pure (.obj r)
+
+/-- The lazy helpers of `Iterator.prototype` (27.1.4) — `map`, `filter`,
+`take`, `drop`, `flatMap` — and `%IteratorHelperPrototype%`'s `next` and
+`return` (27.1.2.1).
+
+A helper method validates, reads `next`, and allocates: nothing is
+stepped until the helper's own `next`. That `next` is GeneratorResume
+without a generator: `running` and a receiver with no slot are refused,
+`completed` answers a finished result, and otherwise the phase is set to
+`running`, one `helperStep` is taken, and the phase becomes
+`suspendedYield` with the new state, or `completed` at the end and on a
+throw.
+
+`return` on a helper that has not started completes it and closes the
+underlying iterator (27.1.2.1.2 step 4); at a yield it runs
+`helperClose`; completed, it answers a finished result.
+
+The arm for anything else is unreachable: `callNative` routes exactly
+the seven constructors below here. -/
+def callIteratorLazyNative (f : NativeFn) (thisArg : Value) (args : List Value) :
+    EvalM Value :=
+  match f with
+  | .iteratorMap => do
+    let fn := args.headD undefValue
+    let ir ← iteratorCallbackEntry "Iterator.prototype.map" thisArg fn
+    newIteratorHelper (.map ir fn 0)
+  | .iteratorFilter => do
+    let fn := args.headD undefValue
+    let ir ← iteratorCallbackEntry "Iterator.prototype.filter" thisArg fn
+    newIteratorHelper (.filter ir fn 0)
+  | .iteratorFlatMap => do
+    let fn := args.headD undefValue
+    let ir ← iteratorCallbackEntry "Iterator.prototype.flatMap" thisArg fn
+    newIteratorHelper (.flatMap ir fn 0 none)
+  | .iteratorTake => do
+    let (ir, limit) ← iteratorLimitEntry "Iterator.prototype.take" thisArg
+      (args.headD undefValue)
+    newIteratorHelper (.take ir limit)
+  | .iteratorDrop => do
+    let (ir, limit) ← iteratorLimitEntry "Iterator.prototype.drop" thisArg
+      (args.headD undefValue)
+    newIteratorHelper (.drop ir limit)
+  | .iteratorHelperNext | .iteratorHelperReturn => do
+    let method := match f with
+      | .iteratorHelperNext => "next"
+      | _ => "return"
+    let refuse : EvalM Value :=
+      throwJsError .typeError
+        s!"{method} method called on incompatible receiver {formatValue thisArg}"
+    match thisArg with
+    | .obj r => do
+      match (← readObj r).kind with
+      | .iteratorHelper phase state =>
+        let enter (p : HelperPhase) (s : HelperState) : EvalM Unit :=
+          modifyObj r (fun o => { o with kind := .iteratorHelper p s })
+        match phase, f with
+        | .running, _ => throwJsError .typeError "Generator is already running"
+        | .completed, _ => createIterResult undefValue true
+        | _, .iteratorHelperNext => do
+          enter .running state
+          match ← attempt (helperStep state) with
+          | .error c => do
+            enter .completed state
+            throwCompletion c
+          | .ok none => do
+            enter .completed state
+            createIterResult undefValue true
+          | .ok (some (v, next)) => do
+            enter .suspendedYield next
+            createIterResult v false
+        | .suspendedStart, _ => do
+          enter .completed state
+          iteratorClose state.underlying none
+          createIterResult undefValue true
+        | .suspendedYield, _ => do
+          enter .running state
+          match ← attempt (helperClose state) with
+          | .error c => do
+            enter .completed state
+            throwCompletion c
+          | .ok () => do
+            enter .completed state
+            createIterResult undefValue true
+      | _ => refuse
+    | _ => refuse
   | _ => pure undefValue
   partial_fixpoint
 

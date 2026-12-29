@@ -16,7 +16,7 @@ open Tarski
 /-! ## The shape -/
 
 #guard Heap.initial.cells.size == 40
-#guard Heap.initial.objects.size == 211
+#guard Heap.initial.objects.size == 219
 
 /-! ## Each kind's prototype
 
@@ -904,7 +904,14 @@ is, answering `Iterator`. `%WrapForValidIteratorPrototype%` inherits from
          (iteratorSomeRef, .iteratorSome, "some", 1),
          (iteratorEveryRef, .iteratorEvery, "every", 1),
          (iteratorFindRef, .iteratorFind, "find", 1),
-         (iteratorReduceRef, .iteratorReduce, "reduce", 1) ].all fun p =>
+         (iteratorReduceRef, .iteratorReduce, "reduce", 1),
+         (iteratorHelperNextRef, .iteratorHelperNext, "next", 0),
+         (iteratorHelperReturnRef, .iteratorHelperReturn, "return", 0),
+         (iteratorMapRef, .iteratorMap, "map", 1),
+         (iteratorFilterRef, .iteratorFilter, "filter", 1),
+         (iteratorTakeRef, .iteratorTake, "take", 1),
+         (iteratorDropRef, .iteratorDrop, "drop", 1),
+         (iteratorFlatMapRef, .iteratorFlatMap, "flatMap", 1) ].all fun p =>
   match Heap.initial.readObj p.1 with
   | some o =>
     (match o.callable with
@@ -923,6 +930,24 @@ is, answering `Iterator`. `%WrapForValidIteratorPrototype%` inherits from
          ("find", iteratorFindRef), ("reduce", iteratorReduceRef) ].all fun p =>
   (Heap.initial.readObj iteratorProtoRef).bind (·.getOwnProperty p.1)
     == some (Property.method (.obj p.2))
+-- The lazy helpers, appended at 214–218, and `%IteratorHelperPrototype%`
+-- at 211: `next`, `return`, and a read-only tag, inheriting from
+-- `Iterator.prototype` and bound to no name.
+#guard iteratorHelperProtoRef == 211 && iteratorMapRef == 214 && iteratorFlatMapRef == 218
+#guard [ ("map", iteratorMapRef), ("filter", iteratorFilterRef),
+         ("take", iteratorTakeRef), ("drop", iteratorDropRef),
+         ("flatMap", iteratorFlatMapRef) ].all fun p =>
+  (Heap.initial.readObj iteratorProtoRef).bind (·.getOwnProperty p.1)
+    == some (Property.method (.obj p.2))
+#guard match Heap.initial.readObj iteratorHelperProtoRef with
+  | some o =>
+    o.proto == some iteratorProtoRef
+      && o.callable.isNone
+      && o.getOwnProperty "next" == some (Property.method (.obj iteratorHelperNextRef))
+      && o.getOwnProperty "return" == some (Property.method (.obj iteratorHelperReturnRef))
+      && o.getOwnProperty WellKnownSymbol.toStringTag.key
+        == some (Property.attribute (.prim (.str "Iterator Helper")))
+  | none => false
 #guard match Heap.initial.readObj iteratorWrapProtoRef with
   | some o =>
     o.proto == some iteratorProtoRef

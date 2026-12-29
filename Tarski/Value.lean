@@ -604,6 +604,22 @@ inductive NativeFn where
   | iteratorFind
   /-- `Iterator.prototype.reduce` (27.1.4.10). -/
   | iteratorReduce
+  -- The lazy helpers (27.1.4) and `%IteratorHelperPrototype%` (27.1.2.1),
+  -- `callNative`'s `callIteratorLazyNative` group.
+  /-- `Iterator.prototype.map` (27.1.4.8). -/
+  | iteratorMap
+  /-- `Iterator.prototype.filter` (27.1.4.4). -/
+  | iteratorFilter
+  /-- `Iterator.prototype.take` (27.1.4.12). -/
+  | iteratorTake
+  /-- `Iterator.prototype.drop` (27.1.4.2). -/
+  | iteratorDrop
+  /-- `Iterator.prototype.flatMap` (27.1.4.6). -/
+  | iteratorFlatMap
+  /-- `%IteratorHelperPrototype%.next` (27.1.2.1.1). -/
+  | iteratorHelperNext
+  /-- `%IteratorHelperPrototype%.return` (27.1.2.1.2). -/
+  | iteratorHelperReturn
   /-- `%ArrayIteratorPrototype%.next` (23.1.5.2.1). -/
   | arrayIteratorNext
   /-- `Array.prototype.keys` (23.1.3.19). -/
@@ -741,6 +757,43 @@ structure IteratorRecord where
   next : Value
 deriving Repr, DecidableEq, Inhabited
 
+/-- An Iterator Helper's `[[GeneratorState]]` (27.1.2.1). The
+specification writes each lazy helper as a generator body; there are no
+generators here, so the four states a generator object can be in are
+kept as data and each helper's body is a step function over
+`HelperState`. -/
+inductive HelperPhase where
+  /-- Made, and `next` not yet called: `return` closes the underlying
+  iterator without running anything. -/
+  | suspendedStart
+  /-- Stopped at a yield, having answered a value. -/
+  | suspendedYield
+  /-- Inside a `next` or `return` call: a second one, from a callback or
+  from the underlying iterator, is a `TypeError`. -/
+  | running
+  /-- Finished, by running out, by `return`, or by a throw: every `next`
+  answers a finished result and `return` does nothing. -/
+  | completed
+deriving Repr, DecidableEq, Inhabited
+
+/-- What a lazy helper's closure captures in the specification, per
+helper: the underlying Iterator Record and whatever the body's local
+variables hold at a yield. A `remaining` of `none` is `+∞`. -/
+inductive HelperState where
+  /-- `map`: the mapper and the index of the next value. -/
+  | map (underlying : IteratorRecord) (mapper : Value) (counter : Nat)
+  /-- `filter`: the predicate and the index of the next value, kept or not. -/
+  | filter (underlying : IteratorRecord) (predicate : Value) (counter : Nat)
+  /-- `take`: how many values are still to be answered. -/
+  | take (underlying : IteratorRecord) (remaining : Option Nat)
+  /-- `drop`: how many values are still to be skipped. -/
+  | drop (underlying : IteratorRecord) (remaining : Option Nat)
+  /-- `flatMap`: the mapper, the index of the next outer value, and the
+  inner iterator being drained, when one is open. -/
+  | flatMap (underlying : IteratorRecord) (mapper : Value) (counter : Nat)
+      (inner : Option IteratorRecord)
+deriving Repr, DecidableEq, Inhabited
+
 /-- `[[ArrayLikeIterationKind]]` (23.1.5.1): which of the three things an
 Array Iterator answers per step. -/
 inductive IterKind where
@@ -789,7 +842,8 @@ specification writes into the first when the walk runs out; they are
 fields for the same reason a `length` is. `iteratorWrap` is the
 `[[Iterated]]` slot of the object `Iterator.from` wraps a foreign
 iterator in (27.1.3.2.1.1): the record whose `next` and `return` the
-wrapper forwards to. -/
+wrapper forwards to. `iteratorHelper` is an Iterator Helper's
+`[[GeneratorState]]` and the state its body is suspended in. -/
 inductive ObjKind where
   | ordinary
   | array (length : Nat) (lengthWritable : Bool)
@@ -802,6 +856,7 @@ inductive ObjKind where
   | arrayIterator (iterated : Option Value) (kind : IterKind) (index : Nat)
   | stringIterator (iterated : Option Js.JsString) (index : Nat)
   | iteratorWrap (iterated : IteratorRecord)
+  | iteratorHelper (phase : HelperPhase) (state : HelperState)
 deriving Repr, DecidableEq, Inhabited
 
 /-- An accessor property's two functions. Named `getter` and `setter`

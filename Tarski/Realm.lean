@@ -77,8 +77,10 @@ the literal against the constants so the two cannot drift apart.
 | 200–201   | `get` and `set Iterator.prototype.constructor`            |
 | 202–204   | `%WrapForValidIteratorPrototype%`, its `next` and `return` |
 | 205–210   | `Iterator.prototype.toArray`, `forEach`, `some`, `every`, `find`, `reduce` |
+| 211–213   | `%IteratorHelperPrototype%`, its `next` and `return`       |
+| 214–218   | `Iterator.prototype.map`, `filter`, `take`, `drop`, `flatMap` |
 
-Two hundred and eleven objects, then, and forty cells. The
+Two hundred and nineteen objects, then, and forty cells. The
 first twenty-four global bindings are cells 0–23: the seven `Error`
 constructors, then `Object`, `Array`, `String`, `print`, `$262`,
 `Number`, `Boolean`, `Math`, `NaN`, `Infinity`, `parseFloat`,
@@ -103,10 +105,11 @@ and `@@isConcatSpreadable` are two of the nine no longer waiting:
 (#150) names it, at a reference appended long after the prototype's own.
 `Iterator` is **abstract** — a call refuses, and so does a `new` whose
 NewTarget is `Iterator` itself — so the only instances are a subclass's.
-`%ArrayIteratorPrototype%` and `%WrapForValidIteratorPrototype%` are
-**unbound intrinsics**: nothing in source names either one, and they are
-reached only through an iterator (`[].values()`, an `Iterator.from`
-wrapper) and `Object.getPrototypeOf`. `%IteratorPrototype%`'s
+`%ArrayIteratorPrototype%`, `%WrapForValidIteratorPrototype%`, and
+`%IteratorHelperPrototype%` are **unbound intrinsics**: nothing in source
+names any of them, and they are reached only through an iterator
+(`[].values()`, an `Iterator.from` wrapper, a lazy helper's result) and
+`Object.getPrototypeOf`. `%IteratorPrototype%`'s
 `@@iterator` answers its own receiver, which is what makes every
 iterator that inherits from it iterable, and its `@@toStringTag` is an
 **accessor** — a getter answering `"Iterator"` and a setter that is
@@ -969,6 +972,31 @@ def iteratorFindRef : Ref := 209
 /-- `Iterator.prototype.reduce` (27.1.4.10). -/
 def iteratorReduceRef : Ref := 210
 
+/-- `%IteratorHelperPrototype%` (27.1.2.1), the prototype of the object
+every lazy helper answers. -/
+def iteratorHelperProtoRef : Ref := 211
+
+/-- `%IteratorHelperPrototype%.next` (27.1.2.1.1). -/
+def iteratorHelperNextRef : Ref := 212
+
+/-- `%IteratorHelperPrototype%.return` (27.1.2.1.2). -/
+def iteratorHelperReturnRef : Ref := 213
+
+/-- `Iterator.prototype.map` (27.1.4.8). -/
+def iteratorMapRef : Ref := 214
+
+/-- `Iterator.prototype.filter` (27.1.4.4). -/
+def iteratorFilterRef : Ref := 215
+
+/-- `Iterator.prototype.take` (27.1.4.12). -/
+def iteratorTakeRef : Ref := 216
+
+/-- `Iterator.prototype.drop` (27.1.4.2). -/
+def iteratorDropRef : Ref := 217
+
+/-- `Iterator.prototype.flatMap` (27.1.4.6). -/
+def iteratorFlatMapRef : Ref := 218
+
 /-- The cell `Iterator` is bound in, after the global predicates'
 because cells are only ever appended. -/
 def iteratorCellRef : CellRef := 39
@@ -1712,7 +1740,12 @@ def Heap.initial : Heap where
              ("some", Property.method (.obj 207)),
              ("every", Property.method (.obj 208)),
              ("find", Property.method (.obj 209)),
-             ("reduce", Property.method (.obj 210)) ] },
+             ("reduce", Property.method (.obj 210)),
+             ("map", Property.method (.obj 214)),
+             ("filter", Property.method (.obj 215)),
+             ("take", Property.method (.obj 216)),
+             ("drop", Property.method (.obj 217)),
+             ("flatMap", Property.method (.obj 218)) ] },
        -- 145: %IteratorPrototype%[@@iterator], which answers its own
        -- receiver.
        Obj.builtin .iteratorProtoIterator "[Symbol.iterator]" 0,
@@ -1866,6 +1899,29 @@ def Heap.initial : Heap where
        -- 209: Iterator.prototype.find
        Obj.builtin .iteratorFind "find" 1,
        -- 210: Iterator.prototype.reduce
-       Obj.builtin .iteratorReduce "reduce" 1 ]
+       Obj.builtin .iteratorReduce "reduce" 1,
+       -- 211: %IteratorHelperPrototype%. Unbound: a lazy helper's result
+       -- is the only way to it. Its tag is what makes one print as
+       -- `[object Iterator Helper]`.
+       { proto := some 144,
+         properties :=
+           [ ("next", Property.method (.obj 212)),
+             ("return", Property.method (.obj 213)),
+             (WellKnownSymbol.toStringTag.key,
+               Property.attribute (.prim (.str "Iterator Helper"))) ] },
+       -- 212: %IteratorHelperPrototype%.next
+       Obj.builtin .iteratorHelperNext "next" 0,
+       -- 213: %IteratorHelperPrototype%.return
+       Obj.builtin .iteratorHelperReturn "return" 0,
+       -- 214: Iterator.prototype.map
+       Obj.builtin .iteratorMap "map" 1,
+       -- 215: Iterator.prototype.filter
+       Obj.builtin .iteratorFilter "filter" 1,
+       -- 216: Iterator.prototype.take
+       Obj.builtin .iteratorTake "take" 1,
+       -- 217: Iterator.prototype.drop
+       Obj.builtin .iteratorDrop "drop" 1,
+       -- 218: Iterator.prototype.flatMap
+       Obj.builtin .iteratorFlatMap "flatMap" 1 ]
 
 end Tarski
