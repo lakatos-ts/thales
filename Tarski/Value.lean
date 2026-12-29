@@ -622,6 +622,12 @@ inductive NativeFn where
   | iteratorHelperReturn
   /-- `Iterator.concat` (27.1.3.1). -/
   | iteratorConcat
+  /-- `Iterator.prototype.includes`, a proposal: SameValueZero against
+  each value after the first `skippedElements`. -/
+  | iteratorIncludes
+  /-- `Iterator.prototype.join`, a proposal: `Array.prototype.join` over
+  an iterator. -/
+  | iteratorJoin
   /-- `%ArrayIteratorPrototype%.next` (23.1.5.2.1). -/
   | arrayIteratorNext
   /-- `Array.prototype.keys` (23.1.3.19). -/
