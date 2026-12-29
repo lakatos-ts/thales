@@ -73,8 +73,11 @@ the literal against the constants so the two cannot drift apart.
 | 188–193   | `Array.prototype.findLast`, `findLastIndex`, `toReversed`, `toSorted`, `toSpliced`, `with` — ES2023's six, after everything that came before |
 | 194–195   | `Math.clz32`, `Math.imul`                                 |
 | 196–197   | `get` and `set %IteratorPrototype%[@@toStringTag]`        |
+| 198–199   | `Iterator`, `Iterator.from`                               |
+| 200–201   | `get` and `set Iterator.prototype.constructor`            |
+| 202–204   | `%WrapForValidIteratorPrototype%`, its `next` and `return` |
 
-A hundred and ninety-eight objects, then, and thirty-nine cells. The
+Two hundred and five objects, then, and forty cells. The
 first twenty-four global bindings are cells 0–23: the seven `Error`
 constructors, then `Object`, `Array`, `String`, `print`, `$262`,
 `Number`, `Boolean`, `Math`, `NaN`, `Infinity`, `parseFloat`,
@@ -85,7 +88,8 @@ thirteen **well-known symbols' identities**, allocated so that
 identity is a cell here exactly as a `Symbol()` call's is. They are
 immutable and empty and are never read. Cells 37–38 are the global
 `isNaN` and `isFinite`, after the symbols because cells, like
-references, are only ever appended.
+references, are only ever appended, and cell 39 is `Iterator` for the
+same reason.
 
 `Symbol` is the third primitive (`Tarski/Value.lean`), and the thirteen
 well-known symbols are *values* here: `@@toPrimitive`, `@@toStringTag`,
@@ -94,10 +98,14 @@ and the other nine wait for the protocols that read them. `@@species`
 and `@@isConcatSpreadable` are two of the nine no longer waiting:
 `ArraySpeciesCreate` and `concat` read them (lakatos-ts/lakatos#390).
 
-`%IteratorPrototype%` and `%ArrayIteratorPrototype%` are **unbound
-intrinsics**: nothing in source names either one — `Iterator`, the
-constructor, is outside this epic — and they are reached only through
-`[].values()` and `Object.getPrototypeOf`. `%IteratorPrototype%`'s
+`%IteratorPrototype%` is `Iterator.prototype`: the global `Iterator`
+(#150) names it, at a reference appended long after the prototype's own.
+`Iterator` is **abstract** — a call refuses, and so does a `new` whose
+NewTarget is `Iterator` itself — so the only instances are a subclass's.
+`%ArrayIteratorPrototype%` and `%WrapForValidIteratorPrototype%` are
+**unbound intrinsics**: nothing in source names either one, and they are
+reached only through an iterator (`[].values()`, an `Iterator.from`
+wrapper) and `Object.getPrototypeOf`. `%IteratorPrototype%`'s
 `@@iterator` answers its own receiver, which is what makes every
 iterator that inherits from it iterable, and its `@@toStringTag` is an
 **accessor** — a getter answering `"Iterator"` and a setter that is
@@ -105,7 +113,8 @@ SetterThatIgnoresPrototypeProperties — where every other tag in the
 realm is a data property (#67); `%ArrayIteratorPrototype%`'s
 `@@toStringTag` is `"Array Iterator"`, which is where
 `[object Array Iterator]` comes from, there being no `builtinTag` row
-for it. `Array.prototype[@@iterator]` *is* `Array.prototype.values`
+for it. Its `constructor` is an accessor of the same shape, answering `Iterator`.
+`Array.prototype[@@iterator]` *is* `Array.prototype.values`
 (23.1.3.40) — one object, not two — and an `arguments` object's
 `@@iterator` is that same object (10.4.4.6 step 8). `%SymbolRegistry%` is an intrinsic with no binding,
 like `%PrintLog%`: `Symbol.for`'s string keys to its symbols, which is
@@ -919,6 +928,32 @@ def isNaNCellRef : CellRef := 37
 /-- The cell the global `isFinite` is bound in. -/
 def isFiniteCellRef : CellRef := 38
 
+/-- `Iterator` (27.1.3.1), whose `prototype` is `%IteratorPrototype%`. -/
+def iteratorCtorRef : Ref := 198
+
+/-- `Iterator.from` (27.1.3.2.1). -/
+def iteratorFromRef : Ref := 199
+
+/-- `get Iterator.prototype.constructor` (27.1.4.1). -/
+def iteratorProtoConstructorGetRef : Ref := 200
+
+/-- `set Iterator.prototype.constructor`. -/
+def iteratorProtoConstructorSetRef : Ref := 201
+
+/-- `%WrapForValidIteratorPrototype%` (27.1.3.2.1.1), the prototype of the
+object `Iterator.from` wraps a foreign iterator in. -/
+def iteratorWrapProtoRef : Ref := 202
+
+/-- `%WrapForValidIteratorPrototype%.next`. -/
+def iteratorWrapNextRef : Ref := 203
+
+/-- `%WrapForValidIteratorPrototype%.return`. -/
+def iteratorWrapReturnRef : Ref := 204
+
+/-- The cell `Iterator` is bound in, after the global predicates'
+because cells are only ever appended. -/
+def iteratorCellRef : CellRef := 39
+
 /-- The scope a script's own declarations are instantiated on top of:
 `ErrorKind.all.map (fun k => (k.name, k.cellRef))`, written out so that
 `simp` sees a literal list. There is no global *object* (#41), so a
@@ -949,7 +984,8 @@ def globalEnv : Env :=
     ("JSON", 22),
     ("AggregateError", 23),
     ("isNaN", 37),
-    ("isFinite", 38) ]
+    ("isFinite", 38),
+    ("Iterator", 39) ]
 
 /-- The heap a script starts from: the realm, laid out at the references
 above. -/
@@ -1004,7 +1040,9 @@ def Heap.initial : Heap where
        -- 37–38: the two global predicates, bound after the symbols
        -- because cells are only ever appended.
        { mutable := true, value := some (.obj 186) }, -- isNaN
-       { mutable := true, value := some (.obj 187) } ] -- isFinite
+       { mutable := true, value := some (.obj 187) }, -- isFinite
+       -- 39: `Iterator`, appended.
+       { mutable := true, value := some (.obj 198) } ] -- Iterator
   objects :=
     #[ -- 0: Error.prototype. `toString` is on it because the binary's
        -- uncaught-error report runs that algorithm anyway. It is an
@@ -1636,15 +1674,19 @@ def Heap.initial : Heap where
        Obj.builtin (.string .trimStart) "trimStart" 0,
        -- 143: String.prototype.valueOf
        Obj.builtin (.string .valueOf) "valueOf" 0,
-       -- 144: %IteratorPrototype%. Unbound: nothing in source names it.
+       -- 144: %IteratorPrototype%, which is `Iterator.prototype`.
        -- Its tag is an accessor and not the data property every other
        -- tag is, so that `it[Symbol.toStringTag] = v` on an inheriting
-       -- object defines an own property instead of refusing (#67).
+       -- object defines an own property instead of refusing (#67), and
+       -- its `constructor` is one for the same reason (27.1.4.1).
        { proto := some 15,
          properties :=
            [ (WellKnownSymbol.iterator.key, Property.method (.obj 145)),
              (WellKnownSymbol.toStringTag.key,
                { slot := .accessor { getter := some (.obj 196), setter := some (.obj 197) },
+                 enumerable := false, configurable := true }),
+             ("constructor",
+               { slot := .accessor { getter := some (.obj 200), setter := some (.obj 201) },
                  enumerable := false, configurable := true }) ] },
        -- 145: %IteratorPrototype%[@@iterator], which answers its own
        -- receiver.
@@ -1766,6 +1808,27 @@ def Heap.initial : Heap where
        -- 196: get %IteratorPrototype%[@@toStringTag]
        Obj.builtin .iteratorProtoToStringTagGet "get [Symbol.toStringTag]" 0,
        -- 197: set %IteratorPrototype%[@@toStringTag]
-       Obj.builtin .iteratorProtoToStringTagSet "set [Symbol.toStringTag]" 1 ]
+       Obj.builtin .iteratorProtoToStringTagSet "set [Symbol.toStringTag]" 1,
+       -- 198: Iterator. Its `prototype` is `%IteratorPrototype%`, an
+       -- object allocated long before it, and has no attribute at all.
+       Obj.builtinWith .iteratorCtor "Iterator" 0
+         [ ("prototype", Property.constant (.obj 144)),
+           ("from", Property.method (.obj 199)) ],
+       -- 199: Iterator.from
+       Obj.builtin .iteratorFrom "from" 1,
+       -- 200: get Iterator.prototype.constructor
+       Obj.builtin .iteratorProtoConstructorGet "get constructor" 0,
+       -- 201: set Iterator.prototype.constructor
+       Obj.builtin .iteratorProtoConstructorSet "set constructor" 1,
+       -- 202: %WrapForValidIteratorPrototype%. Unbound: an
+       -- `Iterator.from` wrapper is the only way to it.
+       { proto := some 144,
+         properties :=
+           [ ("next", Property.method (.obj 203)),
+             ("return", Property.method (.obj 204)) ] },
+       -- 203: %WrapForValidIteratorPrototype%.next
+       Obj.builtin .iteratorWrapNext "next" 0,
+       -- 204: %WrapForValidIteratorPrototype%.return
+       Obj.builtin .iteratorWrapReturn "return" 0 ]
 
 end Tarski
