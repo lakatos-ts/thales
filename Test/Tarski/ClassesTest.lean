@@ -622,6 +622,80 @@ private def classWithM : Stmt :=
       .exprStmt (.unary .typeof (.new (.ident "A") [])) ]
   == "object"
 
+-- SuperCall (13.3.7.1) evaluates its arguments (step 4) before it asks
+-- IsConstructor (step 5), so the refusal does not lose their effects:
+-- `let seen = false; let caught = false;`
+-- `class A extends null { constructor() { super(seen = true); } }`
+-- `try { new A(); } catch (e) { caught = e instanceof TypeError; }`
+-- `caught + ":" + seen;`
+#guard outcome
+    [ .varDecl .«let» [{ target := "seen", init := some (.boolLit false) }],
+      .varDecl .«let» [{ target := "caught", init := some (.boolLit false) }],
+      .classDecl "A"
+        { name := some "A", superClass := some .nullLit,
+          elements := [.ctor []
+            [.exprStmt (.superCall [.assign (.ident "seen") (.boolLit true)])]] },
+      .tryStmt [.exprStmt (.new (.ident "A") [])]
+        (some { param := some "e",
+                body := [ .exprStmt (.assign (.ident "caught")
+                  (.binary .instanceof (.ident "e") (.ident "TypeError"))) ] })
+        none,
+      .exprStmt (.binary .add
+        (.binary .add (.ident "caught") (.strLit ":")) (.ident "seen")) ]
+  == "true:true"
+
+-- The same order when the parent is an object that is not a constructor:
+-- `let seen = false; let caught = false;`
+-- `class C extends Object { constructor() { super(seen = true); } }`
+-- `Object.setPrototypeOf(C, parseInt);`
+-- `try { new C(); } catch (e) { caught = e instanceof TypeError; }`
+-- `caught + ":" + seen;`
+#guard outcome
+    [ .varDecl .«let» [{ target := "seen", init := some (.boolLit false) }],
+      .varDecl .«let» [{ target := "caught", init := some (.boolLit false) }],
+      .classDecl "C"
+        { name := some "C", superClass := some (.ident "Object"),
+          elements := [.ctor []
+            [.exprStmt (.superCall [.assign (.ident "seen") (.boolLit true)])]] },
+      .exprStmt (.call (.member (.ident "Object") "setPrototypeOf")
+        [.ident "C", .ident "parseInt"]),
+      .tryStmt [.exprStmt (.new (.ident "C") [])]
+        (some { param := some "e",
+                body := [ .exprStmt (.assign (.ident "caught")
+                  (.binary .instanceof (.ident "e") (.ident "TypeError"))) ] })
+        none,
+      .exprStmt (.binary .add
+        (.binary .add (.ident "caught") (.strLit ":")) (.ident "seen")) ]
+  == "true:true"
+
+-- So an argument that throws is what the caller sees, not the refusal:
+-- `const f = () => { throw new RangeError("arg"); };`
+-- `class A extends null { constructor() { super(f()); } } new A();`
+#guard outcome
+    [ letConst "f" (.arrow [] (.block
+        [.throwStmt (.new (.ident "RangeError") [.strLit "arg"])])),
+      .classDecl "A"
+        { name := some "A", superClass := some .nullLit,
+          elements := [.ctor [] [.exprStmt (.superCall [.call (.ident "f") []])]] },
+      .exprStmt (.new (.ident "A") []) ]
+  == "uncaught: RangeError: arg"
+
+-- GetSuperConstructor (step 3) is still ahead of the arguments, so one
+-- that moves the class's prototype does not change the parent this
+-- `super()` reaches:
+-- `class P1 { constructor() { this.w = "p1"; } }`
+-- `class P2 { constructor() { this.w = "p2"; } }`
+-- `class C extends P1 { constructor() { super(Object.setPrototypeOf(C, P2)); } }`
+-- `new C().w;`
+#guard outcome
+    [ cls "P1" [.ctor [] [.exprStmt (.assign (.member .this "w") (.strLit "p1"))]],
+      cls "P2" [.ctor [] [.exprStmt (.assign (.member .this "w") (.strLit "p2"))]],
+      subcls "C" "P1"
+        [.ctor [] [.exprStmt (.superCall
+          [.call (.member (.ident "Object") "setPrototypeOf") [.ident "C", .ident "P2"]])]],
+      .exprStmt (.member (.new (.ident "C") []) "w") ]
+  == "p1"
+
 -- `class D extends Object { constructor() { super[super()]; } } new D();`
 -- — MakeSuperPropertyReference reads the `this` binding *before* it
 -- evaluates the key, so this is the dead zone and not a read through
