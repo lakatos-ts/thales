@@ -592,6 +592,18 @@ inductive NativeFn where
   | iteratorWrapNext
   /-- `%WrapForValidIteratorPrototype%.return` (27.1.3.2.1.1.2). -/
   | iteratorWrapReturn
+  /-- `Iterator.prototype.toArray` (27.1.4.13). -/
+  | iteratorToArray
+  /-- `Iterator.prototype.forEach` (27.1.4.7). -/
+  | iteratorForEach
+  /-- `Iterator.prototype.some` (27.1.4.11). -/
+  | iteratorSome
+  /-- `Iterator.prototype.every` (27.1.4.3). -/
+  | iteratorEvery
+  /-- `Iterator.prototype.find` (27.1.4.5). -/
+  | iteratorFind
+  /-- `Iterator.prototype.reduce` (27.1.4.10). -/
+  | iteratorReduce
   /-- `%ArrayIteratorPrototype%.next` (23.1.5.2.1). -/
   | arrayIteratorNext
   /-- `Array.prototype.keys` (23.1.3.19). -/

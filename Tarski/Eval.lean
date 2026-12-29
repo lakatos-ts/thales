@@ -260,7 +260,8 @@ new refusal is written against a list rather than invented.
 | an `Iterator.from` wrapper's `return` off a wrapper | `TypeError`      | `return method called on incompatible receiver {v}`           |
 | `Iterator` called without `new`                    | `TypeError`      | `Constructor Iterator requires 'new'`                         |
 | `new Iterator()`, NewTarget being `Iterator` itself | `TypeError`      | `Abstract class Iterator not directly constructable`          |
-| `Iterator.from` of a primitive that is not a String | `TypeError`      | `Iterator.from called on non-object`                          |
+| `Iterator.from` of a primitive that is not a String, or an `Iterator.prototype` method off an object | `TypeError` | `{method} called on non-object` |
+| `Iterator.prototype.reduce` of an empty iterator with no initial value | `TypeError` | `Reduce of empty iterator with no initial value` |
 | an object pattern destructuring `undefined` or `null` | `TypeError`   | `Cannot destructure '{v}' as it is {undefined\|null}.`        |
 | `Object.fromEntries` over a non-object entry       | `TypeError`      | `Iterator value {v} is not an entry object`                   |
 | a `.spread` reached outside a list                 | `SyntaxError`    | `Unexpected token '...'`                                      |
@@ -456,6 +457,21 @@ inductive VisitKind where
   | map
   /-- `filter`: define the element at a running index of its own. -/
   | filter
+deriving Repr, DecidableEq, Inhabited
+
+/-- What an eager `Iterator.prototype` method does with its callback's
+answer. `forEach`, `some`, `every`, and `find` (27.1.4.7, .11, .3, .5)
+are one walk that differs only here, as the `Array` four are one walk
+over `VisitKind`. -/
+inductive IterVisitKind where
+  /-- `forEach`: run to the end and answer `undefined`. -/
+  | forEach
+  /-- `some`: stop, and close, at the first truthy answer. -/
+  | some
+  /-- `every`: stop, and close, at the first falsy one. -/
+  | every
+  /-- `find`: stop, and close, at the first truthy one, answering the value. -/
+  | find
 deriving Repr, DecidableEq, Inhabited
 
 /-- `flat`'s depth (23.1.3.13 step 4). `none` is `+∞` — an unbounded
@@ -3944,7 +3960,9 @@ def callNative (f : NativeFn) (thisArg : Value) (args : List Value) : EvalM Valu
   -- iterators the heap holds, which is `rw`'s work and never a simp
   -- set's.
   | .iteratorCtor | .iteratorProtoConstructorGet | .iteratorProtoConstructorSet
-  | .iteratorFrom | .iteratorWrapNext | .iteratorWrapReturn =>
+  | .iteratorFrom | .iteratorWrapNext | .iteratorWrapReturn
+  | .iteratorToArray | .iteratorForEach | .iteratorSome | .iteratorEvery
+  | .iteratorFind | .iteratorReduce =>
     callIteratorHelperNative f thisArg args
   | .print => do
     -- The host's output binding. There is no IO in `EvalM`, so the line
@@ -4573,9 +4591,89 @@ def iteratorWrapRecord (method : String) (thisArg : Value) : EvalM IteratorRecor
     | _ => refuse
   | _ => refuse
 
+/-- The receiver check every `Iterator.prototype` method opens with: it
+must be an object, and `who` names the method in the refusal. -/
+def requireIteratorReceiver (who : String) (thisArg : Value) : EvalM Unit :=
+  if isObjectValue thisArg then pure ()
+  else throwJsError .typeError s!"{who} called on non-object"
+
+/-- An argument that failed validation, after the receiver is known to be
+an object: the receiver is **closed** — its `return` asked for and
+called, whatever that does discarded — and then the error is thrown
+(IteratorClose with the throw completion, 7.4.11). `next` has not been
+read, and is not. It answers a record only in its type: every path
+throws, and one result type keeps it in the interpreter's block. -/
+def closeReceiverAndThrow (thisArg : Value) (kind : ErrorKind) (message : String) :
+    EvalM IteratorRecord := do
+  match ← attempt (throwJsError kind message : EvalM Unit) with
+  | .error c => do
+    iteratorClose { iterator := thisArg, next := undefValue } (some c)
+    throwCompletion c
+  | .ok _ => throwJsError kind message
+  partial_fixpoint
+
+/-- The entry of an `Iterator.prototype` method that takes a callback, in
+the specification's order: the receiver is an object, the callback is
+callable — the receiver is closed when it is not — and only then is
+`next` read (GetIteratorDirect). -/
+def iteratorCallbackEntry (who : String) (thisArg fn : Value) : EvalM IteratorRecord := do
+  requireIteratorReceiver who thisArg
+  if ← isCallable fn then getIteratorDirect thisArg
+  else closeReceiverAndThrow thisArg .typeError "not a function"
+  partial_fixpoint
+
+/-- `forEach`, `some`, `every`, and `find`: one step, one call with the
+value and its index, and what `kind` makes of the answer. A callback
+that throws closes the iterator and its throw escapes
+(IfAbruptCloseIterator); an early answer closes it with a normal
+completion, so a throwing `return` is then what escapes. Recurses until
+a heap value says stop, so it is `rw`'s and never a simp set's. -/
+def iteratorVisit (kind : IterVisitKind) (ir : IteratorRecord) (fn : Value) (k : Nat) :
+    EvalM Value := do
+  match ← iteratorStep ir with
+  | none =>
+    pure (match kind with
+      | .forEach | .find => undefValue
+      | .some => .prim (.bool false)
+      | .every => .prim (.bool true))
+  | some v =>
+    match ← attempt (callFunction fn undefValue [v, Value.ofNat k]) with
+    | .error c => do
+      iteratorClose ir (some c)
+      throwCompletion c
+    | .ok r =>
+      let settled := match kind with
+        | .forEach => false
+        | .some | .find => toBooleanPrim r
+        | .every => !toBooleanPrim r
+      if settled then do
+        iteratorClose ir none
+        pure (match kind with
+          | .find => v
+          | .some => .prim (.bool true)
+          | _ => .prim (.bool false))
+      else iteratorVisit kind ir fn (k + 1)
+  partial_fixpoint
+
+/-- `reduce`'s loop (27.1.4.10 step 8): the reducer is handed the
+accumulator, the value, and the index, and its answer is the next
+accumulator. A reducer that throws closes the iterator. -/
+def iteratorReduceFrom (ir : IteratorRecord) (fn acc : Value) (k : Nat) : EvalM Value := do
+  match ← iteratorStep ir with
+  | none => pure acc
+  | some v =>
+    match ← attempt (callFunction fn undefValue [acc, v, Value.ofNat k]) with
+    | .error c => do
+      iteratorClose ir (some c)
+      throwCompletion c
+    | .ok r => iteratorReduceFrom ir fn r (k + 1)
+  partial_fixpoint
+
 /-- The `Iterator` global (27.1.3): the constructor's call, the
-`constructor` accessor on `Iterator.prototype`, `Iterator.from`, and the
-two methods of the wrapper `from` builds.
+`constructor` accessor on `Iterator.prototype`, `Iterator.from`, the two
+methods of the wrapper `from` builds, and the eager methods of
+`Iterator.prototype` (27.1.4) — `toArray`, `forEach`, `some`, `every`,
+`find`, and `reduce`, each of which runs its receiver in one call.
 
 `Iterator` **called** always refuses; what `new` does is
 `constructNative`'s. `Iterator.from` answers the iterator it was led to
@@ -4586,8 +4684,13 @@ changes nothing — and otherwise wraps it. The wrapper's `next` calls the
 underlying `return` anew each time and, finding none, answers a finished
 result without touching the iterator.
 
+`reduce` tells an initial value that is `undefined` from one that is
+absent by the argument count, as the specification does; with none, the
+first value is the accumulator, the index starts at 1, and an iterator
+with no first value is the `TypeError`.
+
 The arm for anything else is unreachable: `callNative` routes exactly
-the six constructors below here. -/
+the constructors below here. -/
 def callIteratorHelperNative (f : NativeFn) (thisArg : Value) (args : List Value) :
     EvalM Value :=
   match f with
@@ -4613,6 +4716,35 @@ def callIteratorHelperNative (f : NativeFn) (thisArg : Value) (args : List Value
     match ← getMethod ir.iterator "return" with
     | none => createIterResult undefValue true
     | some ret => callFunction ret ir.iterator []
+  | .iteratorToArray => do
+    requireIteratorReceiver "Iterator.prototype.toArray" thisArg
+    let ir ← getIteratorDirect thisArg
+    newArray (← iteratorToList ir)
+  | .iteratorForEach => do
+    let fn := args.headD undefValue
+    let ir ← iteratorCallbackEntry "Iterator.prototype.forEach" thisArg fn
+    iteratorVisit .forEach ir fn 0
+  | .iteratorSome => do
+    let fn := args.headD undefValue
+    let ir ← iteratorCallbackEntry "Iterator.prototype.some" thisArg fn
+    iteratorVisit .some ir fn 0
+  | .iteratorEvery => do
+    let fn := args.headD undefValue
+    let ir ← iteratorCallbackEntry "Iterator.prototype.every" thisArg fn
+    iteratorVisit .every ir fn 0
+  | .iteratorFind => do
+    let fn := args.headD undefValue
+    let ir ← iteratorCallbackEntry "Iterator.prototype.find" thisArg fn
+    iteratorVisit .find ir fn 0
+  | .iteratorReduce => do
+    let fn := args.headD undefValue
+    let ir ← iteratorCallbackEntry "Iterator.prototype.reduce" thisArg fn
+    match args with
+    | _ :: initial :: _ => iteratorReduceFrom ir fn initial 0
+    | _ => do
+      match ← iteratorStep ir with
+      | none => throwJsError .typeError "Reduce of empty iterator with no initial value"
+      | some first => iteratorReduceFrom ir fn first 1
   | _ => pure undefValue
   partial_fixpoint
 

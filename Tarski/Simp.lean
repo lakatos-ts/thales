@@ -284,6 +284,8 @@ attribute [tarski_eval]
   iteratorCtorRef iteratorFromRef iteratorProtoConstructorGetRef
   iteratorProtoConstructorSetRef iteratorWrapProtoRef iteratorWrapNextRef
   iteratorWrapReturnRef iteratorCellRef
+  iteratorToArrayRef iteratorForEachRef iteratorSomeRef iteratorEveryRef
+  iteratorFindRef iteratorReduceRef
   arrayKeysRef arrayValuesRef arrayEntriesRef objectFromEntriesRef objectGroupByRef
   stringIteratorProtoRef stringIteratorNextRef stringProtoIteratorRef
   symbolCellRef jsonCellRef aggregateErrorCellRef wellKnownSymbolCellBase
