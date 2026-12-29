@@ -16,7 +16,7 @@ open Tarski
 /-! ## The shape -/
 
 #guard Heap.initial.cells.size == 40
-#guard Heap.initial.objects.size == 222
+#guard Heap.initial.objects.size == 224
 
 /-! ## Each kind's prototype
 
@@ -916,7 +916,9 @@ is, answering `Iterator`. `%WrapForValidIteratorPrototype%` inherits from
          (iteratorFlatMapRef, .iteratorFlatMap, "flatMap", 1),
          (iteratorConcatRef, .iteratorConcat, "concat", 0),
          (iteratorIncludesRef, .iteratorIncludes, "includes", 1),
-         (iteratorJoinRef, .iteratorJoin, "join", 1) ].all fun p =>
+         (iteratorJoinRef, .iteratorJoin, "join", 1),
+         (iteratorChunksRef, .iteratorChunks, "chunks", 1),
+         (iteratorWindowsRef, .iteratorWindows, "windows", 1) ].all fun p =>
   match Heap.initial.readObj p.1 with
   | some o =>
     (match o.callable with
@@ -940,10 +942,12 @@ is, answering `Iterator`. `%WrapForValidIteratorPrototype%` inherits from
 -- `Iterator.prototype` and bound to no name.
 #guard iteratorHelperProtoRef == 211 && iteratorMapRef == 214 && iteratorFlatMapRef == 218
   && iteratorIncludesRef == 220 && iteratorJoinRef == 221
+  && iteratorChunksRef == 222 && iteratorWindowsRef == 223
 #guard [ ("map", iteratorMapRef), ("filter", iteratorFilterRef),
          ("take", iteratorTakeRef), ("drop", iteratorDropRef),
          ("flatMap", iteratorFlatMapRef), ("includes", iteratorIncludesRef),
-         ("join", iteratorJoinRef) ].all fun p =>
+         ("join", iteratorJoinRef), ("chunks", iteratorChunksRef),
+         ("windows", iteratorWindowsRef) ].all fun p =>
   (Heap.initial.readObj iteratorProtoRef).bind (·.getOwnProperty p.1)
     == some (Property.method (.obj p.2))
 #guard match Heap.initial.readObj iteratorHelperProtoRef with

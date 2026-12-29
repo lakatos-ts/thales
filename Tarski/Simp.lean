@@ -289,6 +289,7 @@ attribute [tarski_eval]
   iteratorHelperProtoRef iteratorHelperNextRef iteratorHelperReturnRef
   iteratorMapRef iteratorFilterRef iteratorTakeRef iteratorDropRef iteratorFlatMapRef
   iteratorConcatRef iteratorIncludesRef iteratorJoinRef
+  iteratorChunksRef iteratorWindowsRef
   arrayKeysRef arrayValuesRef arrayEntriesRef objectFromEntriesRef objectGroupByRef
   stringIteratorProtoRef stringIteratorNextRef stringProtoIteratorRef
   symbolCellRef jsonCellRef aggregateErrorCellRef wellKnownSymbolCellBase
