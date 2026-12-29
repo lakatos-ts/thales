@@ -1038,6 +1038,26 @@ setter half is absent, and the two symbol-keyed members. -/
   (·.getOwnProperty WellKnownSymbol.hasInstance.key)
   == some (Property.constant (.obj functionHasInstanceRef))
 
+/-! `Function.prototype` carries the two restricted properties
+AddRestrictedFunctionProperties (10.2.4) gives it: `caller` and
+`arguments`, in that order, each a configurable, non-enumerable accessor
+whose getter and setter are both `%ThrowTypeError%` — the same object a
+strict `arguments` object's `callee` reaches. -/
+
+#guard
+  let restricted : Property :=
+    { slot := .accessor { getter := some (.obj throwTypeErrorRef),
+                          setter := some (.obj throwTypeErrorRef) },
+      enumerable := false, configurable := true }
+  match Heap.initial.readObj functionProtoRef with
+  | some o =>
+    o.getOwnProperty "caller" == some restricted
+      && o.getOwnProperty "arguments" == some restricted
+      && (o.properties.map (·.1)).filter
+            (fun k => k == Key.str "caller" || k == Key.str "arguments")
+          == [Key.str "caller", Key.str "arguments"]
+  | none => false
+
 /-! `AggregateError`'s two links: its `prototype` chains to
 `Error.prototype`, and the constructor's own `[[Prototype]]` is `Error`,
 as every `NativeError`'s is. -/

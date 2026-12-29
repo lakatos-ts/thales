@@ -371,11 +371,11 @@ def numberToPrecisionRef : Ref := 57
 def numberToLocaleStringRef : Ref := 58
 
 /-- `%ThrowTypeError%` (10.2.4.1), the getter and the setter of a strict
-`arguments` object's `callee`. One object per realm, as the
-specification has it, which is what makes the two halves of that
-accessor the same function. It is frozen: not extensible, its `length`
-and `name` neither writable nor configurable. It has no global binding:
-nothing in source can name it. -/
+`arguments` object's `callee` and of `Function.prototype`'s `caller` and
+`arguments`. One object per realm, as the specification has it, which is
+what makes every half of those accessors the same function. It is
+frozen: not extensible, its `length` and `name` neither writable nor
+configurable. It has no global binding: nothing in source can name it. -/
 def throwTypeErrorRef : Ref := 59
 /-- `%Function.prototype%`: callable, answering `undefined`, and the
 `[[Prototype]]` of every function object in the realm and of every
@@ -1349,7 +1349,9 @@ def Heap.initial : Heap where
        -- it callable and has it answer `undefined` whatever it is
        -- handed — and it is the only function object whose
        -- `[[Prototype]]` is `Object.prototype` rather than itself. Its
-       -- `name` is the empty string, as the spec has it.
+       -- `name` is the empty string, as the spec has it. It is also
+       -- the one object that carries the restricted `caller` and
+       -- `arguments` accessors.
        { proto := some 15,
          callable := some (.native .functionProto),
          properties :=
@@ -1362,7 +1364,17 @@ def Heap.initial : Heap where
              ("toString", Property.method (.obj 67)),
              -- 20.2.3.6: no attribute at all, so a script can neither
              -- replace nor delete the intrinsic handler.
-             (WellKnownSymbol.hasInstance.key, Property.constant (.obj 106)) ] },
+             (WellKnownSymbol.hasInstance.key, Property.constant (.obj 106)),
+             -- AddRestrictedFunctionProperties (10.2.4): `caller` and
+             -- then `arguments`, each a configurable, non-enumerable
+             -- accessor whose two halves are `%ThrowTypeError%`, the
+             -- object a strict `arguments.callee` reaches too.
+             ("caller",
+              { slot := .accessor { getter := some (.obj 59), setter := some (.obj 59) },
+                enumerable := false, configurable := true }),
+             ("arguments",
+              { slot := .accessor { getter := some (.obj 59), setter := some (.obj 59) },
+                enumerable := false, configurable := true }) ] },
        -- 63: Function. The object is here because every `call`,
        -- `apply`, and `bind` spelling reaches `Function.prototype`
        -- through it and because `isConstructor(Function)` is true;
