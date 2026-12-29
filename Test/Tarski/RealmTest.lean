@@ -16,7 +16,7 @@ open Tarski
 /-! ## The shape -/
 
 #guard Heap.initial.cells.size == 40
-#guard Heap.initial.objects.size == 219
+#guard Heap.initial.objects.size == 220
 
 /-! ## Each kind's prototype
 
@@ -887,6 +887,8 @@ is, answering `Iterator`. `%WrapForValidIteratorPrototype%` inherits from
       && o.proto == some functionProtoRef
       && o.getOwnProperty "prototype" == some (Property.constant (.obj iteratorProtoRef))
       && o.getOwnProperty "from" == some (Property.method (.obj iteratorFromRef))
+      && o.getOwnProperty "concat" == some (Property.method (.obj iteratorConcatRef))
+      && iteratorConcatRef == 219
       && o.getOwnProperty "name" == some (Property.attribute (.prim (.str "Iterator")))
       && o.getOwnProperty "length" == some (Property.attribute (Value.ofNat 0))
   | none => false
@@ -911,7 +913,8 @@ is, answering `Iterator`. `%WrapForValidIteratorPrototype%` inherits from
          (iteratorFilterRef, .iteratorFilter, "filter", 1),
          (iteratorTakeRef, .iteratorTake, "take", 1),
          (iteratorDropRef, .iteratorDrop, "drop", 1),
-         (iteratorFlatMapRef, .iteratorFlatMap, "flatMap", 1) ].all fun p =>
+         (iteratorFlatMapRef, .iteratorFlatMap, "flatMap", 1),
+         (iteratorConcatRef, .iteratorConcat, "concat", 0) ].all fun p =>
   match Heap.initial.readObj p.1 with
   | some o =>
     (match o.callable with

@@ -79,8 +79,9 @@ the literal against the constants so the two cannot drift apart.
 | 205–210   | `Iterator.prototype.toArray`, `forEach`, `some`, `every`, `find`, `reduce` |
 | 211–213   | `%IteratorHelperPrototype%`, its `next` and `return`       |
 | 214–218   | `Iterator.prototype.map`, `filter`, `take`, `drop`, `flatMap` |
+| 219       | `Iterator.concat`                                         |
 
-Two hundred and nineteen objects, then, and forty cells. The
+Two hundred and twenty objects, then, and forty cells. The
 first twenty-four global bindings are cells 0–23: the seven `Error`
 constructors, then `Object`, `Array`, `String`, `print`, `$262`,
 `Number`, `Boolean`, `Math`, `NaN`, `Infinity`, `parseFloat`,
@@ -997,6 +998,9 @@ def iteratorDropRef : Ref := 217
 /-- `Iterator.prototype.flatMap` (27.1.4.6). -/
 def iteratorFlatMapRef : Ref := 218
 
+/-- `Iterator.concat` (27.1.3.1). -/
+def iteratorConcatRef : Ref := 219
+
 /-- The cell `Iterator` is bound in, after the global predicates'
 because cells are only ever appended. -/
 def iteratorCellRef : CellRef := 39
@@ -1871,7 +1875,8 @@ def Heap.initial : Heap where
        -- object allocated long before it, and has no attribute at all.
        Obj.builtinWith .iteratorCtor "Iterator" 0
          [ ("prototype", Property.constant (.obj 144)),
-           ("from", Property.method (.obj 199)) ],
+           ("from", Property.method (.obj 199)),
+           ("concat", Property.method (.obj 219)) ],
        -- 199: Iterator.from
        Obj.builtin .iteratorFrom "from" 1,
        -- 200: get Iterator.prototype.constructor
@@ -1922,6 +1927,8 @@ def Heap.initial : Heap where
        -- 217: Iterator.prototype.drop
        Obj.builtin .iteratorDrop "drop" 1,
        -- 218: Iterator.prototype.flatMap
-       Obj.builtin .iteratorFlatMap "flatMap" 1 ]
+       Obj.builtin .iteratorFlatMap "flatMap" 1,
+       -- 219: Iterator.concat
+       Obj.builtin .iteratorConcat "concat" 0 ]
 
 end Tarski
