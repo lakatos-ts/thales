@@ -168,3 +168,9 @@ test/language/global-code
 # The `Iterator` global and its helpers (#150). Tests that use generator
 # syntax stay unsupported: generators are not modeled.
 test/built-ins/Iterator
+
+# `Temporal` (#161), a class at a time. Intl is outside the model, so the
+# only calendar is `iso8601`; tests that need a time zone, a BigInt, or a
+# Proxy stay failing or unsupported.
+test/built-ins/Temporal/PlainTime
+test/built-ins/Temporal/Duration

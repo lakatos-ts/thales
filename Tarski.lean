@@ -3,6 +3,7 @@ import Tarski.Value
 import Tarski.Realm
 import Tarski.Json
 import Tarski.Monad
+import Tarski.Temporal
 import Tarski.Eval
 import Tarski.Format
 import Tarski.Decode

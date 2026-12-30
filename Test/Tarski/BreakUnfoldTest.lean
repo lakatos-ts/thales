@@ -46,6 +46,7 @@ attribute [local simp] evalExpr evalStmt evalStmts evalDeclarators evalNamed
 
 @[local simp] private theorem bump0 : (0.0 + 1.0 : Float) = 1.0 := by decide
 
+set_option maxRecDepth 4000 in
 /-- The inner loop's first iteration leaves both loops, so `n` is 1. -/
 example : runProgram program = some (.ok (some (.prim (.num 1.0)))) := by
   simp +decide [program]

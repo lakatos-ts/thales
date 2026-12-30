@@ -36,8 +36,15 @@ it, exactly as it stops `getFromUp` and the other two prototype walks.
 **`Heap.initial` stays in the set.** Folding the realm behind per-
 reference read lemmas was measured while planning lakatos-ts/lakatos#479 and did not lift
 the kernel ceiling #34 records; it made elaboration slower instead. A
-hundred-and-seventy-four-object literal heap is something `simp` pushes
+literal heap of a few hundred objects is something `simp` pushes
 `readObj` through.
+
+It is not free, though: the literal is one list, and `simp` descends it a
+cons at a time. Past about two hundred and fifty objects, which
+`Temporal` crossed (#161), that descent alone exceeds the default
+`maxRecDepth`, so every proof over the set now raises it
+(`set_option maxRecDepth 4000 in`), as the ones that allocate always
+have.
 
 **What stays outside.** The list walks a native performs —
 `listFromArrayLike` for `apply`, and `forInNext`, the step from one
@@ -291,6 +298,8 @@ attribute [tarski_eval]
   iteratorConcatRef iteratorIncludesRef iteratorJoinRef
   iteratorChunksRef iteratorWindowsRef iteratorZipRef iteratorZipKeyedRef
   iteratorProtoDisposeRef
+  temporalRef temporalCellRef plainTimeProtoRef durationProtoRef
+  PlainTimeFn.ref PlainTimeFn.all DurationFn.ref DurationFn.all TemporalFn.ref
   arrayKeysRef arrayValuesRef arrayEntriesRef objectFromEntriesRef objectGroupByRef
   stringIteratorProtoRef stringIteratorNextRef stringProtoIteratorRef
   symbolCellRef jsonCellRef aggregateErrorCellRef wellKnownSymbolCellBase

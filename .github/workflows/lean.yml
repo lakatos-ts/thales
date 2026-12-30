@@ -329,6 +329,14 @@ jobs:
           out=$(.lake/build/bin/tarski run Test/Tarski/fixtures/array-builtins.json)
           test "$out" = "true" || { echo "expected true, got $out"; exit 1; }
 
+      # #161's example: a `Temporal.PlainTime` added to, rounded, and
+      # differenced, and a `Temporal.Duration` parsed, totaled, balanced,
+      # and compared, each read back through `toString`.
+      - name: Run the temporal script
+        run: |
+          out=$(.lake/build/bin/tarski run Test/Tarski/fixtures/temporal.json)
+          test "$out" = "true" || { echo "expected true, got $out"; exit 1; }
+
   test262-slice:
     name: test262 slice ${{ matrix.shard }}/3
     needs: changes

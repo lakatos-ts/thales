@@ -53,6 +53,7 @@ attribute [local simp] evalExpr evalStmt evalStmts evalDeclarators evalNamed
 @[local simp] private theorem sum0 : (0.0 + 0.0 : Float) = 0.0 := by decide
 @[local simp] private theorem sum1 : (0.0 + 1.0 : Float) = 1.0 := by decide
 
+set_option maxRecDepth 4000 in
 /-- The loop runs twice and leaves `s` at 1, which is the script's
 completion value. -/
 example : runProgram program = some (.ok (some (.prim (.num 1.0)))) := by

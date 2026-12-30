@@ -1,0 +1,149 @@
+import Tarski.Value
+
+/-! What the `Temporal` natives decide without touching the heap.
+
+`Js/Temporal` is the arithmetic; `Tarski/Eval.lean` reads arguments and
+options off values, in the order the specification reads them, and
+allocates results. This module is the part between the two that is still
+pure: what an option's string means, which units an operation accepts,
+and the settings `until`, `since`, and `toString` derive from their
+options. Every function here answers `none` (or `false`) where the
+specification throws, and the evaluator turns that into the error. -/
+
+namespace Tarski
+
+open Js.Temporal
+
+/-- What GetTemporalUnitValuedOption answers: ~unset~, ~auto~, or a unit. -/
+inductive UnitChoice where
+  | unset
+  | auto
+  | unit (u : TimeUnit)
+deriving Repr, DecidableEq, Inhabited
+
+/-- The choice a unit option's string spells: `"auto"`, or a unit's
+singular or plural name. -/
+def UnitChoice.ofName? (name : String) : Option UnitChoice :=
+  if name == "auto" then some .auto else (TimeUnit.ofName? name).map .unit
+
+/-- The unit group ValidateTemporalUnitValue checks against. -/
+inductive UnitGroup where
+  | date | time | dateTime
+deriving Repr, DecidableEq, Inhabited
+
+/-- ValidateTemporalUnitValue: ~unset~ always passes, ~auto~ only where the
+caller lists it as an extra value, and a unit when its category is in the
+group. -/
+def UnitChoice.validIn (c : UnitChoice) (group : UnitGroup) (allowAuto : Bool := false) : Bool :=
+  match c with
+  | .unset => true
+  | .auto => allowAuto
+  | .unit u =>
+    match group with
+    | .dateTime => true
+    | .date => u.isDate
+    | .time => !u.isDate
+
+/-- ValidateTemporalRoundingIncrement. -/
+def validRoundingIncrement (increment dividend : Int) (inclusive : Bool) : Bool :=
+  let maximum := if inclusive then dividend else dividend - 1
+  increment ≤ maximum && dividend % increment == 0
+
+/-- ToSecondsStringPrecisionRecord's answer. -/
+structure SecondsPrecision where
+  precision : Precision
+  unit : TimeUnit
+  increment : Int
+deriving Repr, DecidableEq, Inhabited
+
+/-- ToSecondsStringPrecisionRecord: a `smallestUnit` decides when there is
+one, and the digit count otherwise. The caller has already refused the
+units this has no row for. -/
+def secondsPrecision (smallestUnit : UnitChoice) (digits : Option Nat) : SecondsPrecision :=
+  match smallestUnit with
+  | .unit .minute => { precision := .minute, unit := .minute, increment := 1 }
+  | .unit .second => { precision := .digits 0, unit := .second, increment := 1 }
+  | .unit .millisecond => { precision := .digits 3, unit := .millisecond, increment := 1 }
+  | .unit .microsecond => { precision := .digits 6, unit := .microsecond, increment := 1 }
+  | .unit .nanosecond => { precision := .digits 9, unit := .nanosecond, increment := 1 }
+  | _ =>
+    match digits with
+    | none => { precision := .auto, unit := .nanosecond, increment := 1 }
+    | some 0 => { precision := .digits 0, unit := .second, increment := 1 }
+    | some n =>
+      if n ≤ 3 then { precision := .digits n, unit := .millisecond, increment := 10 ^ (3 - n) }
+      else if n ≤ 6 then { precision := .digits n, unit := .microsecond, increment := 10 ^ (6 - n) }
+      else { precision := .digits n, unit := .nanosecond, increment := 10 ^ (9 - n) }
+
+/-- GetDifferenceSettings' answer. -/
+structure DifferenceSettings where
+  smallestUnit : TimeUnit
+  largestUnit : TimeUnit
+  roundingMode : RoundingMode
+  roundingIncrement : Int
+deriving Repr, DecidableEq, Inhabited
+
+/-- GetDifferenceSettings after its four reads: the validation and the
+defaults. `none` is its `RangeError`. -/
+def differenceSettings (since : Bool) (largestUnit : UnitChoice) (roundingIncrement : Int)
+    (roundingMode : RoundingMode) (smallestUnit : UnitChoice) (group : UnitGroup)
+    (disallowed : List TimeUnit) (fallbackSmallestUnit smallestLargestDefaultUnit : TimeUnit) :
+    Option DifferenceSettings := do
+  guard (largestUnit.validIn group true)
+  match largestUnit with
+  | .unit u => guard (!disallowed.contains u)
+  | _ => pure ()
+  guard (smallestUnit.validIn group)
+  let smallest := match smallestUnit with
+    | .unit u => u
+    | _ => fallbackSmallestUnit
+  guard (!disallowed.contains smallest)
+  let defaultLargest := TimeUnit.larger smallestLargestDefaultUnit smallest
+  let largest := match largestUnit with
+    | .unit u => u
+    | _ => defaultLargest
+  guard (TimeUnit.larger largest smallest == largest)
+  match smallest.maximumRoundingIncrement with
+  | some maximum => guard (validRoundingIncrement roundingIncrement maximum false)
+  | none => pure ()
+  pure { smallestUnit := smallest, largestUnit := largest,
+         roundingMode := if since then roundingMode.negate else roundingMode,
+         roundingIncrement }
+
+/-- A time's fields and the property each is read from, in the
+alphabetical order ToTemporalTimeRecord reads them. -/
+def timeFieldNames : List (String × TimeUnit) :=
+  [ ("hour", .hour), ("microsecond", .microsecond), ("millisecond", .millisecond),
+    ("minute", .minute), ("nanosecond", .nanosecond), ("second", .second) ]
+
+/-- A duration's fields and the property each is read from, in the
+alphabetical order ToTemporalPartialDurationRecord reads them. -/
+def durationFieldNames : List (String × TimeUnit) :=
+  [ ("days", .day), ("hours", .hour), ("microseconds", .microsecond),
+    ("milliseconds", .millisecond), ("minutes", .minute), ("months", .month),
+    ("nanoseconds", .nanosecond), ("seconds", .second), ("weeks", .week), ("years", .year) ]
+
+/-- A time with one field replaced; a date unit names no field. -/
+def timeWith (t : IsoTime) (u : TimeUnit) (v : Int) : IsoTime :=
+  match u with
+  | .hour => { t with hour := v }
+  | .minute => { t with minute := v }
+  | .second => { t with second := v }
+  | .millisecond => { t with millisecond := v }
+  | .microsecond => { t with microsecond := v }
+  | .nanosecond => { t with nanosecond := v }
+  | _ => t
+
+/-- A time with each listed field replaced. -/
+def timeWithAll (t : IsoTime) (fields : List (TimeUnit × Int)) : IsoTime :=
+  fields.foldl (fun t (u, v) => timeWith t u v) t
+
+/-- A duration with each listed field replaced. -/
+def durationWithAll (d : Duration) (fields : List (TimeUnit × Int)) : Duration :=
+  fields.foldl (fun d (u, v) => d.set u v) d
+
+/-- A duration from the constructor's ten arguments, in its order. -/
+def durationOfList (xs : List Int) : Duration :=
+  durationWithAll {} (TimeUnit.all.zip xs)
+
+end Tarski
