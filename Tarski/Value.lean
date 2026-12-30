@@ -620,6 +620,8 @@ inductive NativeFn where
   | iteratorHelperNext
   /-- `%IteratorHelperPrototype%.return` (27.1.2.1.2). -/
   | iteratorHelperReturn
+  /-- `Iterator.concat` (27.1.3.1). -/
+  | iteratorConcat
   /-- `%ArrayIteratorPrototype%.next` (23.1.5.2.1). -/
   | arrayIteratorNext
   /-- `Array.prototype.keys` (23.1.3.19). -/
@@ -792,6 +794,11 @@ inductive HelperState where
   inner iterator being drained, when one is open. -/
   | flatMap (underlying : IteratorRecord) (mapper : Value) (counter : Nat)
       (inner : Option IteratorRecord)
+  /-- `Iterator.concat`: the iterables not yet opened, each as the
+  `@@iterator` method read when `concat` was called and the object it
+  was read from, and the inner iterator being drained, when one is open.
+  It has no underlying iterator: what it holds is opened as it goes. -/
+  | concat (remaining : List (Value × Value)) (inner : Option IteratorRecord)
 deriving Repr, DecidableEq, Inhabited
 
 /-- `[[ArrayLikeIterationKind]]` (23.1.5.1): which of the three things an

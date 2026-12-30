@@ -3970,7 +3970,7 @@ def callNative (f : NativeFn) (thisArg : Value) (args : List Value) : EvalM Valu
   -- The lazy helpers and the two methods of the object they answer are
   -- one more group, with the same standing.
   | .iteratorMap | .iteratorFilter | .iteratorTake | .iteratorDrop | .iteratorFlatMap
-  | .iteratorHelperNext | .iteratorHelperReturn =>
+  | .iteratorHelperNext | .iteratorHelperReturn | .iteratorConcat =>
     callIteratorLazyNative f thisArg args
   | .print => do
     -- The host's output binding. There is no IO in `EvalM`, so the line
@@ -4854,6 +4854,40 @@ def flatMapStep (ir : IteratorRecord) (fn : Value) (k : Nat) :
       | .ok inner => flatMapStep ir fn k (some inner)
   partial_fixpoint
 
+/-- `Iterator.concat`'s arguments, checked left to right when it is
+called (27.1.3.1 step 2): each must be an object whose `@@iterator`,
+read here and once, is callable. Nothing is opened. -/
+def concatIterables : List Value → EvalM (List (Value × Value))
+  | [] => pure []
+  | item :: rest => do
+    if !isObjectValue item then
+      throwJsError .typeError s!"{formatValue item} is not iterable"
+    else
+      match ← getMethod item WellKnownSymbol.iterator.key with
+      | none => throwJsError .typeError s!"{formatValue item} is not iterable"
+      | some method => do pure ((method, item) :: (← concatIterables rest))
+  partial_fixpoint
+
+/-- `Iterator.concat`'s body from one yield to the next (27.1.3.1 step
+3.a). With an inner iterator open, step it, falling through to the next
+iterable when it ends; without one, open the next iterable by calling
+the method read at the start, or end when none is left. A throw from an
+inner iterator closes nothing: it threw for itself. -/
+def concatStep : List (Value × Value) → Option IteratorRecord →
+    EvalM (Option (Value × HelperState))
+  | remaining, some inner => do
+    match ← iteratorStep inner with
+    | some v => pure (some (v, .concat remaining (some inner)))
+    | none => concatStep remaining none
+  | [], none => pure none
+  | (method, iterable) :: rest, none => do
+    let iterator ← callFunction method iterable []
+    if isObjectValue iterator then do
+      let inner ← getIteratorDirect iterator
+      concatStep rest (some inner)
+    else throwJsError .typeError "Result of the Symbol.iterator method is not an object"
+  partial_fixpoint
+
 /-- One helper body run from where it is suspended to its next yield:
 the value yielded and the state to suspend in, or `none` at the end. A
 throw is the body's own; `iteratorHelperNext` completes the helper on
@@ -4884,6 +4918,7 @@ def helperStep : HelperState → EvalM (Option (Value × HelperState))
       | some v => pure (some (v, .drop ir (some 0)))
     else pure none
   | .flatMap ir fn k inner => flatMapStep ir fn k inner
+  | .concat remaining inner => concatStep remaining inner
   partial_fixpoint
 
 /-- What `return` at a yield does to a helper's iterators: the yield
@@ -4900,11 +4935,17 @@ def helperClose : HelperState → EvalM Unit
       iteratorClose ir (some c)
       throwCompletion c
     | .ok () => iteratorClose ir none
+  | .concat _ (some inner) => iteratorClose inner none
+  | .concat _ none => pure ()
   partial_fixpoint
 
-/-- The underlying Iterator Record of a helper that has not started. -/
-def HelperState.underlying : HelperState → IteratorRecord
-  | .map ir _ _ | .filter ir _ _ | .take ir _ | .drop ir _ | .flatMap ir _ _ _ => ir
+/-- `[[UnderlyingIterators]]` of a helper that has not started: what
+`return` closes then. `Iterator.concat` has none — it opens its
+iterables as it goes — so its `return` before the first `next` closes
+nothing. -/
+def HelperState.underlying? : HelperState → Option IteratorRecord
+  | .map ir _ _ | .filter ir _ _ | .take ir _ | .drop ir _ | .flatMap ir _ _ _ => some ir
+  | .concat _ _ => none
 
 /-- A fresh Iterator Helper suspended at its start. -/
 def newIteratorHelper (state : HelperState) : EvalM Value := do
@@ -4913,8 +4954,8 @@ def newIteratorHelper (state : HelperState) : EvalM Value := do
   pure (.obj r)
 
 /-- The lazy helpers of `Iterator.prototype` (27.1.4) — `map`, `filter`,
-`take`, `drop`, `flatMap` — and `%IteratorHelperPrototype%`'s `next` and
-`return` (27.1.2.1).
+`take`, `drop`, `flatMap` — `Iterator.concat` (27.1.3.1), and
+`%IteratorHelperPrototype%`'s `next` and `return` (27.1.2.1).
 
 A helper method validates, reads `next`, and allocates: nothing is
 stepped until the helper's own `next`. That `next` is GeneratorResume
@@ -4925,11 +4966,11 @@ without a generator: `running` and a receiver with no slot are refused,
 throw.
 
 `return` on a helper that has not started completes it and closes the
-underlying iterator (27.1.2.1.2 step 4); at a yield it runs
+underlying iterator, when it has one (27.1.2.1.2 step 4); at a yield it runs
 `helperClose`; completed, it answers a finished result.
 
 The arm for anything else is unreachable: `callNative` routes exactly
-the seven constructors below here. -/
+the eight constructors below here. -/
 def callIteratorLazyNative (f : NativeFn) (thisArg : Value) (args : List Value) :
     EvalM Value :=
   match f with
@@ -4953,6 +4994,8 @@ def callIteratorLazyNative (f : NativeFn) (thisArg : Value) (args : List Value) 
     let (ir, limit) ← iteratorLimitEntry "Iterator.prototype.drop" thisArg
       (args.headD undefValue)
     newIteratorHelper (.drop ir limit)
+  | .iteratorConcat => do
+    newIteratorHelper (.concat (← concatIterables args) none)
   | .iteratorHelperNext | .iteratorHelperReturn => do
     let method := match f with
       | .iteratorHelperNext => "next"
@@ -4983,7 +5026,9 @@ def callIteratorLazyNative (f : NativeFn) (thisArg : Value) (args : List Value) 
             createIterResult v false
         | .suspendedStart, _ => do
           enter .completed state
-          iteratorClose state.underlying none
+          match state.underlying? with
+          | some ir => iteratorClose ir none
+          | none => pure ()
           createIterResult undefValue true
         | .suspendedYield, _ => do
           enter .running state
