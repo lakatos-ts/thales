@@ -257,6 +257,10 @@ new refusal is written against a list rather than invented.
 | an `@@iterator` that answers a primitive           | `TypeError`      | `Result of the Symbol.iterator method is not an object`       |
 | a `next` or `return` that answers a primitive      | `TypeError`      | `Iterator result {v} is not an object`                        |
 | an iterator's `next` off an iterator of its kind    | `TypeError`      | `next method called on incompatible receiver {v}`             |
+| an `Iterator.from` wrapper's `return` off a wrapper | `TypeError`      | `return method called on incompatible receiver {v}`           |
+| `Iterator` called without `new`                    | `TypeError`      | `Constructor Iterator requires 'new'`                         |
+| `new Iterator()`, NewTarget being `Iterator` itself | `TypeError`      | `Abstract class Iterator not directly constructable`          |
+| `Iterator.from` of a primitive that is not a String | `TypeError`      | `Iterator.from called on non-object`                          |
 | an object pattern destructuring `undefined` or `null` | `TypeError`   | `Cannot destructure '{v}' as it is {undefined\|null}.`        |
 | `Object.fromEntries` over a non-object entry       | `TypeError`      | `Iterator value {v} is not an entry object`                   |
 | a `.spread` reached outside a list                 | `SyntaxError`    | `Unexpected token '...'`                                      |
@@ -635,6 +639,9 @@ def NativeFn.constructs : NativeFn → Bool
   -- is `constructNative`'s `TypeError`.
   | .symbolCtor => true
   | .aggregateErrorCtor => true
+  -- 27.1.3.1: `Iterator` has a `[[Construct]]`, which is what lets a
+  -- class extend it; a direct `new` is `constructNative`'s `TypeError`.
+  | .iteratorCtor => true
   | _ => false
 
 /-- `Number.prototype.toString`'s radix: ToIntegerOrInfinity of the
@@ -1144,17 +1151,6 @@ def makeArguments (args : List Value) : EvalM Value := do
                                   setter := some (.obj throwTypeErrorRef) },
               enumerable := false, configurable := false })] }
   pure (.obj r)
-
-/-- An Iterator Record (7.4.1) without `[[Done]]`: the iterator object
-and its `next`, which GetIterator reads **once**, so replacing `next`
-after the loop has started changes nothing. *Done* is not a field here
-but a code path — see this module's header. -/
-structure IteratorRecord where
-  /-- `[[Iterator]]`. -/
-  iterator : Value
-  /-- `[[NextMethod]]`. -/
-  next : Value
-deriving Repr, Inhabited
 
 /-- How a destructuring leaf is written. `.init` is
 InitializeReferencedBinding on a cell an instantiation already
@@ -3303,6 +3299,12 @@ def constructNative (n : NativeFn) (newTarget : Value) (args : List Value) : Eva
   match n with
   -- 20.4.1: `Symbol` has a `[[Construct]]`, and all it does is refuse.
   | .symbolCtor => throwJsError .typeError "Symbol is not a constructor"
+  -- 27.1.3.1.1: abstract. NewTarget being `Iterator` itself is the one
+  -- `new` that refuses; a subclass's instance is an ordinary object.
+  | .iteratorCtor =>
+    if newTarget == .obj iteratorCtorRef then
+      throwJsError .typeError "Abstract class Iterator not directly constructable"
+    else do pure (.obj (← allocFromConstructor newTarget iteratorProtoRef))
   | .numberCtor => do
     let x ← numberArg args
     let proto ← allocFromConstructor newTarget numberProtoRef
@@ -3937,6 +3939,13 @@ def callNative (f : NativeFn) (thisArg : Value) (args : List Value) : EvalM Valu
   | .arrayEntries | .objectFromEntries | .objectGroupBy
   | .stringProtoIterator | .stringIteratorNext =>
     callIteratorNative f thisArg args
+  -- The `Iterator` global is a group of its own beside that one and,
+  -- like `callReflectNative`, outside `tarski_eval`: its members walk
+  -- iterators the heap holds, which is `rw`'s work and never a simp
+  -- set's.
+  | .iteratorCtor | .iteratorProtoConstructorGet | .iteratorProtoConstructorSet
+  | .iteratorFrom | .iteratorWrapNext | .iteratorWrapReturn =>
+    callIteratorHelperNative f thisArg args
   | .print => do
     -- The host's output binding. There is no IO in `EvalM`, so the line
     -- is appended to `%PrintLog%` and the binary writes the log out once
@@ -4363,6 +4372,33 @@ def jsonSpaceOf (spaceArg : Value) : EvalM Value := do
   | _ => pure spaceArg
   partial_fixpoint
 
+/-- SetterThatIgnoresPrototypeProperties (27.1.4.1's and 27.1.4.14's
+setter, with `home` being `Iterator.prototype`): the two refusals are the
+ones a write to a non-writable data property of `home` would be, a
+receiver with its own `key` takes an ordinary write, and a receiver
+without one has it *defined* — which is what lets `it.constructor = v`
+and `it[Symbol.toStringTag] = v` work on an object that merely inherits
+from `Iterator.prototype`, as they would were the two data properties. -/
+def setterThatIgnoresPrototypeProperties (thisArg : Value) (home : Ref) (key : Key)
+    (v : Value) : EvalM Value :=
+  match thisArg with
+  | .obj r =>
+    if r == home then
+      throwJsError .typeError
+        s!"Cannot assign to read only property '{key}' of object '#<Object>'"
+    else do
+      match (← readObj r).getOwnProperty key with
+      | none =>
+        definePropertyOrThrow r key
+          { value := some v, writable := some true, enumerable := some true,
+            configurable := some true }
+      | some _ => setProp thisArg key v
+      pure undefValue
+  | _ =>
+    throwJsError .typeError
+      s!"Cannot set properties of {formatValue thisArg} (setting '{key}')"
+  partial_fixpoint
+
 /-- The iteration surface: `%IteratorPrototype%[@@iterator]`, the Array
 Iterator, and the two `Object` members that consume an iterable.
 
@@ -4392,28 +4428,8 @@ def callIteratorNative (f : NativeFn) (thisArg : Value) (args : List Value) :
   | .iteratorProtoIterator => pure thisArg
   | .iteratorProtoToStringTagGet => pure (.prim (.str "Iterator"))
   | .iteratorProtoToStringTagSet =>
-    -- SetterThatIgnoresPrototypeProperties with `%IteratorPrototype%` as
-    -- home: the two refusals are the ones a write to a non-writable data
-    -- property of the home would be, an own tag takes an ordinary write,
-    -- and a receiver without one has it *defined*.
-    let key := WellKnownSymbol.toStringTag.key
-    let v := args.headD undefValue
-    match thisArg with
-    | .obj r =>
-      if r == iteratorProtoRef then
-        throwJsError .typeError
-          s!"Cannot assign to read only property '{key}' of object '#<Object>'"
-      else do
-        match (← readObj r).getOwnProperty key with
-        | none =>
-          definePropertyOrThrow r key
-            { value := some v, writable := some true, enumerable := some true,
-              configurable := some true }
-        | some _ => setProp thisArg key v
-        pure undefValue
-    | _ =>
-      throwJsError .typeError
-        s!"Cannot set properties of {formatValue thisArg} (setting '{key}')"
+    setterThatIgnoresPrototypeProperties thisArg iteratorProtoRef
+      WellKnownSymbol.toStringTag.key (args.headD undefValue)
   | .arrayKeys | .arrayValues | .arrayEntries => do
     let o ← toObjectValue thisArg
     let kind := match f with
@@ -4507,6 +4523,96 @@ def callIteratorNative (f : NativeFn) (thisArg : Value) (args : List Value) :
         groupByInto ir cb groups 0
         pure (.obj groups)
       else throwJsError .typeError "not a function"
+  | _ => pure undefValue
+  partial_fixpoint
+
+/-- GetMethod (7.3.11): `none` for a member that is absent, `undefined`,
+or `null`; one that is there and not callable is the refusal. -/
+def getMethod (v : Value) (key : Key) : EvalM (Option Value) := do
+  match ← getProp v key with
+  | .prim .undef | .prim .null => pure none
+  | f => if ← isCallable f then pure (some f) else throwJsError .typeError "not a function"
+  partial_fixpoint
+
+/-- GetIteratorDirect (7.4.2): the object *is* the iterator, and its
+`next` is read here, once. -/
+def getIteratorDirect (obj : Value) : EvalM IteratorRecord := do
+  let next ← getProp obj "next"
+  pure { iterator := obj, next }
+  partial_fixpoint
+
+/-- GetIteratorFlattenable (7.4.4). `iterateStrings` is the
+specification's *iterate-string-primitives*: a String primitive is then
+asked for its iterator like an object, and every other primitive is
+refused either way, under `who`'s name. An operand with no `@@iterator`
+is taken to be an iterator already. -/
+def getIteratorFlattenable (v : Value) (iterateStrings : Bool) (who : String) :
+    EvalM IteratorRecord := do
+  let admitted := isObjectValue v ||
+    (iterateStrings && match v with | .prim (.str _) => true | _ => false)
+  if !admitted then throwJsError .typeError s!"{who} called on non-object"
+  else do
+    let iterator ← match ← getMethod v WellKnownSymbol.iterator.key with
+      | none => pure v
+      | some m => callFunction m v []
+    if isObjectValue iterator then getIteratorDirect iterator
+    else throwJsError .typeError "Result of the Symbol.iterator method is not an object"
+  partial_fixpoint
+
+/-- The `[[Iterated]]` record of an `Iterator.from` wrapper, or the
+refusal a `%WrapForValidIteratorPrototype%` method named `method` gives
+any other receiver (RequireInternalSlot). -/
+def iteratorWrapRecord (method : String) (thisArg : Value) : EvalM IteratorRecord := do
+  let refuse : EvalM IteratorRecord :=
+    throwJsError .typeError
+      s!"{method} method called on incompatible receiver {formatValue thisArg}"
+  match thisArg with
+  | .obj r => do
+    match (← readObj r).kind with
+    | .iteratorWrap ir => pure ir
+    | _ => refuse
+  | _ => refuse
+
+/-- The `Iterator` global (27.1.3): the constructor's call, the
+`constructor` accessor on `Iterator.prototype`, `Iterator.from`, and the
+two methods of the wrapper `from` builds.
+
+`Iterator` **called** always refuses; what `new` does is
+`constructNative`'s. `Iterator.from` answers the iterator it was led to
+when that iterator already inherits from `Iterator.prototype` —
+OrdinaryHasInstance against the intrinsic, so rebinding the global
+changes nothing — and otherwise wraps it. The wrapper's `next` calls the
+`next` read when the wrapper was made; its `return` reads the
+underlying `return` anew each time and, finding none, answers a finished
+result without touching the iterator.
+
+The arm for anything else is unreachable: `callNative` routes exactly
+the six constructors below here. -/
+def callIteratorHelperNative (f : NativeFn) (thisArg : Value) (args : List Value) :
+    EvalM Value :=
+  match f with
+  | .iteratorCtor => throwJsError .typeError "Constructor Iterator requires 'new'"
+  | .iteratorProtoConstructorGet => pure (.obj iteratorCtorRef)
+  | .iteratorProtoConstructorSet =>
+    setterThatIgnoresPrototypeProperties thisArg iteratorProtoRef "constructor"
+      (args.headD undefValue)
+  | .iteratorFrom => do
+    let ir ← getIteratorFlattenable (args.headD undefValue) true "Iterator.from"
+    let inherits ← match ir.iterator with
+      | .obj o => protoChainHas o iteratorProtoRef
+      | _ => pure false
+    if inherits then pure ir.iterator
+    else do
+      let r ← allocObj { proto := some iteratorWrapProtoRef, kind := .iteratorWrap ir }
+      pure (.obj r)
+  | .iteratorWrapNext => do
+    let ir ← iteratorWrapRecord "next" thisArg
+    callFunction ir.next ir.iterator []
+  | .iteratorWrapReturn => do
+    let ir ← iteratorWrapRecord "return" thisArg
+    match ← getMethod ir.iterator "return" with
+    | none => createIterResult undefValue true
+    | some ret => callFunction ret ir.iterator []
   | _ => pure undefValue
   partial_fixpoint
 

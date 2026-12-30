@@ -164,3 +164,7 @@ test/language/expressions/new.target
 # it parse-phase negatives. The six for `new.target` and `super` are the
 # bridge's refusals (lakatos-ts/lemma#10).
 test/language/global-code
+
+# The `Iterator` global and its helpers (#150). Tests that use generator
+# syntax stay unsupported: generators are not modeled.
+test/built-ins/Iterator

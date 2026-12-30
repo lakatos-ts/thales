@@ -281,6 +281,9 @@ attribute [tarski_eval]
   objectGetOwnPropertySymbolsRef errorIsErrorRef
   iteratorProtoRef iteratorProtoIteratorRef arrayIteratorProtoRef arrayIteratorNextRef
   iteratorProtoToStringTagGetRef iteratorProtoToStringTagSetRef
+  iteratorCtorRef iteratorFromRef iteratorProtoConstructorGetRef
+  iteratorProtoConstructorSetRef iteratorWrapProtoRef iteratorWrapNextRef
+  iteratorWrapReturnRef iteratorCellRef
   arrayKeysRef arrayValuesRef arrayEntriesRef objectFromEntriesRef objectGroupByRef
   stringIteratorProtoRef stringIteratorNextRef stringProtoIteratorRef
   symbolCellRef jsonCellRef aggregateErrorCellRef wellKnownSymbolCellBase

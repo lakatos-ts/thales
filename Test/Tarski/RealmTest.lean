@@ -15,8 +15,8 @@ open Tarski
 
 /-! ## The shape -/
 
-#guard Heap.initial.cells.size == 39
-#guard Heap.initial.objects.size == 198
+#guard Heap.initial.cells.size == 40
+#guard Heap.initial.objects.size == 205
 
 /-! ## Each kind's prototype
 
@@ -68,7 +68,7 @@ constructor object. -/
         | some c => c.value == some (.obj k.ctorRef)
         | none => false)
 
-#guard globalEnv.length == 26
+#guard globalEnv.length == 27
 
 /-! ## `Error.prototype.toString` -/
 
@@ -841,7 +841,7 @@ binding: nothing in source names one.
 (`Iterator.prototype [ %Symbol.toStringTag% ]`, #67), not the data property every other tag here is: a getter that
 answers `"Iterator"` and a setter that is
 SetterThatIgnoresPrototypeProperties, non-enumerable and configurable.
-The two functions are the last two objects of the realm, appended. -/
+The two functions were appended after everything that came before them. -/
 
 #guard iteratorProtoToStringTagGetRef == 196 && iteratorProtoToStringTagSetRef == 197
 #guard (Heap.initial.readObj iteratorProtoRef).bind
@@ -861,6 +861,60 @@ The two functions are the last two objects of the realm, appended. -/
       && o.getOwnProperty "name" == some (Property.attribute (.prim (.str p.2.2.1)))
       && o.getOwnProperty "length" == some (Property.attribute (Value.ofNat p.2.2.2))
       && o.proto == some functionProtoRef
+  | none => false
+
+/-! ## `Iterator`, the global (#150)
+
+`Iterator` is bound in a writable cell appended after the global
+predicates', and its `prototype` — no attribute at all — is
+`%IteratorPrototype%`, an object allocated long before the constructor.
+`Iterator.prototype.constructor` is an accessor of the shape the tag's
+is, answering `Iterator`. `%WrapForValidIteratorPrototype%` inherits from
+`Iterator.prototype` and has no binding. -/
+
+#guard iteratorCtorRef == 198 && iteratorFromRef == 199
+  && iteratorProtoConstructorGetRef == 200 && iteratorProtoConstructorSetRef == 201
+  && iteratorWrapProtoRef == 202 && iteratorWrapNextRef == 203
+  && iteratorWrapReturnRef == 204 && iteratorCellRef == 39
+#guard Env.lookup globalEnv "Iterator" == some iteratorCellRef
+#guard (Heap.initial.read iteratorCellRef).bind (·.value) == some (.obj iteratorCtorRef)
+#guard (Heap.initial.read iteratorCellRef).map (·.mutable) == some true
+#guard match Heap.initial.readObj iteratorCtorRef with
+  | some o =>
+    (match o.callable with
+     | some (.native .iteratorCtor) => true
+     | _ => false)
+      && o.proto == some functionProtoRef
+      && o.getOwnProperty "prototype" == some (Property.constant (.obj iteratorProtoRef))
+      && o.getOwnProperty "from" == some (Property.method (.obj iteratorFromRef))
+      && o.getOwnProperty "name" == some (Property.attribute (.prim (.str "Iterator")))
+      && o.getOwnProperty "length" == some (Property.attribute (Value.ofNat 0))
+  | none => false
+#guard (Heap.initial.readObj iteratorProtoRef).bind (·.getOwnProperty "constructor")
+  == some { slot := .accessor { getter := some (.obj iteratorProtoConstructorGetRef),
+                                setter := some (.obj iteratorProtoConstructorSetRef) },
+            enumerable := false, configurable := true }
+#guard [ (iteratorFromRef, NativeFn.iteratorFrom, "from", 1),
+         (iteratorProtoConstructorGetRef, .iteratorProtoConstructorGet, "get constructor", 0),
+         (iteratorProtoConstructorSetRef, .iteratorProtoConstructorSet, "set constructor", 1),
+         (iteratorWrapNextRef, .iteratorWrapNext, "next", 0),
+         (iteratorWrapReturnRef, .iteratorWrapReturn, "return", 0) ].all fun p =>
+  match Heap.initial.readObj p.1 with
+  | some o =>
+    (match o.callable with
+     | some (.native f) => f == p.2.1
+     | _ => false)
+      && o.getOwnProperty "name" == some (Property.attribute (.prim (.str p.2.2.1)))
+      && o.getOwnProperty "length" == some (Property.attribute (Value.ofNat p.2.2.2))
+      && o.proto == some functionProtoRef
+      && o.getOwn "prototype" == none
+  | none => false
+#guard match Heap.initial.readObj iteratorWrapProtoRef with
+  | some o =>
+    o.proto == some iteratorProtoRef
+      && o.callable.isNone
+      && o.getOwnProperty "next" == some (Property.method (.obj iteratorWrapNextRef))
+      && o.getOwnProperty "return" == some (Property.method (.obj iteratorWrapReturnRef))
   | none => false
 
 #guard match Heap.initial.readObj arrayIteratorProtoRef with

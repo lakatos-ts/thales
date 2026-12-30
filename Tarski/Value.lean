@@ -575,6 +575,23 @@ inductive NativeFn where
   SetterThatIgnoresPrototypeProperties, so the tag is assignable through
   an inheriting object as a writable data property's would be. -/
   | iteratorProtoToStringTagSet
+  -- The `Iterator` global (27.1.3), `callNative`'s
+  -- `callIteratorHelperNative` group.
+  /-- `Iterator` (27.1.3.1.1), the abstract constructor: a call refuses,
+  and so does a `new` whose NewTarget is `Iterator` itself. -/
+  | iteratorCtor
+  /-- `get Iterator.prototype.constructor` (27.1.4.1), which answers
+  `Iterator`. -/
+  | iteratorProtoConstructorGet
+  /-- `set Iterator.prototype.constructor`:
+  SetterThatIgnoresPrototypeProperties, as the tag's setter is. -/
+  | iteratorProtoConstructorSet
+  /-- `Iterator.from` (27.1.3.2.1). -/
+  | iteratorFrom
+  /-- `%WrapForValidIteratorPrototype%.next` (27.1.3.2.1.1.1). -/
+  | iteratorWrapNext
+  /-- `%WrapForValidIteratorPrototype%.return` (27.1.3.2.1.1.2). -/
+  | iteratorWrapReturn
   /-- `%ArrayIteratorPrototype%.next` (23.1.5.2.1). -/
   | arrayIteratorNext
   /-- `Array.prototype.keys` (23.1.3.19). -/
@@ -700,6 +717,18 @@ inductive Callable where
   | bound (b : BoundFunction)
 deriving Repr, Inhabited
 
+/-- An Iterator Record (7.4.1) without `[[Done]]`: the iterator object
+and its `next`, which GetIterator reads **once**, so replacing `next`
+after the loop has started changes nothing. *Done* is not a field here
+but a code path — see `Tarski/Eval.lean`'s header. It is here, and
+decidable, because an `Iterator.from` wrapper keeps one in a slot. -/
+structure IteratorRecord where
+  /-- `[[Iterator]]`. -/
+  iterator : Value
+  /-- `[[NextMethod]]`. -/
+  next : Value
+deriving Repr, DecidableEq, Inhabited
+
 /-- `[[ArrayLikeIterationKind]]` (23.1.5.1): which of the three things an
 Array Iterator answers per step. -/
 inductive IterKind where
@@ -745,7 +774,10 @@ change — which is also what puts it first among the non-index keys.
 `[[ArrayLikeIterationKind]]` — and `stringIterator` the String
 Iterator's two (22.1.5.1), each with a `none` for the `undefined` the
 specification writes into the first when the walk runs out; they are
-fields for the same reason a `length` is. -/
+fields for the same reason a `length` is. `iteratorWrap` is the
+`[[Iterated]]` slot of the object `Iterator.from` wraps a foreign
+iterator in (27.1.3.2.1.1): the record whose `next` and `return` the
+wrapper forwards to. -/
 inductive ObjKind where
   | ordinary
   | array (length : Nat) (lengthWritable : Bool)
@@ -757,6 +789,7 @@ inductive ObjKind where
   | symbol (value : Symbol)
   | arrayIterator (iterated : Option Value) (kind : IterKind) (index : Nat)
   | stringIterator (iterated : Option Js.JsString) (index : Nat)
+  | iteratorWrap (iterated : IteratorRecord)
 deriving Repr, DecidableEq, Inhabited
 
 /-- An accessor property's two functions. Named `getter` and `setter`
