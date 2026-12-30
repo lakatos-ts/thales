@@ -3972,7 +3972,8 @@ def callNative (f : NativeFn) (thisArg : Value) (args : List Value) : EvalM Valu
   | .iteratorCtor | .iteratorProtoConstructorGet | .iteratorProtoConstructorSet
   | .iteratorFrom | .iteratorWrapNext | .iteratorWrapReturn
   | .iteratorToArray | .iteratorForEach | .iteratorSome | .iteratorEvery
-  | .iteratorFind | .iteratorReduce | .iteratorIncludes | .iteratorJoin =>
+  | .iteratorFind | .iteratorReduce | .iteratorIncludes | .iteratorJoin
+  | .iteratorProtoDispose =>
     callIteratorHelperNative f thisArg args
   -- The lazy helpers and the two methods of the object they answer are
   -- one more group, with the same standing.
@@ -4816,6 +4817,13 @@ def callIteratorHelperNative (f : NativeFn) (thisArg : Value) (args : List Value
       match ← iteratorStep ir with
       | none => throwJsError .typeError "Reduce of empty iterator with no initial value"
       | some first => iteratorReduceFrom ir fn first 1
+  | .iteratorProtoDispose => do
+    -- 27.1.4.14: `return`, if the receiver has one, and `undefined`.
+    match ← getMethod thisArg "return" with
+    | none => pure undefValue
+    | some ret => do
+      let _ ← callFunction ret thisArg []
+      pure undefValue
   | .iteratorIncludes => do
     requireIteratorReceiver "Iterator.prototype.includes" thisArg
     let refusal := "skippedElements must be a non-negative integer or Infinity"

@@ -637,6 +637,8 @@ inductive NativeFn where
   | iteratorZip
   /-- `Iterator.zipKeyed` (27.1.3). -/
   | iteratorZipKeyed
+  /-- `Iterator.prototype[@@dispose]` (27.1.4.14). -/
+  | iteratorProtoDispose
   /-- `%ArrayIteratorPrototype%.next` (23.1.5.2.1). -/
   | arrayIteratorNext
   /-- `Array.prototype.keys` (23.1.3.19). -/

@@ -15,8 +15,8 @@ open Tarski
 
 /-! ## The shape -/
 
-#guard Heap.initial.cells.size == 40
-#guard Heap.initial.objects.size == 226
+#guard Heap.initial.cells.size == 41
+#guard Heap.initial.objects.size == 227
 
 /-! ## Each kind's prototype
 
@@ -923,7 +923,8 @@ is, answering `Iterator`. `%WrapForValidIteratorPrototype%` inherits from
          (iteratorChunksRef, .iteratorChunks, "chunks", 1),
          (iteratorWindowsRef, .iteratorWindows, "windows", 1),
          (iteratorZipRef, .iteratorZip, "zip", 1),
-         (iteratorZipKeyedRef, .iteratorZipKeyed, "zipKeyed", 1) ].all fun p =>
+         (iteratorZipKeyedRef, .iteratorZipKeyed, "zipKeyed", 1),
+         (iteratorProtoDisposeRef, .iteratorProtoDispose, "[Symbol.dispose]", 0) ].all fun p =>
   match Heap.initial.readObj p.1 with
   | some o =>
     (match o.callable with
@@ -1047,10 +1048,14 @@ immutable, empty, and never read. -/
 #guard (Heap.initial.read jsonCellRef).map (·.mutable) == some true
 #guard (Heap.initial.read aggregateErrorCellRef).map (·.mutable) == some true
 
--- The thirteen identity cells, in 6.1.5.1's order, starting where the
--- three bindings above leave off.
+-- Thirteen identity cells, in 6.1.5.1's order, starting where the three
+-- bindings above leave off, and `Symbol.dispose`'s, appended at 40.
 #guard WellKnownSymbol.all.map (·.id)
-  == (List.range 13).map (fun i => wellKnownSymbolCellBase + i)
+  == (List.range 13).map (fun i => wellKnownSymbolCellBase + i) ++ [40]
+#guard (Heap.initial.readObj iteratorProtoRef).bind
+    (·.getOwnProperty WellKnownSymbol.dispose.key)
+  == some (Property.method (.obj iteratorProtoDisposeRef))
+#guard iteratorProtoDisposeRef == 226
 #guard WellKnownSymbol.all.all fun w =>
   match Heap.initial.read w.id with
   | some c => !c.mutable && c.value.isNone
@@ -1101,7 +1106,7 @@ setter half is absent, and the two symbol-keyed members. -/
         == some (Property.attribute (.prim (.str "Symbol")))
   | none => false
 
-/-! `Symbol`'s thirteen constants have no attribute at all, so
+/-! `Symbol`'s fourteen constants have no attribute at all, so
 `Symbol.iterator = 1` is the refusal `Math.PI = 1` is. -/
 
 #guard match Heap.initial.readObj symbolCtorRef with

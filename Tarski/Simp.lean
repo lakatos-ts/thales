@@ -290,6 +290,7 @@ attribute [tarski_eval]
   iteratorMapRef iteratorFilterRef iteratorTakeRef iteratorDropRef iteratorFlatMapRef
   iteratorConcatRef iteratorIncludesRef iteratorJoinRef
   iteratorChunksRef iteratorWindowsRef iteratorZipRef iteratorZipKeyedRef
+  iteratorProtoDisposeRef
   arrayKeysRef arrayValuesRef arrayEntriesRef objectFromEntriesRef objectGroupByRef
   stringIteratorProtoRef stringIteratorNextRef stringProtoIteratorRef
   symbolCellRef jsonCellRef aggregateErrorCellRef wellKnownSymbolCellBase
