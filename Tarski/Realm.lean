@@ -80,8 +80,9 @@ the literal against the constants so the two cannot drift apart.
 | 211–213   | `%IteratorHelperPrototype%`, its `next` and `return`       |
 | 214–218   | `Iterator.prototype.map`, `filter`, `take`, `drop`, `flatMap` |
 | 219       | `Iterator.concat`                                         |
+| 220–221   | `Iterator.prototype.includes`, `join`, two proposals       |
 
-Two hundred and twenty objects, then, and forty cells. The
+Two hundred and twenty-two objects, then, and forty cells. The
 first twenty-four global bindings are cells 0–23: the seven `Error`
 constructors, then `Object`, `Array`, `String`, `print`, `$262`,
 `Number`, `Boolean`, `Math`, `NaN`, `Infinity`, `parseFloat`,
@@ -1001,6 +1002,12 @@ def iteratorFlatMapRef : Ref := 218
 /-- `Iterator.concat` (27.1.3.1). -/
 def iteratorConcatRef : Ref := 219
 
+/-- `Iterator.prototype.includes`, a proposal. -/
+def iteratorIncludesRef : Ref := 220
+
+/-- `Iterator.prototype.join`, a proposal. -/
+def iteratorJoinRef : Ref := 221
+
 /-- The cell `Iterator` is bound in, after the global predicates'
 because cells are only ever appended. -/
 def iteratorCellRef : CellRef := 39
@@ -1749,7 +1756,9 @@ def Heap.initial : Heap where
              ("filter", Property.method (.obj 215)),
              ("take", Property.method (.obj 216)),
              ("drop", Property.method (.obj 217)),
-             ("flatMap", Property.method (.obj 218)) ] },
+             ("flatMap", Property.method (.obj 218)),
+             ("includes", Property.method (.obj 220)),
+             ("join", Property.method (.obj 221)) ] },
        -- 145: %IteratorPrototype%[@@iterator], which answers its own
        -- receiver.
        Obj.builtin .iteratorProtoIterator "[Symbol.iterator]" 0,
@@ -1929,6 +1938,10 @@ def Heap.initial : Heap where
        -- 218: Iterator.prototype.flatMap
        Obj.builtin .iteratorFlatMap "flatMap" 1,
        -- 219: Iterator.concat
-       Obj.builtin .iteratorConcat "concat" 0 ]
+       Obj.builtin .iteratorConcat "concat" 0,
+       -- 220: Iterator.prototype.includes
+       Obj.builtin .iteratorIncludes "includes" 1,
+       -- 221: Iterator.prototype.join
+       Obj.builtin .iteratorJoin "join" 1 ]
 
 end Tarski

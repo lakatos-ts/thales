@@ -263,6 +263,7 @@ new refusal is written against a list rather than invented.
 | `Iterator.from` of a primitive that is not a String, or an `Iterator.prototype` method off an object | `TypeError` | `{method} called on non-object` |
 | `Iterator.prototype.reduce` of an empty iterator with no initial value | `TypeError` | `Reduce of empty iterator with no initial value` |
 | `take` or `drop` with a limit that is NaN, negative, or finite and past 2^53 - 1 | `RangeError` | `Iterator limit must be a non-negative number` |
+| `includes` with a `skippedElements` that is not `undefined`, an integral Number, or an infinity (`TypeError`), or that is negative or finite and past 2^53 - 1 (`RangeError`) | either | `skippedElements must be a non-negative integer or Infinity` |
 | a `flatMap` mapper answering a primitive            | `TypeError`      | `Iterator.prototype.flatMap mapper result is not an object`   |
 | an Iterator Helper's `next` or `return` while it is running | `TypeError` | `Generator is already running`                          |
 | an object pattern destructuring `undefined` or `null` | `TypeError`   | `Cannot destructure '{v}' as it is {undefined\|null}.`        |
@@ -3965,7 +3966,7 @@ def callNative (f : NativeFn) (thisArg : Value) (args : List Value) : EvalM Valu
   | .iteratorCtor | .iteratorProtoConstructorGet | .iteratorProtoConstructorSet
   | .iteratorFrom | .iteratorWrapNext | .iteratorWrapReturn
   | .iteratorToArray | .iteratorForEach | .iteratorSome | .iteratorEvery
-  | .iteratorFind | .iteratorReduce =>
+  | .iteratorFind | .iteratorReduce | .iteratorIncludes | .iteratorJoin =>
     callIteratorHelperNative f thisArg args
   -- The lazy helpers and the two methods of the object they answer are
   -- one more group, with the same standing.
@@ -4677,6 +4678,60 @@ def iteratorReduceFrom (ir : IteratorRecord) (fn acc : Value) (k : Nat) : EvalM 
     | .ok r => iteratorReduceFrom ir fn r (k + 1)
   partial_fixpoint
 
+/-- `includes`'s count of values to pass over, which is **not coerced**:
+`undefined` is 0, and anything else must be an integral Number or an
+infinity — a `TypeError` otherwise — that is neither negative nor finite
+and past 2^53 - 1, each a `RangeError`. `none` in the answer is `+∞`. -/
+def includesSkipCount : Value → Except ErrorKind (Option Nat)
+  | .prim .undef => .ok (some 0)
+  | .prim (.num x) =>
+    if x != x then .error .typeError
+    else
+      match Number.FloatOps.integerOrInfinity? x with
+      | none => if x < 0.0 then .error .rangeError else .ok none
+      | some n =>
+        if !Number.FloatOps.tsIsInteger x then .error .typeError
+        else if n < 0 || n > 9007199254740991 then .error .rangeError
+        else .ok (some n.toNat)
+  | _ => .error .typeError
+
+/-- `includes`'s loop: pass over `toSkip` values, then answer `true`, and
+close, at the first that is SameValueZero to `search`. An iterator that
+runs out answers `false` and is not closed. -/
+def iteratorIncludesFrom (ir : IteratorRecord) (search : Value) (toSkip : Option Nat) :
+    EvalM Value := do
+  match ← iteratorStep ir with
+  | none => pure (.prim (.bool false))
+  | some v =>
+    match toSkip with
+    | some 0 =>
+      if sameValueZeroValue v search then do
+        iteratorClose ir none
+        pure (.prim (.bool true))
+      else iteratorIncludesFrom ir search (some 0)
+    | some (n + 1) => iteratorIncludesFrom ir search (some n)
+    | none => iteratorIncludesFrom ir search none
+  partial_fixpoint
+
+/-- `join`'s loop: the separator before every value but the first,
+`undefined` and `null` contributing nothing, and a value whose
+conversion throws closing the iterator. -/
+def iteratorJoinFrom (ir : IteratorRecord) (sep acc : JsString) (first : Bool) :
+    EvalM Value := do
+  match ← iteratorStep ir with
+  | none => pure (.prim (.str acc))
+  | some v =>
+    let acc := if first then acc else acc ++ sep
+    match v with
+    | .prim .undef | .prim .null => iteratorJoinFrom ir sep acc false
+    | _ =>
+      match ← attempt (toStringValue v) with
+      | .error c => do
+        iteratorClose ir (some c)
+        throwCompletion c
+      | .ok s => iteratorJoinFrom ir sep (acc ++ s) false
+  partial_fixpoint
+
 /-- The `Iterator` global (27.1.3): the constructor's call, the
 `constructor` accessor on `Iterator.prototype`, `Iterator.from`, the two
 methods of the wrapper `from` builds, and the eager methods of
@@ -4754,6 +4809,28 @@ def callIteratorHelperNative (f : NativeFn) (thisArg : Value) (args : List Value
       match ← iteratorStep ir with
       | none => throwJsError .typeError "Reduce of empty iterator with no initial value"
       | some first => iteratorReduceFrom ir fn first 1
+  | .iteratorIncludes => do
+    requireIteratorReceiver "Iterator.prototype.includes" thisArg
+    let refusal := "skippedElements must be a non-negative integer or Infinity"
+    match includesSkipCount (args[1]?.getD undefValue) with
+    | .error kind => do
+      let _ ← closeReceiverAndThrow thisArg kind refusal
+      pure undefValue
+    | .ok toSkip => do
+      let ir ← getIteratorDirect thisArg
+      iteratorIncludesFrom ir (args.headD undefValue) toSkip
+  | .iteratorJoin => do
+    requireIteratorReceiver "Iterator.prototype.join" thisArg
+    let sep ← match args.headD undefValue with
+      | .prim .undef => pure (JsString.ofString ",")
+      | v => do
+        match ← attempt (toStringValue v) with
+        | .ok s => pure s
+        | .error c => do
+          let _ ← closeReceiverWith thisArg c
+          pure (JsString.ofString ",")
+    let ir ← getIteratorDirect thisArg
+    iteratorJoinFrom ir sep (JsString.ofString "") true
   | _ => pure undefValue
   partial_fixpoint
 
