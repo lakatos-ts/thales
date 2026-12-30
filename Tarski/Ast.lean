@@ -255,6 +255,11 @@ what a strict-mode script's non-writable global binding means. -/
 inductive Expr where
   /-- ESTree `Literal` with a number value. -/
   | numLit (value : Float)
+  /-- The bridge's `BigIntLiteral`: the mathematical value, which the
+  bridge sends in decimal digits whatever base the source spelled. Not an
+  ESTree `Literal`, whose `value` would be a BigInt that JSON cannot
+  carry. -/
+  | bigintLit (value : Int)
   /-- ESTree `Literal` with a string value, **decoded from its `raw`
   source text** rather than from `value`: Lean's JSON reader replaces a
   lone surrogate with U+FFFD, so `"\uD800"` would reach the evaluator as

@@ -17,6 +17,11 @@ property of a regular expression (which evaluates to an opaque object). test262'
 spells both in helpers most of its tests never call, and refusing the
 document would refuse every one of them.
 
+A bridge that carries a BigInt literal's value sends a `BigIntLiteral`
+node instead of the placeholder (#168), and that decodes to
+`Expr.bigintLit`. The placeholder is what the bridge before it sends, so
+its deferral stays until no pinned release can produce it.
+
 `Lean.Data.Json` is imported here and nowhere else in the evaluator, so
 `Tarski.Eval`'s import footprint stays `Js` plus its own AST.
 
@@ -393,6 +398,15 @@ mutual
 partial def decodeExpr (j : Json) : DecodeM Expr := do
   match ← nodeType j with
   | "Literal" => decodeLiteral j
+  | "BigIntLiteral" =>
+    -- The schema makes `value` unsigned decimal digits with no leading
+    -- zero; anything else is a broken producer, not a program.
+    let digits ← strField j "value"
+    match digits.toNat? with
+    | some n =>
+      if digits == toString n then pure (.bigintLit n)
+      else bad s!"BigIntLiteral value is not canonical decimal: {digits}"
+    | none => bad s!"BigIntLiteral value is not decimal digits: {digits}"
   | "Identifier" => pure (identExpr (← strField j "name"))
   | "UnaryExpression" =>
     -- `delete` is not a `UnaryOp`: it takes a reference rather than a

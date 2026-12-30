@@ -215,6 +215,20 @@ private def classSlice : Program :=
     ("{\"type\":\"ExpressionStatement\",\"expression\":{\"type\":\"Unsupported\",\"kind\":\"" ++ kind ++ "\"}}"))
   == toString (repr ([.exprStmt (.unsupported kind)] : Program))
 
+-- A bridge that carries the value sends a `BigIntLiteral` (#168): the
+-- mathematical value in decimal digits, of any size.
+#guard decode (script
+    r#"{"type":"ExpressionStatement","expression":{"type":"BigIntLiteral","value":"31","raw":"0x1Fn"}}"#)
+  == toString (repr ([.exprStmt (.bigintLit 31)] : Program))
+#guard decode (script
+    r#"{"type":"ExpressionStatement","expression":{"type":"BigIntLiteral","value":"18446744073709551616","raw":"18446744073709551616n"}}"#)
+  == toString (repr ([.exprStmt (.bigintLit (2 ^ 64))] : Program))
+-- Its value is canonical decimal; anything else is a broken producer.
+#guard ["0x1F", "007", "-1", "1n", ""].all fun digits =>
+  (decode (script
+    ("{\"type\":\"ExpressionStatement\",\"expression\":{\"type\":\"BigIntLiteral\",\"value\":\""
+      ++ digits ++ "\",\"raw\":\"1n\"}}"))).startsWith "malformed"
+
 -- Only in expression position: the same kind as a statement is refused.
 #guard decode (script r#"{"type":"Unsupported","kind":"BigIntLiteral"}"#)
   == "unsupported: BigIntLiteral"

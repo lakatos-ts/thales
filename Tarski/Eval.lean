@@ -376,7 +376,8 @@ def toStringPrim : JsVal → JsString
   | .bool b => if b then "true" else "false"
   | .undef => "undefined"
   | .null => "null"
-  | .bigint i => toString i ++ "n"
+  -- BigInt::toString has no suffix: the `n` is the literal's (#8).
+  | .bigint i => toString i
 
 /-- Whether a primitive is a string, which is what makes `+`
 concatenation rather than addition. Not `JsVal.isStr`: the library owns
@@ -991,7 +992,8 @@ initializer is an early error, which this epic does not check.
 Pure and structural, so a call still reduces under `simp`. -/
 def mentionsArgumentsExpr : Expr → Bool
   | .ident name => name == "arguments"
-  | .numLit _ | .strLit _ | .boolLit _ | .undefLit | .nullLit | .this | .newTarget => false
+  | .numLit _ | .bigintLit _ | .strLit _ | .boolLit _ | .undefLit | .nullLit | .this
+  | .newTarget => false
   | .unary _ operand => mentionsArgumentsExpr operand
   | .binary _ l r => mentionsArgumentsExpr l || mentionsArgumentsExpr r
   | .logical _ l r => mentionsArgumentsExpr l || mentionsArgumentsExpr r
@@ -2054,6 +2056,7 @@ mutual
 /-- Evaluate an expression. -/
 def evalExpr (env : Env) : Expr → EvalM Value
   | .numLit x => pure (.prim (.num x))
+  | .bigintLit i => pure (.prim (.bigint i))
   | .strLit s => pure (.prim (.str s))
   | .boolLit b => pure (.prim (.bool b))
   | .undefLit => pure (.prim .undef)
