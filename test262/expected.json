@@ -2620,10 +2620,10 @@
   "test/built-ins/Iterator/prototype/toArray":
   {"unsupported": 3,
    "timeout": 0,
-   "pass": 3,
+   "pass": 15,
    "notRun": {"raw": 0, "noStrict": 0, "module": 0, "budget": 0, "async": 0},
    "harnessError": 0,
-   "fail": 12},
+   "fail": 0},
   "test/built-ins/Iterator/prototype/take":
   {"unsupported": 13,
    "timeout": 0,
@@ -2634,17 +2634,17 @@
   "test/built-ins/Iterator/prototype/some":
   {"unsupported": 11,
    "timeout": 0,
-   "pass": 4,
+   "pass": 22,
    "notRun": {"raw": 0, "noStrict": 0, "module": 0, "budget": 0, "async": 0},
    "harnessError": 0,
-   "fail": 18},
+   "fail": 0},
   "test/built-ins/Iterator/prototype/reduce":
   {"unsupported": 11,
    "timeout": 0,
-   "pass": 3,
+   "pass": 19,
    "notRun": {"raw": 0, "noStrict": 0, "module": 0, "budget": 0, "async": 0},
    "harnessError": 0,
-   "fail": 16},
+   "fail": 0},
   "test/built-ins/Iterator/prototype/map":
   {"unsupported": 14,
    "timeout": 0,
@@ -2669,10 +2669,10 @@
   "test/built-ins/Iterator/prototype/forEach":
   {"unsupported": 8,
    "timeout": 0,
-   "pass": 4,
+   "pass": 19,
    "notRun": {"raw": 0, "noStrict": 0, "module": 0, "budget": 0, "async": 0},
    "harnessError": 0,
-   "fail": 15},
+   "fail": 0},
   "test/built-ins/Iterator/prototype/flatMap":
   {"unsupported": 22,
    "timeout": 0,
@@ -2683,10 +2683,10 @@
   "test/built-ins/Iterator/prototype/find":
   {"unsupported": 10,
    "timeout": 0,
-   "pass": 4,
+   "pass": 22,
    "notRun": {"raw": 0, "noStrict": 0, "module": 0, "budget": 0, "async": 0},
    "harnessError": 0,
-   "fail": 18},
+   "fail": 0},
   "test/built-ins/Iterator/prototype/filter":
   {"unsupported": 15,
    "timeout": 0,
@@ -2697,10 +2697,10 @@
   "test/built-ins/Iterator/prototype/every":
   {"unsupported": 11,
    "timeout": 0,
-   "pass": 4,
+   "pass": 22,
    "notRun": {"raw": 0, "noStrict": 0, "module": 0, "budget": 0, "async": 0},
    "harnessError": 0,
-   "fail": 18},
+   "fail": 0},
   "test/built-ins/Iterator/prototype/drop":
   {"unsupported": 14,
    "timeout": 0,

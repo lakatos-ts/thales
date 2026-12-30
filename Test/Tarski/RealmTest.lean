@@ -16,7 +16,7 @@ open Tarski
 /-! ## The shape -/
 
 #guard Heap.initial.cells.size == 40
-#guard Heap.initial.objects.size == 205
+#guard Heap.initial.objects.size == 211
 
 /-! ## Each kind's prototype
 
@@ -898,7 +898,13 @@ is, answering `Iterator`. `%WrapForValidIteratorPrototype%` inherits from
          (iteratorProtoConstructorGetRef, .iteratorProtoConstructorGet, "get constructor", 0),
          (iteratorProtoConstructorSetRef, .iteratorProtoConstructorSet, "set constructor", 1),
          (iteratorWrapNextRef, .iteratorWrapNext, "next", 0),
-         (iteratorWrapReturnRef, .iteratorWrapReturn, "return", 0) ].all fun p =>
+         (iteratorWrapReturnRef, .iteratorWrapReturn, "return", 0),
+         (iteratorToArrayRef, .iteratorToArray, "toArray", 0),
+         (iteratorForEachRef, .iteratorForEach, "forEach", 1),
+         (iteratorSomeRef, .iteratorSome, "some", 1),
+         (iteratorEveryRef, .iteratorEvery, "every", 1),
+         (iteratorFindRef, .iteratorFind, "find", 1),
+         (iteratorReduceRef, .iteratorReduce, "reduce", 1) ].all fun p =>
   match Heap.initial.readObj p.1 with
   | some o =>
     (match o.callable with
@@ -909,6 +915,14 @@ is, answering `Iterator`. `%WrapForValidIteratorPrototype%` inherits from
       && o.proto == some functionProtoRef
       && o.getOwn "prototype" == none
   | none => false
+-- The eager methods (27.1.4), appended at 205–210 and each an ordinary
+-- method of `Iterator.prototype`.
+#guard iteratorToArrayRef == 205 && iteratorReduceRef == 210
+#guard [ ("toArray", iteratorToArrayRef), ("forEach", iteratorForEachRef),
+         ("some", iteratorSomeRef), ("every", iteratorEveryRef),
+         ("find", iteratorFindRef), ("reduce", iteratorReduceRef) ].all fun p =>
+  (Heap.initial.readObj iteratorProtoRef).bind (·.getOwnProperty p.1)
+    == some (Property.method (.obj p.2))
 #guard match Heap.initial.readObj iteratorWrapProtoRef with
   | some o =>
     o.proto == some iteratorProtoRef

@@ -76,8 +76,9 @@ the literal against the constants so the two cannot drift apart.
 | 198–199   | `Iterator`, `Iterator.from`                               |
 | 200–201   | `get` and `set Iterator.prototype.constructor`            |
 | 202–204   | `%WrapForValidIteratorPrototype%`, its `next` and `return` |
+| 205–210   | `Iterator.prototype.toArray`, `forEach`, `some`, `every`, `find`, `reduce` |
 
-Two hundred and five objects, then, and forty cells. The
+Two hundred and eleven objects, then, and forty cells. The
 first twenty-four global bindings are cells 0–23: the seven `Error`
 constructors, then `Object`, `Array`, `String`, `print`, `$262`,
 `Number`, `Boolean`, `Math`, `NaN`, `Infinity`, `parseFloat`,
@@ -950,6 +951,24 @@ def iteratorWrapNextRef : Ref := 203
 /-- `%WrapForValidIteratorPrototype%.return`. -/
 def iteratorWrapReturnRef : Ref := 204
 
+/-- `Iterator.prototype.toArray` (27.1.4.13). -/
+def iteratorToArrayRef : Ref := 205
+
+/-- `Iterator.prototype.forEach` (27.1.4.7). -/
+def iteratorForEachRef : Ref := 206
+
+/-- `Iterator.prototype.some` (27.1.4.11). -/
+def iteratorSomeRef : Ref := 207
+
+/-- `Iterator.prototype.every` (27.1.4.3). -/
+def iteratorEveryRef : Ref := 208
+
+/-- `Iterator.prototype.find` (27.1.4.5). -/
+def iteratorFindRef : Ref := 209
+
+/-- `Iterator.prototype.reduce` (27.1.4.10). -/
+def iteratorReduceRef : Ref := 210
+
 /-- The cell `Iterator` is bound in, after the global predicates'
 because cells are only ever appended. -/
 def iteratorCellRef : CellRef := 39
@@ -1687,7 +1706,13 @@ def Heap.initial : Heap where
                  enumerable := false, configurable := true }),
              ("constructor",
                { slot := .accessor { getter := some (.obj 200), setter := some (.obj 201) },
-                 enumerable := false, configurable := true }) ] },
+                 enumerable := false, configurable := true }),
+             ("toArray", Property.method (.obj 205)),
+             ("forEach", Property.method (.obj 206)),
+             ("some", Property.method (.obj 207)),
+             ("every", Property.method (.obj 208)),
+             ("find", Property.method (.obj 209)),
+             ("reduce", Property.method (.obj 210)) ] },
        -- 145: %IteratorPrototype%[@@iterator], which answers its own
        -- receiver.
        Obj.builtin .iteratorProtoIterator "[Symbol.iterator]" 0,
@@ -1829,6 +1854,18 @@ def Heap.initial : Heap where
        -- 203: %WrapForValidIteratorPrototype%.next
        Obj.builtin .iteratorWrapNext "next" 0,
        -- 204: %WrapForValidIteratorPrototype%.return
-       Obj.builtin .iteratorWrapReturn "return" 0 ]
+       Obj.builtin .iteratorWrapReturn "return" 0,
+       -- 205: Iterator.prototype.toArray
+       Obj.builtin .iteratorToArray "toArray" 0,
+       -- 206: Iterator.prototype.forEach
+       Obj.builtin .iteratorForEach "forEach" 1,
+       -- 207: Iterator.prototype.some
+       Obj.builtin .iteratorSome "some" 1,
+       -- 208: Iterator.prototype.every
+       Obj.builtin .iteratorEvery "every" 1,
+       -- 209: Iterator.prototype.find
+       Obj.builtin .iteratorFind "find" 1,
+       -- 210: Iterator.prototype.reduce
+       Obj.builtin .iteratorReduce "reduce" 1 ]
 
 end Tarski
