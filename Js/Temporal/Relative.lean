@@ -243,4 +243,63 @@ def differencePlainDateTimeWithTotal (one two : IsoDateTime) (unit : TimeUnit) :
     if unit == .nanosecond then some (diff.time, 1)
     else totalRelativeDuration diff one.epochNanoseconds two.epochNanoseconds one unit
 
+/-! ## Date-times and year-months -/
+
+/-- RoundISODateTime: the time rounded, a carried day moving the date. -/
+def roundIsoDateTime (dt : IsoDateTime) (increment : Int) (unit : TimeUnit) (mode : RoundingMode) :
+    IsoDateTime :=
+  let (days, time) := roundTime dt.time increment unit mode
+  { date := addDays dt.date days, time }
+
+/-- AddDurationToDateTime: the time first, days counted as 24 hours, and
+what it carries added to the date with the duration's own date part. -/
+def addDurationToDateTime (dt : IsoDateTime) (d : Duration) (overflow : Overflow) :
+    Option IsoDateTime := do
+  let internal ← d.toInternalWith24HourDays
+  let (days, time) := addTime dt.time internal.time
+  let dateDuration ← DateDuration.mk? { internal.date with days }
+  let date ← dateAdd dt.date dateDuration overflow
+  let result : IsoDateTime := { date, time }
+  if result.withinLimits then some result else none
+
+/-- InterpretTemporalDateTimeFields, and CreateTemporalDateTime's range
+check. -/
+def interpretDateTimeFields (date : CalendarFields) (time : IsoTime) (overflow : Overflow) :
+    Except FieldError IsoDateTime := do
+  let date ← date.toDate overflow
+  match regulateTime time overflow with
+  | some time =>
+    let result : IsoDateTime := { date, time }
+    if result.withinLimits then pure result else throw .range
+  | none => throw .range
+
+/-- AddDurationToYearMonth: only years and months may be added, from the
+first of the month. -/
+def addDurationToYearMonth (ym : IsoDate) (d : Duration) (overflow : Overflow) : Option IsoDate := do
+  let internal := d.toInternal
+  if internal.date.weeks != 0 || internal.date.days != 0 || internal.time != 0 then none
+  else
+    let first : IsoDate := { ym with day := 1 }
+    if !first.withinLimits then none
+    else
+      let added ← dateAdd first internal.date overflow
+      match (added.toFields .yearMonth).toYearMonth overflow with
+      | .ok result => some result
+      | .error _ => none
+
+/-- DifferenceTemporalPlainYearMonth after its settings are read: the
+difference between the two months' first days, in years and months. -/
+def differenceYearMonth (ym other : IsoDate) (largestUnit : TimeUnit) (increment : Int)
+    (smallestUnit : TimeUnit) (mode : RoundingMode) : Option InternalDuration := do
+  let thisDate : IsoDate := { ym with day := 1 }
+  let otherDate : IsoDate := { other with day := 1 }
+  if !thisDate.withinLimits || !otherDate.withinLimits then none
+  else
+    let difference := dateUntil thisDate otherDate largestUnit
+    let duration : InternalDuration := { date := { difference with weeks := 0, days := 0 } }
+    if smallestUnit != .month || increment != 1 then
+      roundRelativeDuration duration (utcEpochNs thisDate {}) (utcEpochNs otherDate {})
+        { date := thisDate, time := {} } largestUnit increment smallestUnit mode
+    else some duration
+
 end Js.Temporal

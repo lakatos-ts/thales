@@ -204,45 +204,386 @@
                                   "type": "LogicalExpression",
                                   "operator": "&&",
                                   "left": {
-                                    "type": "BinaryExpression",
-                                    "operator": "===",
+                                    "type": "LogicalExpression",
+                                    "operator": "&&",
                                     "left": {
-                                      "type": "CallExpression",
-                                      "callee": {
-                                        "type": "MemberExpression",
-                                        "object": {
+                                      "type": "LogicalExpression",
+                                      "operator": "&&",
+                                      "left": {
+                                        "type": "LogicalExpression",
+                                        "operator": "&&",
+                                        "left": {
+                                          "type": "LogicalExpression",
+                                          "operator": "&&",
+                                          "left": {
+                                            "type": "LogicalExpression",
+                                            "operator": "&&",
+                                            "left": {
+                                              "type": "BinaryExpression",
+                                              "operator": "===",
+                                              "left": {
+                                                "type": "CallExpression",
+                                                "callee": {
+                                                  "type": "MemberExpression",
+                                                  "object": {
+                                                    "type": "CallExpression",
+                                                    "callee": {
+                                                      "type": "MemberExpression",
+                                                      "object": {
+                                                        "type": "Identifier",
+                                                        "name": "start"
+                                                      },
+                                                      "property": {
+                                                        "type": "Identifier",
+                                                        "name": "add"
+                                                      },
+                                                      "computed": false
+                                                    },
+                                                    "arguments": [
+                                                      {
+                                                        "type": "Identifier",
+                                                        "name": "shift"
+                                                      }
+                                                    ]
+                                                  },
+                                                  "property": {
+                                                    "type": "Identifier",
+                                                    "name": "toString"
+                                                  },
+                                                  "computed": false
+                                                },
+                                                "arguments": []
+                                              },
+                                              "right": {
+                                                "type": "Literal",
+                                                "value": "02:07:05.623456789",
+                                                "raw": "\"02:07:05.623456789\""
+                                              }
+                                            },
+                                            "right": {
+                                              "type": "BinaryExpression",
+                                              "operator": "===",
+                                              "left": {
+                                                "type": "CallExpression",
+                                                "callee": {
+                                                  "type": "MemberExpression",
+                                                  "object": {
+                                                    "type": "CallExpression",
+                                                    "callee": {
+                                                      "type": "MemberExpression",
+                                                      "object": {
+                                                        "type": "Identifier",
+                                                        "name": "start"
+                                                      },
+                                                      "property": {
+                                                        "type": "Identifier",
+                                                        "name": "round"
+                                                      },
+                                                      "computed": false
+                                                    },
+                                                    "arguments": [
+                                                      {
+                                                        "type": "ObjectExpression",
+                                                        "properties": [
+                                                          {
+                                                            "type": "Property",
+                                                            "key": {
+                                                              "type": "Identifier",
+                                                              "name": "smallestUnit"
+                                                            },
+                                                            "value": {
+                                                              "type": "Literal",
+                                                              "value": "minute",
+                                                              "raw": "\"minute\""
+                                                            },
+                                                            "kind": "init",
+                                                            "computed": false,
+                                                            "shorthand": false,
+                                                            "method": false
+                                                          },
+                                                          {
+                                                            "type": "Property",
+                                                            "key": {
+                                                              "type": "Identifier",
+                                                              "name": "roundingIncrement"
+                                                            },
+                                                            "value": {
+                                                              "type": "Literal",
+                                                              "value": 15,
+                                                              "raw": "15"
+                                                            },
+                                                            "kind": "init",
+                                                            "computed": false,
+                                                            "shorthand": false,
+                                                            "method": false
+                                                          }
+                                                        ]
+                                                      }
+                                                    ]
+                                                  },
+                                                  "property": {
+                                                    "type": "Identifier",
+                                                    "name": "toString"
+                                                  },
+                                                  "computed": false
+                                                },
+                                                "arguments": []
+                                              },
+                                              "right": {
+                                                "type": "Literal",
+                                                "value": "13:30:00",
+                                                "raw": "\"13:30:00\""
+                                              }
+                                            }
+                                          },
+                                          "right": {
+                                            "type": "BinaryExpression",
+                                            "operator": "===",
+                                            "left": {
+                                              "type": "CallExpression",
+                                              "callee": {
+                                                "type": "MemberExpression",
+                                                "object": {
+                                                  "type": "CallExpression",
+                                                  "callee": {
+                                                    "type": "MemberExpression",
+                                                    "object": {
+                                                      "type": "Identifier",
+                                                      "name": "start"
+                                                    },
+                                                    "property": {
+                                                      "type": "Identifier",
+                                                      "name": "until"
+                                                    },
+                                                    "computed": false
+                                                  },
+                                                  "arguments": [
+                                                    {
+                                                      "type": "Literal",
+                                                      "value": "23:00",
+                                                      "raw": "\"23:00\""
+                                                    },
+                                                    {
+                                                      "type": "ObjectExpression",
+                                                      "properties": [
+                                                        {
+                                                          "type": "Property",
+                                                          "key": {
+                                                            "type": "Identifier",
+                                                            "name": "largestUnit"
+                                                          },
+                                                          "value": {
+                                                            "type": "Literal",
+                                                            "value": "minutes",
+                                                            "raw": "\"minutes\""
+                                                          },
+                                                          "kind": "init",
+                                                          "computed": false,
+                                                          "shorthand": false,
+                                                          "method": false
+                                                        },
+                                                        {
+                                                          "type": "Property",
+                                                          "key": {
+                                                            "type": "Identifier",
+                                                            "name": "smallestUnit"
+                                                          },
+                                                          "value": {
+                                                            "type": "Literal",
+                                                            "value": "seconds",
+                                                            "raw": "\"seconds\""
+                                                          },
+                                                          "kind": "init",
+                                                          "computed": false,
+                                                          "shorthand": false,
+                                                          "method": false
+                                                        }
+                                                      ]
+                                                    }
+                                                  ]
+                                                },
+                                                "property": {
+                                                  "type": "Identifier",
+                                                  "name": "toString"
+                                                },
+                                                "computed": false
+                                              },
+                                              "arguments": []
+                                            },
+                                            "right": {
+                                              "type": "Literal",
+                                              "value": "PT562M54S",
+                                              "raw": "\"PT562M54S\""
+                                            }
+                                          }
+                                        },
+                                        "right": {
+                                          "type": "BinaryExpression",
+                                          "operator": "===",
+                                          "left": {
+                                            "type": "CallExpression",
+                                            "callee": {
+                                              "type": "MemberExpression",
+                                              "object": {
+                                                "type": "MemberExpression",
+                                                "object": {
+                                                  "type": "Identifier",
+                                                  "name": "Temporal"
+                                                },
+                                                "property": {
+                                                  "type": "Identifier",
+                                                  "name": "PlainTime"
+                                                },
+                                                "computed": false
+                                              },
+                                              "property": {
+                                                "type": "Identifier",
+                                                "name": "compare"
+                                              },
+                                              "computed": false
+                                            },
+                                            "arguments": [
+                                              {
+                                                "type": "Literal",
+                                                "value": "09:05",
+                                                "raw": "\"09:05\""
+                                              },
+                                              {
+                                                "type": "ObjectExpression",
+                                                "properties": [
+                                                  {
+                                                    "type": "Property",
+                                                    "key": {
+                                                      "type": "Identifier",
+                                                      "name": "hour"
+                                                    },
+                                                    "value": {
+                                                      "type": "Literal",
+                                                      "value": 9,
+                                                      "raw": "9"
+                                                    },
+                                                    "kind": "init",
+                                                    "computed": false,
+                                                    "shorthand": false,
+                                                    "method": false
+                                                  },
+                                                  {
+                                                    "type": "Property",
+                                                    "key": {
+                                                      "type": "Identifier",
+                                                      "name": "minute"
+                                                    },
+                                                    "value": {
+                                                      "type": "Literal",
+                                                      "value": 5,
+                                                      "raw": "5"
+                                                    },
+                                                    "kind": "init",
+                                                    "computed": false,
+                                                    "shorthand": false,
+                                                    "method": false
+                                                  }
+                                                ]
+                                              }
+                                            ]
+                                          },
+                                          "right": {
+                                            "type": "Literal",
+                                            "value": 0,
+                                            "raw": "0"
+                                          }
+                                        }
+                                      },
+                                      "right": {
+                                        "type": "BinaryExpression",
+                                        "operator": "===",
+                                        "left": {
                                           "type": "CallExpression",
                                           "callee": {
                                             "type": "MemberExpression",
                                             "object": {
                                               "type": "Identifier",
-                                              "name": "start"
+                                              "name": "shift"
                                             },
                                             "property": {
                                               "type": "Identifier",
-                                              "name": "add"
+                                              "name": "total"
                                             },
                                             "computed": false
                                           },
                                           "arguments": [
                                             {
-                                              "type": "Identifier",
-                                              "name": "shift"
+                                              "type": "Literal",
+                                              "value": "hours",
+                                              "raw": "\"hours\""
                                             }
                                           ]
                                         },
-                                        "property": {
-                                          "type": "Identifier",
-                                          "name": "toString"
-                                        },
-                                        "computed": false
-                                      },
-                                      "arguments": []
+                                        "right": {
+                                          "type": "Literal",
+                                          "value": 36.50013888888889,
+                                          "raw": "36.50013888888889"
+                                        }
+                                      }
                                     },
                                     "right": {
-                                      "type": "Literal",
-                                      "value": "02:07:05.623456789",
-                                      "raw": "\"02:07:05.623456789\""
+                                      "type": "BinaryExpression",
+                                      "operator": "===",
+                                      "left": {
+                                        "type": "CallExpression",
+                                        "callee": {
+                                          "type": "MemberExpression",
+                                          "object": {
+                                            "type": "CallExpression",
+                                            "callee": {
+                                              "type": "MemberExpression",
+                                              "object": {
+                                                "type": "Identifier",
+                                                "name": "shift"
+                                              },
+                                              "property": {
+                                                "type": "Identifier",
+                                                "name": "round"
+                                              },
+                                              "computed": false
+                                            },
+                                            "arguments": [
+                                              {
+                                                "type": "ObjectExpression",
+                                                "properties": [
+                                                  {
+                                                    "type": "Property",
+                                                    "key": {
+                                                      "type": "Identifier",
+                                                      "name": "largestUnit"
+                                                    },
+                                                    "value": {
+                                                      "type": "Literal",
+                                                      "value": "days",
+                                                      "raw": "\"days\""
+                                                    },
+                                                    "kind": "init",
+                                                    "computed": false,
+                                                    "shorthand": false,
+                                                    "method": false
+                                                  }
+                                                ]
+                                              }
+                                            ]
+                                          },
+                                          "property": {
+                                            "type": "Identifier",
+                                            "name": "toString"
+                                          },
+                                          "computed": false
+                                        },
+                                        "arguments": []
+                                      },
+                                      "right": {
+                                        "type": "Literal",
+                                        "value": "P1DT12H30M0.5S",
+                                        "raw": "\"P1DT12H30M0.5S\""
+                                      }
                                     }
                                   },
                                   "right": {
@@ -257,54 +598,28 @@
                                           "callee": {
                                             "type": "MemberExpression",
                                             "object": {
-                                              "type": "Identifier",
-                                              "name": "start"
+                                              "type": "CallExpression",
+                                              "callee": {
+                                                "type": "MemberExpression",
+                                                "object": {
+                                                  "type": "Identifier",
+                                                  "name": "shift"
+                                                },
+                                                "property": {
+                                                  "type": "Identifier",
+                                                  "name": "negated"
+                                                },
+                                                "computed": false
+                                              },
+                                              "arguments": []
                                             },
                                             "property": {
                                               "type": "Identifier",
-                                              "name": "round"
+                                              "name": "abs"
                                             },
                                             "computed": false
                                           },
-                                          "arguments": [
-                                            {
-                                              "type": "ObjectExpression",
-                                              "properties": [
-                                                {
-                                                  "type": "Property",
-                                                  "key": {
-                                                    "type": "Identifier",
-                                                    "name": "smallestUnit"
-                                                  },
-                                                  "value": {
-                                                    "type": "Literal",
-                                                    "value": "minute",
-                                                    "raw": "\"minute\""
-                                                  },
-                                                  "kind": "init",
-                                                  "computed": false,
-                                                  "shorthand": false,
-                                                  "method": false
-                                                },
-                                                {
-                                                  "type": "Property",
-                                                  "key": {
-                                                    "type": "Identifier",
-                                                    "name": "roundingIncrement"
-                                                  },
-                                                  "value": {
-                                                    "type": "Literal",
-                                                    "value": 15,
-                                                    "raw": "15"
-                                                  },
-                                                  "kind": "init",
-                                                  "computed": false,
-                                                  "shorthand": false,
-                                                  "method": false
-                                                }
-                                              ]
-                                            }
-                                          ]
+                                          "arguments": []
                                         },
                                         "property": {
                                           "type": "Identifier",
@@ -312,12 +627,34 @@
                                         },
                                         "computed": false
                                       },
-                                      "arguments": []
+                                      "arguments": [
+                                        {
+                                          "type": "ObjectExpression",
+                                          "properties": [
+                                            {
+                                              "type": "Property",
+                                              "key": {
+                                                "type": "Identifier",
+                                                "name": "fractionalSecondDigits"
+                                              },
+                                              "value": {
+                                                "type": "Literal",
+                                                "value": 2,
+                                                "raw": "2"
+                                              },
+                                              "kind": "init",
+                                              "computed": false,
+                                              "shorthand": false,
+                                              "method": false
+                                            }
+                                          ]
+                                        }
+                                      ]
                                     },
                                     "right": {
                                       "type": "Literal",
-                                      "value": "13:30:00",
-                                      "raw": "\"13:30:00\""
+                                      "value": "PT36H30M0.50S",
+                                      "raw": "\"PT36H30M0.50S\""
                                     }
                                   }
                                 },
@@ -329,76 +666,56 @@
                                     "callee": {
                                       "type": "MemberExpression",
                                       "object": {
-                                        "type": "CallExpression",
-                                        "callee": {
-                                          "type": "MemberExpression",
-                                          "object": {
-                                            "type": "Identifier",
-                                            "name": "start"
-                                          },
-                                          "property": {
-                                            "type": "Identifier",
-                                            "name": "until"
-                                          },
-                                          "computed": false
+                                        "type": "MemberExpression",
+                                        "object": {
+                                          "type": "Identifier",
+                                          "name": "Temporal"
                                         },
-                                        "arguments": [
-                                          {
-                                            "type": "Literal",
-                                            "value": "23:00",
-                                            "raw": "\"23:00\""
-                                          },
-                                          {
-                                            "type": "ObjectExpression",
-                                            "properties": [
-                                              {
-                                                "type": "Property",
-                                                "key": {
-                                                  "type": "Identifier",
-                                                  "name": "largestUnit"
-                                                },
-                                                "value": {
-                                                  "type": "Literal",
-                                                  "value": "minutes",
-                                                  "raw": "\"minutes\""
-                                                },
-                                                "kind": "init",
-                                                "computed": false,
-                                                "shorthand": false,
-                                                "method": false
-                                              },
-                                              {
-                                                "type": "Property",
-                                                "key": {
-                                                  "type": "Identifier",
-                                                  "name": "smallestUnit"
-                                                },
-                                                "value": {
-                                                  "type": "Literal",
-                                                  "value": "seconds",
-                                                  "raw": "\"seconds\""
-                                                },
-                                                "kind": "init",
-                                                "computed": false,
-                                                "shorthand": false,
-                                                "method": false
-                                              }
-                                            ]
-                                          }
-                                        ]
+                                        "property": {
+                                          "type": "Identifier",
+                                          "name": "Duration"
+                                        },
+                                        "computed": false
                                       },
                                       "property": {
                                         "type": "Identifier",
-                                        "name": "toString"
+                                        "name": "compare"
                                       },
                                       "computed": false
                                     },
-                                    "arguments": []
+                                    "arguments": [
+                                      {
+                                        "type": "ObjectExpression",
+                                        "properties": [
+                                          {
+                                            "type": "Property",
+                                            "key": {
+                                              "type": "Identifier",
+                                              "name": "hours"
+                                            },
+                                            "value": {
+                                              "type": "Literal",
+                                              "value": 24,
+                                              "raw": "24"
+                                            },
+                                            "kind": "init",
+                                            "computed": false,
+                                            "shorthand": false,
+                                            "method": false
+                                          }
+                                        ]
+                                      },
+                                      {
+                                        "type": "Literal",
+                                        "value": "P1D",
+                                        "raw": "\"P1D\""
+                                      }
+                                    ]
                                   },
                                   "right": {
                                     "type": "Literal",
-                                    "value": "PT562M54S",
-                                    "raw": "\"PT562M54S\""
+                                    "value": 0,
+                                    "raw": "0"
                                   }
                                 }
                               },
@@ -412,70 +729,40 @@
                                     "object": {
                                       "type": "MemberExpression",
                                       "object": {
-                                        "type": "Identifier",
-                                        "name": "Temporal"
+                                        "type": "MemberExpression",
+                                        "object": {
+                                          "type": "Identifier",
+                                          "name": "Object"
+                                        },
+                                        "property": {
+                                          "type": "Identifier",
+                                          "name": "prototype"
+                                        },
+                                        "computed": false
                                       },
                                       "property": {
                                         "type": "Identifier",
-                                        "name": "PlainTime"
+                                        "name": "toString"
                                       },
                                       "computed": false
                                     },
                                     "property": {
                                       "type": "Identifier",
-                                      "name": "compare"
+                                      "name": "call"
                                     },
                                     "computed": false
                                   },
                                   "arguments": [
                                     {
-                                      "type": "Literal",
-                                      "value": "09:05",
-                                      "raw": "\"09:05\""
-                                    },
-                                    {
-                                      "type": "ObjectExpression",
-                                      "properties": [
-                                        {
-                                          "type": "Property",
-                                          "key": {
-                                            "type": "Identifier",
-                                            "name": "hour"
-                                          },
-                                          "value": {
-                                            "type": "Literal",
-                                            "value": 9,
-                                            "raw": "9"
-                                          },
-                                          "kind": "init",
-                                          "computed": false,
-                                          "shorthand": false,
-                                          "method": false
-                                        },
-                                        {
-                                          "type": "Property",
-                                          "key": {
-                                            "type": "Identifier",
-                                            "name": "minute"
-                                          },
-                                          "value": {
-                                            "type": "Literal",
-                                            "value": 5,
-                                            "raw": "5"
-                                          },
-                                          "kind": "init",
-                                          "computed": false,
-                                          "shorthand": false,
-                                          "method": false
-                                        }
-                                      ]
+                                      "type": "Identifier",
+                                      "name": "start"
                                     }
                                   ]
                                 },
                                 "right": {
                                   "type": "Literal",
-                                  "value": 0,
-                                  "raw": "0"
+                                  "value": "[object Temporal.PlainTime]",
+                                  "raw": "\"[object Temporal.PlainTime]\""
                                 }
                               }
                             },
@@ -487,27 +774,55 @@
                                 "callee": {
                                   "type": "MemberExpression",
                                   "object": {
-                                    "type": "Identifier",
-                                    "name": "shift"
+                                    "type": "CallExpression",
+                                    "callee": {
+                                      "type": "MemberExpression",
+                                      "object": {
+                                        "type": "Identifier",
+                                        "name": "day"
+                                      },
+                                      "property": {
+                                        "type": "Identifier",
+                                        "name": "add"
+                                      },
+                                      "computed": false
+                                    },
+                                    "arguments": [
+                                      {
+                                        "type": "ObjectExpression",
+                                        "properties": [
+                                          {
+                                            "type": "Property",
+                                            "key": {
+                                              "type": "Identifier",
+                                              "name": "months"
+                                            },
+                                            "value": {
+                                              "type": "Literal",
+                                              "value": 1,
+                                              "raw": "1"
+                                            },
+                                            "kind": "init",
+                                            "computed": false,
+                                            "shorthand": false,
+                                            "method": false
+                                          }
+                                        ]
+                                      }
+                                    ]
                                   },
                                   "property": {
                                     "type": "Identifier",
-                                    "name": "total"
+                                    "name": "toString"
                                   },
                                   "computed": false
                                 },
-                                "arguments": [
-                                  {
-                                    "type": "Literal",
-                                    "value": "hours",
-                                    "raw": "\"hours\""
-                                  }
-                                ]
+                                "arguments": []
                               },
                               "right": {
                                 "type": "Literal",
-                                "value": 36.50013888888889,
-                                "raw": "36.50013888888889"
+                                "value": "2020-02-29",
+                                "raw": "\"2020-02-29\""
                               }
                             }
                           },
@@ -524,15 +839,20 @@
                                     "type": "MemberExpression",
                                     "object": {
                                       "type": "Identifier",
-                                      "name": "shift"
+                                      "name": "day"
                                     },
                                     "property": {
                                       "type": "Identifier",
-                                      "name": "round"
+                                      "name": "until"
                                     },
                                     "computed": false
                                   },
                                   "arguments": [
+                                    {
+                                      "type": "Literal",
+                                      "value": "2021-03-01",
+                                      "raw": "\"2021-03-01\""
+                                    },
                                     {
                                       "type": "ObjectExpression",
                                       "properties": [
@@ -544,8 +864,8 @@
                                           },
                                           "value": {
                                             "type": "Literal",
-                                            "value": "days",
-                                            "raw": "\"days\""
+                                            "value": "years",
+                                            "raw": "\"years\""
                                           },
                                           "kind": "init",
                                           "computed": false,
@@ -566,8 +886,8 @@
                             },
                             "right": {
                               "type": "Literal",
-                              "value": "P1DT12H30M0.5S",
-                              "raw": "\"P1DT12H30M0.5S\""
+                              "value": "P1Y1M1D",
+                              "raw": "\"P1Y1M1D\""
                             }
                           }
                         },
@@ -575,40 +895,82 @@
                           "type": "BinaryExpression",
                           "operator": "===",
                           "left": {
+                            "type": "MemberExpression",
+                            "object": {
+                              "type": "CallExpression",
+                              "callee": {
+                                "type": "MemberExpression",
+                                "object": {
+                                  "type": "Identifier",
+                                  "name": "day"
+                                },
+                                "property": {
+                                  "type": "Identifier",
+                                  "name": "with"
+                                },
+                                "computed": false
+                              },
+                              "arguments": [
+                                {
+                                  "type": "ObjectExpression",
+                                  "properties": [
+                                    {
+                                      "type": "Property",
+                                      "key": {
+                                        "type": "Identifier",
+                                        "name": "monthCode"
+                                      },
+                                      "value": {
+                                        "type": "Literal",
+                                        "value": "M02",
+                                        "raw": "\"M02\""
+                                      },
+                                      "kind": "init",
+                                      "computed": false,
+                                      "shorthand": false,
+                                      "method": false
+                                    }
+                                  ]
+                                }
+                              ]
+                            },
+                            "property": {
+                              "type": "Identifier",
+                              "name": "dayOfYear"
+                            },
+                            "computed": false
+                          },
+                          "right": {
+                            "type": "Literal",
+                            "value": 60,
+                            "raw": "60"
+                          }
+                        }
+                      },
+                      "right": {
+                        "type": "BinaryExpression",
+                        "operator": "===",
+                        "left": {
+                          "type": "MemberExpression",
+                          "object": {
                             "type": "CallExpression",
                             "callee": {
                               "type": "MemberExpression",
                               "object": {
-                                "type": "CallExpression",
-                                "callee": {
-                                  "type": "MemberExpression",
-                                  "object": {
-                                    "type": "CallExpression",
-                                    "callee": {
-                                      "type": "MemberExpression",
-                                      "object": {
-                                        "type": "Identifier",
-                                        "name": "shift"
-                                      },
-                                      "property": {
-                                        "type": "Identifier",
-                                        "name": "negated"
-                                      },
-                                      "computed": false
-                                    },
-                                    "arguments": []
-                                  },
-                                  "property": {
-                                    "type": "Identifier",
-                                    "name": "abs"
-                                  },
-                                  "computed": false
+                                "type": "MemberExpression",
+                                "object": {
+                                  "type": "Identifier",
+                                  "name": "Temporal"
                                 },
-                                "arguments": []
+                                "property": {
+                                  "type": "Identifier",
+                                  "name": "PlainDate"
+                                },
+                                "computed": false
                               },
                               "property": {
                                 "type": "Identifier",
-                                "name": "toString"
+                                "name": "from"
                               },
                               "computed": false
                             },
@@ -620,12 +982,44 @@
                                     "type": "Property",
                                     "key": {
                                       "type": "Identifier",
-                                      "name": "fractionalSecondDigits"
+                                      "name": "year"
                                     },
                                     "value": {
                                       "type": "Literal",
-                                      "value": 2,
-                                      "raw": "2"
+                                      "value": 2019,
+                                      "raw": "2019"
+                                    },
+                                    "kind": "init",
+                                    "computed": false,
+                                    "shorthand": false,
+                                    "method": false
+                                  },
+                                  {
+                                    "type": "Property",
+                                    "key": {
+                                      "type": "Identifier",
+                                      "name": "month"
+                                    },
+                                    "value": {
+                                      "type": "Literal",
+                                      "value": 12,
+                                      "raw": "12"
+                                    },
+                                    "kind": "init",
+                                    "computed": false,
+                                    "shorthand": false,
+                                    "method": false
+                                  },
+                                  {
+                                    "type": "Property",
+                                    "key": {
+                                      "type": "Identifier",
+                                      "name": "day"
+                                    },
+                                    "value": {
+                                      "type": "Literal",
+                                      "value": 30,
+                                      "raw": "30"
                                     },
                                     "kind": "init",
                                     "computed": false,
@@ -636,71 +1030,16 @@
                               }
                             ]
                           },
-                          "right": {
-                            "type": "Literal",
-                            "value": "PT36H30M0.50S",
-                            "raw": "\"PT36H30M0.50S\""
-                          }
-                        }
-                      },
-                      "right": {
-                        "type": "BinaryExpression",
-                        "operator": "===",
-                        "left": {
-                          "type": "CallExpression",
-                          "callee": {
-                            "type": "MemberExpression",
-                            "object": {
-                              "type": "MemberExpression",
-                              "object": {
-                                "type": "Identifier",
-                                "name": "Temporal"
-                              },
-                              "property": {
-                                "type": "Identifier",
-                                "name": "Duration"
-                              },
-                              "computed": false
-                            },
-                            "property": {
-                              "type": "Identifier",
-                              "name": "compare"
-                            },
-                            "computed": false
+                          "property": {
+                            "type": "Identifier",
+                            "name": "yearOfWeek"
                           },
-                          "arguments": [
-                            {
-                              "type": "ObjectExpression",
-                              "properties": [
-                                {
-                                  "type": "Property",
-                                  "key": {
-                                    "type": "Identifier",
-                                    "name": "hours"
-                                  },
-                                  "value": {
-                                    "type": "Literal",
-                                    "value": 24,
-                                    "raw": "24"
-                                  },
-                                  "kind": "init",
-                                  "computed": false,
-                                  "shorthand": false,
-                                  "method": false
-                                }
-                              ]
-                            },
-                            {
-                              "type": "Literal",
-                              "value": "P1D",
-                              "raw": "\"P1D\""
-                            }
-                          ]
+                          "computed": false
                         },
                         "right": {
                           "type": "Literal",
-                          "value": 0,
-                          "raw": "0"
+                          "value": 2020,
+                          "raw": "2020"
                         }
                       }
                     },
@@ -712,42 +1051,84 @@
                         "callee": {
                           "type": "MemberExpression",
                           "object": {
-                            "type": "MemberExpression",
-                            "object": {
+                            "type": "CallExpression",
+                            "callee": {
                               "type": "MemberExpression",
                               "object": {
-                                "type": "Identifier",
-                                "name": "Object"
+                                "type": "MemberExpression",
+                                "object": {
+                                  "type": "Identifier",
+                                  "name": "Temporal"
+                                },
+                                "property": {
+                                  "type": "Identifier",
+                                  "name": "Duration"
+                                },
+                                "computed": false
                               },
                               "property": {
                                 "type": "Identifier",
-                                "name": "prototype"
+                                "name": "from"
                               },
                               "computed": false
                             },
-                            "property": {
-                              "type": "Identifier",
-                              "name": "toString"
-                            },
-                            "computed": false
+                            "arguments": [
+                              {
+                                "type": "Literal",
+                                "value": "P1Y",
+                                "raw": "\"P1Y\""
+                              }
+                            ]
                           },
                           "property": {
                             "type": "Identifier",
-                            "name": "call"
+                            "name": "total"
                           },
                           "computed": false
                         },
                         "arguments": [
                           {
-                            "type": "Identifier",
-                            "name": "start"
+                            "type": "ObjectExpression",
+                            "properties": [
+                              {
+                                "type": "Property",
+                                "key": {
+                                  "type": "Identifier",
+                                  "name": "unit"
+                                },
+                                "value": {
+                                  "type": "Literal",
+                                  "value": "days",
+                                  "raw": "\"days\""
+                                },
+                                "kind": "init",
+                                "computed": false,
+                                "shorthand": false,
+                                "method": false
+                              },
+                              {
+                                "type": "Property",
+                                "key": {
+                                  "type": "Identifier",
+                                  "name": "relativeTo"
+                                },
+                                "value": {
+                                  "type": "Identifier",
+                                  "name": "day"
+                                },
+                                "kind": "init",
+                                "computed": false,
+                                "shorthand": false,
+                                "method": false
+                              }
+                            ]
                           }
                         ]
                       },
                       "right": {
                         "type": "Literal",
-                        "value": "[object Temporal.PlainTime]",
-                        "raw": "\"[object Temporal.PlainTime]\""
+                        "value": 366,
+                        "raw": "366"
                       }
                     }
                   },
@@ -763,12 +1144,38 @@
                           "callee": {
                             "type": "MemberExpression",
                             "object": {
-                              "type": "Identifier",
-                              "name": "day"
+                              "type": "CallExpression",
+                              "callee": {
+                                "type": "MemberExpression",
+                                "object": {
+                                  "type": "MemberExpression",
+                                  "object": {
+                                    "type": "Identifier",
+                                    "name": "Temporal"
+                                  },
+                                  "property": {
+                                    "type": "Identifier",
+                                    "name": "Duration"
+                                  },
+                                  "computed": false
+                                },
+                                "property": {
+                                  "type": "Identifier",
+                                  "name": "from"
+                                },
+                                "computed": false
+                              },
+                              "arguments": [
+                                {
+                                  "type": "Literal",
+                                  "value": "P40D",
+                                  "raw": "\"P40D\""
+                                }
+                              ]
                             },
                             "property": {
                               "type": "Identifier",
-                              "name": "add"
+                              "name": "round"
                             },
                             "computed": false
                           },
@@ -780,12 +1187,28 @@
                                   "type": "Property",
                                   "key": {
                                     "type": "Identifier",
-                                    "name": "months"
+                                    "name": "largestUnit"
                                   },
                                   "value": {
                                     "type": "Literal",
-                                    "value": 1,
-                                    "raw": "1"
+                                    "value": "months",
+                                    "raw": "\"months\""
+                                  },
+                                  "kind": "init",
+                                  "computed": false,
+                                  "shorthand": false,
+                                  "method": false
+                                },
+                                {
+                                  "type": "Property",
+                                  "key": {
+                                    "type": "Identifier",
+                                    "name": "relativeTo"
+                                  },
+                                  "value": {
+                                    "type": "Literal",
+                                    "value": "2020-01-31",
+                                    "raw": "\"2020-01-31\""
                                   },
                                   "kind": "init",
                                   "computed": false,
@@ -806,8 +1229,8 @@
                     },
                     "right": {
                       "type": "Literal",
-                      "value": "2020-02-29",
-                      "raw": "\"2020-02-29\""
+                      "value": "P1M11D",
+                      "raw": "\"P1M11D\""
                     }
                   }
                 },
@@ -823,41 +1246,37 @@
                         "callee": {
                           "type": "MemberExpression",
                           "object": {
-                            "type": "Identifier",
-                            "name": "day"
+                            "type": "CallExpression",
+                            "callee": {
+                              "type": "MemberExpression",
+                              "object": {
+                                "type": "Identifier",
+                                "name": "day"
+                              },
+                              "property": {
+                                "type": "Identifier",
+                                "name": "toPlainDateTime"
+                              },
+                              "computed": false
+                            },
+                            "arguments": [
+                              {
+                                "type": "Identifier",
+                                "name": "start"
+                              }
+                            ]
                           },
                           "property": {
                             "type": "Identifier",
-                            "name": "until"
+                            "name": "add"
                           },
                           "computed": false
                         },
                         "arguments": [
                           {
                             "type": "Literal",
-                            "value": "2021-03-01",
-                            "raw": "\"2021-03-01\""
-                          },
-                          {
-                            "type": "ObjectExpression",
-                            "properties": [
-                              {
-                                "type": "Property",
-                                "key": {
-                                  "type": "Identifier",
-                                  "name": "largestUnit"
-                                },
-                                "value": {
-                                  "type": "Literal",
-                                  "value": "years",
-                                  "raw": "\"years\""
-                                },
-                                "kind": "init",
-                                "computed": false,
-                                "shorthand": false,
-                                "method": false
-                              }
-                            ]
+                            "value": "P1M1DT12H",
+                            "raw": "\"P1M1DT12H\""
                           }
                         ]
                       },
@@ -871,160 +1290,143 @@
                   },
                   "right": {
                     "type": "Literal",
-                    "value": "P1Y1M1D",
-                    "raw": "\"P1Y1M1D\""
+                    "value": "2020-03-02T01:37:05.123456789",
+                    "raw": "\"2020-03-02T01:37:05.123456789\""
                   }
                 }
               },
               "right": {
-                "type": "BinaryExpression",
-                "operator": "===",
-                "left": {
+                "type": "CallExpression",
+                "callee": {
                   "type": "MemberExpression",
                   "object": {
                     "type": "CallExpression",
                     "callee": {
                       "type": "MemberExpression",
                       "object": {
-                        "type": "Identifier",
-                        "name": "day"
+                        "type": "CallExpression",
+                        "callee": {
+                          "type": "MemberExpression",
+                          "object": {
+                            "type": "CallExpression",
+                            "callee": {
+                              "type": "MemberExpression",
+                              "object": {
+                                "type": "MemberExpression",
+                                "object": {
+                                  "type": "Identifier",
+                                  "name": "Temporal"
+                                },
+                                "property": {
+                                  "type": "Identifier",
+                                  "name": "PlainDateTime"
+                                },
+                                "computed": false
+                              },
+                              "property": {
+                                "type": "Identifier",
+                                "name": "from"
+                              },
+                              "computed": false
+                            },
+                            "arguments": [
+                              {
+                                "type": "Literal",
+                                "value": "2020-01-31T13:37",
+                                "raw": "\"2020-01-31T13:37\""
+                              }
+                            ]
+                          },
+                          "property": {
+                            "type": "Identifier",
+                            "name": "round"
+                          },
+                          "computed": false
+                        },
+                        "arguments": [
+                          {
+                            "type": "Literal",
+                            "value": "day",
+                            "raw": "\"day\""
+                          }
+                        ]
                       },
                       "property": {
                         "type": "Identifier",
-                        "name": "with"
+                        "name": "toPlainDate"
                       },
                       "computed": false
                     },
-                    "arguments": [
-                      {
-                        "type": "ObjectExpression",
-                        "properties": [
-                          {
-                            "type": "Property",
-                            "key": {
-                              "type": "Identifier",
-                              "name": "monthCode"
-                            },
-                            "value": {
-                              "type": "Literal",
-                              "value": "M02",
-                              "raw": "\"M02\""
-                            },
-                            "kind": "init",
-                            "computed": false,
-                            "shorthand": false,
-                            "method": false
-                          }
-                        ]
-                      }
-                    ]
+                    "arguments": []
                   },
                   "property": {
                     "type": "Identifier",
-                    "name": "dayOfYear"
+                    "name": "equals"
                   },
                   "computed": false
                 },
-                "right": {
-                  "type": "Literal",
-                  "value": 60,
-                  "raw": "60"
-                }
+                "arguments": [
+                  {
+                    "type": "Literal",
+                    "value": "2020-02-01",
+                    "raw": "\"2020-02-01\""
+                  }
+                ]
               }
             },
             "right": {
               "type": "BinaryExpression",
               "operator": "===",
               "left": {
-                "type": "MemberExpression",
-                "object": {
-                  "type": "CallExpression",
-                  "callee": {
-                    "type": "MemberExpression",
-                    "object": {
+                "type": "CallExpression",
+                "callee": {
+                  "type": "MemberExpression",
+                  "object": {
+                    "type": "CallExpression",
+                    "callee": {
                       "type": "MemberExpression",
                       "object": {
-                        "type": "Identifier",
-                        "name": "Temporal"
-                      },
-                      "property": {
-                        "type": "Identifier",
-                        "name": "PlainDate"
-                      },
-                      "computed": false
-                    },
-                    "property": {
-                      "type": "Identifier",
-                      "name": "from"
-                    },
-                    "computed": false
-                  },
-                  "arguments": [
-                    {
-                      "type": "ObjectExpression",
-                      "properties": [
-                        {
-                          "type": "Property",
-                          "key": {
-                            "type": "Identifier",
-                            "name": "year"
-                          },
-                          "value": {
-                            "type": "Literal",
-                            "value": 2019,
-                            "raw": "2019"
-                          },
-                          "kind": "init",
-                          "computed": false,
-                          "shorthand": false,
-                          "method": false
-                        },
-                        {
-                          "type": "Property",
-                          "key": {
-                            "type": "Identifier",
-                            "name": "month"
-                          },
-                          "value": {
-                            "type": "Literal",
-                            "value": 12,
-                            "raw": "12"
-                          },
-                          "kind": "init",
-                          "computed": false,
-                          "shorthand": false,
-                          "method": false
-                        },
-                        {
-                          "type": "Property",
-                          "key": {
+                        "type": "CallExpression",
+                        "callee": {
+                          "type": "MemberExpression",
+                          "object": {
                             "type": "Identifier",
                             "name": "day"
                           },
-                          "value": {
-                            "type": "Literal",
-                            "value": 30,
-                            "raw": "30"
+                          "property": {
+                            "type": "Identifier",
+                            "name": "toPlainYearMonth"
                           },
-                          "kind": "init",
-                          "computed": false,
-                          "shorthand": false,
-                          "method": false
-                        }
-                      ]
-                    }
-                  ]
+                          "computed": false
+                        },
+                        "arguments": []
+                      },
+                      "property": {
+                        "type": "Identifier",
+                        "name": "until"
+                      },
+                      "computed": false
+                    },
+                    "arguments": [
+                      {
+                        "type": "Literal",
+                        "value": "2021-05",
+                        "raw": "\"2021-05\""
+                      }
+                    ]
+                  },
+                  "property": {
+                    "type": "Identifier",
+                    "name": "toString"
+                  },
+                  "computed": false
                 },
-                "property": {
-                  "type": "Identifier",
-                  "name": "yearOfWeek"
-                },
-                "computed": false
+                "arguments": []
               },
               "right": {
                 "type": "Literal",
-                "value": 2020,
-                "raw": "2020"
+                "value": "P1Y4M",
+                "raw": "\"P1Y4M\""
               }
             }
           },
@@ -1040,80 +1442,77 @@
                   "callee": {
                     "type": "MemberExpression",
                     "object": {
-                      "type": "MemberExpression",
-                      "object": {
-                        "type": "Identifier",
-                        "name": "Temporal"
+                      "type": "CallExpression",
+                      "callee": {
+                        "type": "MemberExpression",
+                        "object": {
+                          "type": "MemberExpression",
+                          "object": {
+                            "type": "Identifier",
+                            "name": "Temporal"
+                          },
+                          "property": {
+                            "type": "Identifier",
+                            "name": "PlainYearMonth"
+                          },
+                          "computed": false
+                        },
+                        "property": {
+                          "type": "Identifier",
+                          "name": "from"
+                        },
+                        "computed": false
                       },
-                      "property": {
-                        "type": "Identifier",
-                        "name": "Duration"
-                      },
-                      "computed": false
+                      "arguments": [
+                        {
+                          "type": "Literal",
+                          "value": "2020-02",
+                          "raw": "\"2020-02\""
+                        }
+                      ]
                     },
                     "property": {
                       "type": "Identifier",
-                      "name": "from"
+                      "name": "toPlainDate"
                     },
                     "computed": false
                   },
                   "arguments": [
                     {
-                      "type": "Literal",
-                      "value": "P1Y",
-                      "raw": "\"P1Y\""
+                      "type": "ObjectExpression",
+                      "properties": [
+                        {
+                          "type": "Property",
+                          "key": {
+                            "type": "Identifier",
+                            "name": "day"
+                          },
+                          "value": {
+                            "type": "Literal",
+                            "value": 31,
+                            "raw": "31"
+                          },
+                          "kind": "init",
+                          "computed": false,
+                          "shorthand": false,
+                          "method": false
+                        }
+                      ]
                     }
                   ]
                 },
                 "property": {
                   "type": "Identifier",
-                  "name": "total"
+                  "name": "toString"
                 },
                 "computed": false
               },
-              "arguments": [
-                {
-                  "type": "ObjectExpression",
-                  "properties": [
-                    {
-                      "type": "Property",
-                      "key": {
-                        "type": "Identifier",
-                        "name": "unit"
-                      },
-                      "value": {
-                        "type": "Literal",
-                        "value": "days",
-                        "raw": "\"days\""
-                      },
-                      "kind": "init",
-                      "computed": false,
-                      "shorthand": false,
-                      "method": false
-                    },
-                    {
-                      "type": "Property",
-                      "key": {
-                        "type": "Identifier",
-                        "name": "relativeTo"
-                      },
-                      "value": {
-                        "type": "Identifier",
-                        "name": "day"
-                      },
-                      "kind": "init",
-                      "computed": false,
-                      "shorthand": false,
-                      "method": false
-                    }
-                  ]
-                }
-              ]
+              "arguments": []
             },
             "right": {
               "type": "Literal",
-              "value": 366,
-              "raw": "366"
+              "value": "2020-02-29",
+              "raw": "\"2020-02-29\""
             }
           }
         },
@@ -1140,7 +1539,7 @@
                         },
                         "property": {
                           "type": "Identifier",
-                          "name": "Duration"
+                          "name": "PlainMonthDay"
                         },
                         "computed": false
                       },
@@ -1153,14 +1552,14 @@
                     "arguments": [
                       {
                         "type": "Literal",
-                        "value": "P40D",
-                        "raw": "\"P40D\""
+                        "value": "02-29",
+                        "raw": "\"02-29\""
                       }
                     ]
                   },
                   "property": {
                     "type": "Identifier",
-                    "name": "round"
+                    "name": "toPlainDate"
                   },
                   "computed": false
                 },
@@ -1172,28 +1571,12 @@
                         "type": "Property",
                         "key": {
                           "type": "Identifier",
-                          "name": "largestUnit"
+                          "name": "year"
                         },
                         "value": {
                           "type": "Literal",
-                          "value": "months",
-                          "raw": "\"months\""
-                        },
-                        "kind": "init",
-                        "computed": false,
-                        "shorthand": false,
-                        "method": false
-                      },
-                      {
-                        "type": "Property",
-                        "key": {
-                          "type": "Identifier",
-                          "name": "relativeTo"
-                        },
-                        "value": {
-                          "type": "Literal",
-                          "value": "2020-01-31",
-                          "raw": "\"2020-01-31\""
+                          "value": 2021,
+                          "raw": "2021"
                         },
                         "kind": "init",
                         "computed": false,
@@ -1214,8 +1597,8 @@
           },
           "right": {
             "type": "Literal",
-            "value": "P1M11D",
-            "raw": "\"P1M11D\""
+            "value": "2021-02-28",
+            "raw": "\"2021-02-28\""
           }
         }
       }

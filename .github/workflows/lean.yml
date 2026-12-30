@@ -332,7 +332,8 @@ jobs:
       # #161's example: a `Temporal.PlainTime` added to, rounded, and
       # differenced; a `Temporal.Duration` parsed, totaled, balanced, and
       # compared; a `Temporal.PlainDate` moved by a month and differenced
-      # in years; and a duration measured from a date.
+      # in years; a duration measured from a date; and a date-time, a
+      # year-month, and a month-day converted to and from a date.
       - name: Run the temporal script
         run: |
           out=$(.lake/build/bin/tarski run Test/Tarski/fixtures/temporal.json)

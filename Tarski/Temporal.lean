@@ -123,13 +123,61 @@ def durationFieldNames : List (String × TimeUnit) :=
     ("milliseconds", .millisecond), ("minutes", .minute), ("months", .month),
     ("nanoseconds", .nanosecond), ("seconds", .second), ("weeks", .week), ("years", .year) ]
 
+/-- A time with one field replaced; a date unit names no field. -/
+def timeWith (t : IsoTime) (u : TimeUnit) (v : Int) : IsoTime :=
+  match u with
+  | .hour => { t with hour := v }
+  | .minute => { t with minute := v }
+  | .second => { t with second := v }
+  | .millisecond => { t with millisecond := v }
+  | .microsecond => { t with microsecond := v }
+  | .nanosecond => { t with nanosecond := v }
+  | _ => t
+
 /-- What PrepareCalendarFields has read so far: the date fields, the time
 fields (0 where absent), and whether any property was there at all. -/
 structure PreparedFields where
   date : CalendarFields := {}
   time : IsoTime := {}
+  /-- The time fields that were there, for a `with` that keeps the rest. -/
+  timeFields : List (TimeUnit × Int) := []
   any : Bool := false
 deriving Repr, DecidableEq, Inhabited
+
+/-- A time field recorded. -/
+def PreparedFields.withTime (f : PreparedFields) (unit : TimeUnit) (v : Int) : PreparedFields :=
+  { f with time := timeWith f.time unit v, timeFields := f.timeFields ++ [(unit, v)] }
+
+/-- The properties a date-time is read from, sorted. -/
+def dateTimeFieldNames : List String :=
+  [ "day", "hour", "microsecond", "millisecond", "minute", "month", "monthCode", "nanosecond",
+    "second", "year" ]
+
+/-- The properties a year-month is read from, sorted. -/
+def yearMonthFieldNames : List String := ["month", "monthCode", "year"]
+
+/-- The date-time a |TemporalDateTimeString| without a time zone spells,
+midnight when it has no time. Range limits are the caller's. -/
+def parseDateTimeString (s : String) : Option IsoDateTime := do
+  let record ← parseIsoDateTime s.toList [.dateTime false]
+  let _ ← canonicalizeCalendar (record.calendar.getD "iso8601")
+  let year ← record.year
+  pure { date := { year, month := record.month, day := record.day }, time := record.time.getD {} }
+
+/-- The year-month a |TemporalYearMonthString| spells, its reference day
+the first. Range limits are the caller's. -/
+def parseYearMonthString (s : String) : Option IsoDate := do
+  let record ← parseIsoDateTime s.toList [.yearMonth]
+  let _ ← canonicalizeCalendar (record.calendar.getD "iso8601")
+  let year ← record.year
+  pure { year, month := record.month, day := 1 }
+
+/-- The month-day a |TemporalMonthDayString| spells, in the reference
+year 1972. -/
+def parseMonthDayString (s : String) : Option IsoDate := do
+  let record ← parseIsoDateTime s.toList [.monthDay]
+  let _ ← canonicalizeCalendar (record.calendar.getD "iso8601")
+  pure { year := 1972, month := record.month, day := record.day }
 
 /-- The properties a date is read from, in the sorted order
 PrepareCalendarFields reads them. -/
@@ -147,17 +195,6 @@ def parseDateString (s : String) : Option IsoDate := do
   let _ ← canonicalizeCalendar (record.calendar.getD "iso8601")
   let year ← record.year
   pure { year, month := record.month, day := record.day }
-
-/-- A time with one field replaced; a date unit names no field. -/
-def timeWith (t : IsoTime) (u : TimeUnit) (v : Int) : IsoTime :=
-  match u with
-  | .hour => { t with hour := v }
-  | .minute => { t with minute := v }
-  | .second => { t with second := v }
-  | .millisecond => { t with millisecond := v }
-  | .microsecond => { t with microsecond := v }
-  | .nanosecond => { t with nanosecond := v }
-  | _ => t
 
 /-- A time with each listed field replaced. -/
 def timeWithAll (t : IsoTime) (fields : List (TimeUnit × Int)) : IsoTime :=
