@@ -633,6 +633,10 @@ inductive NativeFn where
   /-- `Iterator.prototype.windows`, a proposal: every run of `n`
   consecutive values. -/
   | iteratorWindows
+  /-- `Iterator.zip` (27.1.3). -/
+  | iteratorZip
+  /-- `Iterator.zipKeyed` (27.1.3). -/
+  | iteratorZipKeyed
   /-- `%ArrayIteratorPrototype%.next` (23.1.5.2.1). -/
   | arrayIteratorNext
   /-- `Array.prototype.keys` (23.1.3.19). -/
@@ -770,6 +774,17 @@ structure IteratorRecord where
   next : Value
 deriving Repr, DecidableEq, Inhabited
 
+/-- `Iterator.zip`'s `mode`: what a round does when an iterator runs
+out. -/
+inductive ZipMode where
+  /-- End there. -/
+  | shortest
+  /-- Go on until all have, filling in from the padding. -/
+  | longest
+  /-- All must end in the same round. -/
+  | strict
+deriving Repr, DecidableEq, Inhabited
+
 /-- An Iterator Helper's `[[GeneratorState]]` (27.1.2.1). The
 specification writes each lazy helper as a generator body; there are no
 generators here, so the four states a generator object can be in are
@@ -819,6 +834,14 @@ inductive HelperState where
   the next one slides from. `finished` is `chunks`'s. -/
   | windows (underlying : IteratorRecord) (size : Nat) (allowPartial : Bool)
       (buffer : List Value) (finished : Bool)
+  /-- `Iterator.zip` and `zipKeyed`: the iterators, `none` where one ran
+  out under `longest`; the padding, one value per iterator; and
+  `zipKeyed`'s keys, `none` for `zip`, whose results are arrays. The
+  keys are held as the values they are — a String or a Symbol — because
+  a `Key` has no decidable equality for this type to derive its own
+  from. The open iterators are the ones still here. -/
+  | zip (iters : List (Option IteratorRecord)) (mode : ZipMode) (padding : List Value)
+      (keys : Option (List Value))
 deriving Repr, DecidableEq, Inhabited
 
 /-- `[[ArrayLikeIterationKind]]` (23.1.5.1): which of the three things an

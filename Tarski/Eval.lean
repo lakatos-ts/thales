@@ -266,6 +266,9 @@ new refusal is written against a list rather than invented.
 | `includes` with a `skippedElements` that is not `undefined`, an integral Number, or an infinity (`TypeError`), or that is negative or finite and past 2^53 - 1 (`RangeError`) | either | `skippedElements must be a non-negative integer or Infinity` |
 | `chunks` or `windows` with a size that is not an integral Number (`TypeError`) or is outside `[1, 2^32 - 1]` (`RangeError`) | either | `{chunkSize\|windowSize} must be an integer between 1 and 2**32 - 1` |
 | `windows` with an `undersized` that is not `undefined`, `"only-full"`, or `"allow-partial"` | `TypeError` | `undersized must be "only-full" or "allow-partial"` |
+| `Iterator.zip` or `zipKeyed` handed a primitive for its iterables, or among them | `TypeError` | `{Iterator.zip\|Iterator.zipKeyed} iterables is not an object`, `… iterable is not an object` |
+| `Iterator.zip` or `zipKeyed` with options that are not `undefined` or an object, a `mode` that is not one of the three strings, or a `padding` that is neither `undefined` nor an object | `TypeError` | `options is not an object`, `mode must be "shortest", "longest", or "strict"`, `padding is not an object` |
+| `Iterator.zip` or `zipKeyed` under `"strict"` when the iterators do not end in the same round | `TypeError` | `Iterator.zip: iterators have different lengths` |
 | a `flatMap` mapper answering a primitive            | `TypeError`      | `Iterator.prototype.flatMap mapper result is not an object`   |
 | an Iterator Helper's `next` or `return` while it is running | `TypeError` | `Generator is already running`                          |
 | an object pattern destructuring `undefined` or `null` | `TypeError`   | `Cannot destructure '{v}' as it is {undefined\|null}.`        |
@@ -1756,8 +1759,9 @@ def getTemplateObject (site : Nat) (strings : List TemplateString) : EvalM Value
 -- only a large definition, so raising it is the knob rather than
 -- splitting a block whose whole point is that its members may call one
 -- another. The iteration protocol and the `Array` surface pushed it past
--- a million, and splitting `setProp` for the super write past two million.
-set_option maxHeartbeats 3000000 in
+-- a million, splitting `setProp` for the super write past two million,
+-- and the Iterator helpers, `Iterator.zip` last, past three.
+set_option maxHeartbeats 4000000 in
 mutual
 
 /-- Evaluate an expression. -/
@@ -3974,7 +3978,7 @@ def callNative (f : NativeFn) (thisArg : Value) (args : List Value) : EvalM Valu
   -- one more group, with the same standing.
   | .iteratorMap | .iteratorFilter | .iteratorTake | .iteratorDrop | .iteratorFlatMap
   | .iteratorHelperNext | .iteratorHelperReturn | .iteratorConcat
-  | .iteratorChunks | .iteratorWindows =>
+  | .iteratorChunks | .iteratorWindows | .iteratorZip | .iteratorZipKeyed =>
     callIteratorLazyNative f thisArg args
   | .print => do
     -- The host's output binding. There is no IO in `EvalM`, so the line
@@ -5023,6 +5027,240 @@ def windowsFill (ir : IteratorRecord) (size : Nat) (allowPartial : Bool)
     else windowsFill ir size allowPartial slid
   partial_fixpoint
 
+/-- IteratorCloseAll's loop (7.4.12), over iterators already in closing
+order. A close that throws while none is being carried becomes what is
+carried; one already carried is never displaced. -/
+def iteratorCloseEach : List IteratorRecord → Option Completion → EvalM Unit
+  | [], none => pure ()
+  | [], some c => throwCompletion c
+  | ir :: rest, c => do
+    match ← attempt (iteratorClose ir c) with
+    | .error thrown => iteratorCloseEach rest (some thrown)
+    | .ok () => iteratorCloseEach rest c
+  partial_fixpoint
+
+/-- IteratorCloseAll (7.4.12): close each, last opened first, and then
+carry out `c` — so with a throw to carry, this throws. -/
+def iteratorCloseAll (irs : List IteratorRecord) (c : Option Completion) : EvalM Unit :=
+  iteratorCloseEach irs.reverse c
+  partial_fixpoint
+
+/-- IteratorCloseAll carrying a fresh error of the evaluator's own. -/
+def iteratorCloseAllThrowing (irs : List IteratorRecord) (kind : ErrorKind)
+    (message : String) : EvalM Unit := do
+  match ← attempt (throwJsError kind message : EvalM Unit) with
+  | .error c => iteratorCloseAll irs (some c)
+  | .ok _ => pure ()
+  partial_fixpoint
+
+/-- IteratorStep (7.4.6) for its verdict alone: whether the iterator
+said it was done. `value` is not read. -/
+def iteratorStepDone (ir : IteratorRecord) : EvalM Bool := do
+  match ← callFunction ir.next ir.iterator [] with
+  | .obj r => do pure (toBooleanPrim (← getProp (.obj r) "done"))
+  | v => throwJsError .typeError s!"Iterator result {formatValue v} is not an object"
+  partial_fixpoint
+
+/-- `Iterator.zip`'s `mode` option, not coerced: `undefined` is
+`"shortest"`, and anything but the three strings is `none`. -/
+def zipModeOf (v : Value) : Option ZipMode :=
+  if v == undefValue || v == .prim (.str (JsString.ofString "shortest")) then some .shortest
+  else if v == .prim (.str (JsString.ofString "longest")) then some .longest
+  else if v == .prim (.str (JsString.ofString "strict")) then some .strict
+  else none
+
+/-- The options of `zip` and `zipKeyed` (27.1.3 steps 2–7): the mode, and
+the `padding` option, which is read only under `"longest"` and must then
+be `undefined` or an object. -/
+def zipOptionsFor (options : Value) : Option ZipMode → EvalM (ZipMode × Value)
+  | none => throwJsError .typeError "mode must be \"shortest\", \"longest\", or \"strict\""
+  | some .shortest => pure (.shortest, undefValue)
+  | some .strict => pure (.strict, undefValue)
+  | some .longest => do
+    let padding ← getProp options "padding"
+    if padding == undefValue || isObjectValue padding then pure (.longest, padding)
+    else throwJsError .typeError "padding is not an object"
+  partial_fixpoint
+
+/-- The options argument itself: `undefined` is no options, and anything
+else must be an object, whose `mode` is read here. -/
+def zipOptions (options : Value) : EvalM (ZipMode × Value) := do
+  if options == undefValue then pure (.shortest, undefValue)
+  else if !isObjectValue options then throwJsError .typeError "options is not an object"
+  else do
+    let mode ← getProp options "mode"
+    zipOptionsFor options (zipModeOf mode)
+  partial_fixpoint
+
+/-- `Iterator.zip`'s iterables, opened as the input iterator hands them
+over (27.1.3 step 12). A throw from the input closes the ones opened so
+far; an element that will not open closes those and the input too. -/
+def zipCollect (input : IteratorRecord) (iters : List IteratorRecord) :
+    EvalM (List IteratorRecord) := do
+  match ← attempt (iteratorStep input) with
+  | .error c => do
+    iteratorCloseAll iters (some c)
+    pure iters
+  | .ok none => pure iters
+  | .ok (some v) =>
+    match ← attempt (getIteratorFlattenable v false "Iterator.zip iterable is not an object") with
+    | .error c => do
+      iteratorCloseAll (input :: iters) (some c)
+      pure iters
+    | .ok ir => zipCollect input (iters ++ [ir])
+  partial_fixpoint
+
+/-- `Iterator.zip`'s padding, `n` values from the padding iterator, with
+`undefined` once it runs out; one that has not run out by then is closed.
+Each failure closes `iters`. -/
+def zipPadding (iters : List IteratorRecord) (paddingIter : IteratorRecord) :
+    Nat → EvalM (List Value)
+  | 0 => do
+    match ← attempt (iteratorClose paddingIter none) with
+    | .error c => do
+      iteratorCloseAll iters (some c)
+      pure []
+    | .ok () => pure []
+  | n + 1 => do
+    match ← attempt (iteratorStep paddingIter) with
+    | .error c => do
+      iteratorCloseAll iters (some c)
+      pure []
+    | .ok none => pure (List.replicate (n + 1) undefValue)
+    | .ok (some v) => do pure (v :: (← zipPadding iters paddingIter n))
+  partial_fixpoint
+
+/-- `Iterator.zip`'s padding list from its option: all `undefined`
+without one, and otherwise read off the option's iterator. -/
+def zipPaddingFrom (iters : List IteratorRecord) (paddingOption : Value) :
+    EvalM (List Value) := do
+  if paddingOption == undefValue then pure (List.replicate iters.length undefValue)
+  else
+    match ← attempt (getIterator paddingOption) with
+    | .error c => do
+      iteratorCloseAll iters (some c)
+      pure []
+    | .ok paddingIter => zipPadding iters paddingIter iters.length
+  partial_fixpoint
+
+/-- `Iterator.zipKeyed`'s iterables (27.1.3 step 14): each own enumerable
+key, in order, whose value — read with `Get`, and only if the key is
+still there — is not `undefined`. Each failure closes the ones opened so
+far. -/
+def zipKeyedCollect (iterables : Ref) (keys : List Key) (iters : List IteratorRecord) :
+    List Key → EvalM (List Key × List IteratorRecord)
+  | [] => pure (keys, iters)
+  | k :: rest => do
+    match (← readObj iterables).ownProperty k with
+    | none => zipKeyedCollect iterables keys iters rest
+    | some p =>
+      if !p.enumerable then zipKeyedCollect iterables keys iters rest
+      else
+        match ← attempt (getProp (.obj iterables) k) with
+        | .error c => do
+          iteratorCloseAll iters (some c)
+          pure (keys, iters)
+        | .ok v =>
+          if v == undefValue then zipKeyedCollect iterables keys iters rest
+          else
+            match ← attempt
+              (getIteratorFlattenable v false "Iterator.zipKeyed iterable is not an object") with
+            | .error c => do
+              iteratorCloseAll iters (some c)
+              pure (keys, iters)
+            | .ok ir => zipKeyedCollect iterables (keys ++ [k]) (iters ++ [ir]) rest
+  partial_fixpoint
+
+/-- `Iterator.zipKeyed`'s padding: the option's value under each key. -/
+def zipKeyedPadding (iters : List IteratorRecord) (paddingOption : Value) :
+    List Key → EvalM (List Value)
+  | [] => pure []
+  | k :: rest => do
+    match ← attempt (getProp paddingOption k) with
+    | .error c => do
+      iteratorCloseAll iters (some c)
+      pure []
+    | .ok v => do pure (v :: (← zipKeyedPadding iters paddingOption rest))
+  partial_fixpoint
+
+/-- `strict`, once the first iterator has run out: every other must run
+out on its very next step. One that throws closes the ones after it; one
+that has more closes itself and the ones after it, with a `TypeError`. -/
+def zipStrictRest : List IteratorRecord → EvalM Unit
+  | [] => pure ()
+  | ir :: rest => do
+    match ← attempt (iteratorStepDone ir) with
+    | .error c => iteratorCloseAll rest (some c)
+    | .ok true => zipStrictRest rest
+    | .ok false =>
+      iteratorCloseAllThrowing (ir :: rest) .typeError
+        "Iterator.zip: iterators have different lengths"
+  partial_fixpoint
+
+/-- One round of IteratorZip (27.1.3.3 step 3.b): step each iterator in
+turn, `done` being the ones behind (newest first) and the list the ones
+ahead, each with its padding. `none` is the helper finishing; otherwise
+the round's values and the iterators as the round left them. -/
+def zipRound (mode : ZipMode) (done : List (Option IteratorRecord)) (results : List Value) :
+    List (Option IteratorRecord × Value) →
+    EvalM (Option (List Value × List (Option IteratorRecord)))
+  | [] => pure (some (results.reverse, done.reverse))
+  | (none, pad) :: rest => zipRound mode (none :: done) (pad :: results) rest
+  | (some ir, pad) :: rest => do
+    let others := done.reverse.filterMap id ++ rest.filterMap (·.1)
+    match ← attempt (iteratorStep ir) with
+    | .error c => do
+      iteratorCloseAll others (some c)
+      pure none
+    | .ok (some v) => zipRound mode (some ir :: done) (v :: results) rest
+    | .ok none =>
+      match mode with
+      | .shortest => do
+        iteratorCloseAll others none
+        pure none
+      | .strict =>
+        if done.isEmpty then do
+          zipStrictRest (rest.filterMap (·.1))
+          pure none
+        else do
+          iteratorCloseAllThrowing others .typeError
+            "Iterator.zip: iterators have different lengths"
+          pure none
+      | .longest =>
+        if others.isEmpty then pure none
+        else zipRound mode (none :: done) (pad :: results) rest
+  partial_fixpoint
+
+/-- A property key as the value `HelperState.zip` holds it as. -/
+def zipKeyValue : Key → Value
+  | .str s => .prim (.str (JsString.ofString s))
+  | .sym s => .sym s
+
+/-- `zipKeyValue`'s inverse on what it answers. -/
+def zipKeyOf : Value → Key
+  | .sym s => .sym s
+  | .prim (.str s) => .str s.toKey
+  | _ => .str ""
+
+/-- `zipKeyed`'s result: its keys defined, in order, on `r`. -/
+def zipDefine (r : Ref) : List (Value × Value) → EvalM Unit
+  | [] => pure ()
+  | (k, v) :: rest => do
+    createDataProperty r (zipKeyOf k) v
+    zipDefine r rest
+  partial_fixpoint
+
+/-- A round's values as its result: a fresh array for `zip`, a fresh
+null-prototype object under the keys for `zipKeyed`. -/
+def zipResult (keys : Option (List Value)) (results : List Value) : EvalM Value := do
+  match keys with
+  | none => newArray results
+  | some ks => do
+    let r ← allocObj { proto := none }
+    zipDefine r (ks.zip results)
+    pure (.obj r)
+  partial_fixpoint
+
 /-- One helper body run from where it is suspended to its next yield:
 the value yielded and the state to suspend in, or `none` at the end. A
 throw is the body's own; `iteratorHelperNext` completes the helper on
@@ -5057,6 +5295,15 @@ def helperStep : HelperState → EvalM (Option (Value × HelperState))
   | .chunks _ _ true | .windows _ _ _ _ true => pure none
   | .chunks ir size false => chunksFill ir size []
   | .windows ir size allowPartial buffer false => windowsFill ir size allowPartial buffer
+  | .zip iters mode padding keys => do
+    -- No iterators at all is finished, not an endless run of empty results.
+    if iters.isEmpty then pure none
+    else
+      match ← zipRound mode [] [] (iters.zip padding) with
+      | none => pure none
+      | some round => do
+        let v ← zipResult keys round.1
+        pure (some (v, .zip round.2 mode padding keys))
   partial_fixpoint
 
 /-- What `return` at a yield does to a helper's iterators: the yield
@@ -5079,16 +5326,18 @@ def helperClose : HelperState → EvalM Unit
     | .ok () => iteratorClose ir none
   | .concat _ (some inner) => iteratorClose inner none
   | .concat _ none => pure ()
+  | .zip iters _ _ _ => iteratorCloseAll (iters.filterMap id) none
   partial_fixpoint
 
 /-- `[[UnderlyingIterators]]` of a helper that has not started: what
-`return` closes then. `Iterator.concat` has none — it opens its
-iterables as it goes — so its `return` before the first `next` closes
-nothing. -/
-def HelperState.underlying? : HelperState → Option IteratorRecord
+`return` closes then, last first. `Iterator.concat` has none — it opens
+its iterables as it goes — so its `return` before the first `next`
+closes nothing; `Iterator.zip` has all of its iterators. -/
+def HelperState.underlying : HelperState → List IteratorRecord
   | .map ir _ _ | .filter ir _ _ | .take ir _ | .drop ir _ | .flatMap ir _ _ _
-  | .chunks ir _ _ | .windows ir _ _ _ _ => some ir
-  | .concat _ _ => none
+  | .chunks ir _ _ | .windows ir _ _ _ _ => [ir]
+  | .concat _ _ => []
+  | .zip iters _ _ _ => iters.filterMap id
 
 /-- A fresh Iterator Helper suspended at its start. -/
 def newIteratorHelper (state : HelperState) : EvalM Value := do
@@ -5097,8 +5346,8 @@ def newIteratorHelper (state : HelperState) : EvalM Value := do
   pure (.obj r)
 
 /-- The lazy helpers of `Iterator.prototype` (27.1.4) — `map`, `filter`,
-`take`, `drop`, `flatMap` — `Iterator.concat` (27.1.3.1), the proposals
-`chunks` and `windows`, and `%IteratorHelperPrototype%`'s `next` and
+`take`, `drop`, `flatMap` — `Iterator.concat`, `Iterator.zip`, and
+`Iterator.zipKeyed` (27.1.3), the proposals `chunks` and `windows`, and `%IteratorHelperPrototype%`'s `next` and
 `return` (27.1.2.1).
 
 A helper method validates, reads `next`, and allocates: nothing is
@@ -5114,7 +5363,7 @@ underlying iterator, when it has one (27.1.2.1.2 step 4); at a yield it runs
 `helperClose`; completed, it answers a finished result.
 
 The arm for anything else is unreachable: `callNative` routes exactly
-the ten constructors below here. -/
+the twelve constructors below here. -/
 def callIteratorLazyNative (f : NativeFn) (thisArg : Value) (args : List Value) :
     EvalM Value :=
   match f with
@@ -5166,6 +5415,27 @@ def callIteratorLazyNative (f : NativeFn) (thisArg : Value) (args : List Value) 
       | some allowPartial => do
         let ir ← getIteratorDirect thisArg
         newIteratorHelper (.windows ir size allowPartial [] false)
+  | .iteratorZip => do
+    let iterables := args.headD undefValue
+    if !isObjectValue iterables then
+      throwJsError .typeError "Iterator.zip iterables is not an object"
+    else do
+      let options ← zipOptions (args[1]?.getD undefValue)
+      let input ← getIterator iterables
+      let iters ← zipCollect input []
+      let padding ← zipPaddingFrom iters options.2
+      newIteratorHelper (.zip (iters.map some) options.1 padding none)
+  | .iteratorZipKeyed => do
+    match args.headD undefValue with
+    | .obj iterables => do
+      let options ← zipOptions (args[1]?.getD undefValue)
+      let opened ← zipKeyedCollect iterables [] [] (← readObj iterables).ownKeys
+      let padding ←
+        if options.2 == undefValue then pure (List.replicate opened.2.length undefValue)
+        else zipKeyedPadding opened.2 options.2 opened.1
+      newIteratorHelper (.zip (opened.2.map some) options.1 padding
+        (some (opened.1.map zipKeyValue)))
+    | _ => throwJsError .typeError "Iterator.zipKeyed iterables is not an object"
   | .iteratorHelperNext | .iteratorHelperReturn => do
     let method := match f with
       | .iteratorHelperNext => "next"
@@ -5196,9 +5466,7 @@ def callIteratorLazyNative (f : NativeFn) (thisArg : Value) (args : List Value) 
             createIterResult v false
         | .suspendedStart, _ => do
           enter .completed state
-          match state.underlying? with
-          | some ir => iteratorClose ir none
-          | none => pure ()
+          iteratorCloseAll state.underlying none
           createIterResult undefValue true
         | .suspendedYield, _ => do
           enter .running state
