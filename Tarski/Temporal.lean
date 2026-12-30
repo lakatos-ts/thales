@@ -123,6 +123,31 @@ def durationFieldNames : List (String × TimeUnit) :=
     ("milliseconds", .millisecond), ("minutes", .minute), ("months", .month),
     ("nanoseconds", .nanosecond), ("seconds", .second), ("weeks", .week), ("years", .year) ]
 
+/-- What PrepareCalendarFields has read so far: the date fields, the time
+fields (0 where absent), and whether any property was there at all. -/
+structure PreparedFields where
+  date : CalendarFields := {}
+  time : IsoTime := {}
+  any : Bool := false
+deriving Repr, DecidableEq, Inhabited
+
+/-- The properties a date is read from, in the sorted order
+PrepareCalendarFields reads them. -/
+def dateFieldNames : List String := ["day", "month", "monthCode", "year"]
+
+/-- The properties a `relativeTo` property bag is read from, sorted. -/
+def relativeToFieldNames : List String :=
+  [ "day", "hour", "microsecond", "millisecond", "minute", "month", "monthCode", "nanosecond",
+    "offset", "second", "timeZone", "year" ]
+
+/-- The date a |TemporalDateTimeString| without a time zone spells, its
+calendar annotation checked. Range limits are the caller's. -/
+def parseDateString (s : String) : Option IsoDate := do
+  let record ← parseIsoDateTime s.toList [.dateTime false]
+  let _ ← canonicalizeCalendar (record.calendar.getD "iso8601")
+  let year ← record.year
+  pure { year, month := record.month, day := record.day }
+
 /-- A time with one field replaced; a date unit names no field. -/
 def timeWith (t : IsoTime) (u : TimeUnit) (v : Int) : IsoTime :=
   match u with

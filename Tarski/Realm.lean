@@ -89,8 +89,10 @@ the literal against the constants so the two cannot drift apart.
 | 230–248   | `Temporal.PlainTime`'s members, in `PlainTimeFn.all`'s order |
 | 249–250   | `Temporal.Duration`, its prototype                        |
 | 251–275   | `Temporal.Duration`'s members, in `DurationFn.all`'s order |
+| 276–277   | `Temporal.PlainDate`, its prototype                       |
+| 278–310   | `Temporal.PlainDate`'s members, in `PlainDateFn.all`'s order |
 
-Two hundred and seventy-six objects, then, and forty-two cells. The
+Three hundred and eleven objects, then, and forty-two cells. The
 first twenty-four global bindings are cells 0–23: the seven `Error`
 constructors, then `Object`, `Array`, `String`, `print`, `$262`,
 `Number`, `Boolean`, `Math`, `NaN`, `Infinity`, `parseFloat`,
@@ -1113,10 +1115,53 @@ def DurationFn.ref : DurationFn → Ref
   | .toLocaleString => 274
   | .valueOf => 275
 
+/-- `Temporal.PlainDate.prototype`. -/
+def plainDateProtoRef : Ref := 277
+
+/-- Each `Temporal.PlainDate` member's object: the constructor at 276, and the
+statics, accessors, and methods at 278–310 in `PlainDateFn.all`'s order. A
+match rather than an index, so that every reference is a literal to `simp`. -/
+def PlainDateFn.ref : PlainDateFn → Ref
+  | .ctor => 276
+  | .«from» => 278
+  | .compare => 279
+  | .getCalendarId => 280
+  | .getEra => 281
+  | .getEraYear => 282
+  | .getYear => 283
+  | .getMonth => 284
+  | .getMonthCode => 285
+  | .getDay => 286
+  | .getDayOfWeek => 287
+  | .getDayOfYear => 288
+  | .getWeekOfYear => 289
+  | .getYearOfWeek => 290
+  | .getDaysInWeek => 291
+  | .getDaysInMonth => 292
+  | .getDaysInYear => 293
+  | .getMonthsInYear => 294
+  | .getInLeapYear => 295
+  | .toPlainYearMonth => 296
+  | .toPlainMonthDay => 297
+  | .add => 298
+  | .subtract => 299
+  | .«with» => 300
+  | .withCalendar => 301
+  | .until => 302
+  | .since => 303
+  | .equals => 304
+  | .toPlainDateTime => 305
+  | .toZonedDateTime => 306
+  | .«toString» => 307
+  | .toLocaleString => 308
+  | .toJSON => 309
+  | .valueOf => 310
+
 /-- Each `Temporal` member's object. -/
 def TemporalFn.ref : TemporalFn → Ref
   | .plainTime f => f.ref
   | .duration f => f.ref
+  | .plainDate f => f.ref
 
 /-- The cell `Temporal` is bound in, appended. -/
 def temporalCellRef : CellRef := 41
@@ -2078,6 +2123,7 @@ def Heap.initial : Heap where
          properties :=
            [ ("PlainTime", Property.method (.obj 228)),
              ("Duration", Property.method (.obj 249)),
+             ("PlainDate", Property.method (.obj 276)),
              (WellKnownSymbol.toStringTag.key,
                Property.attribute (.prim (.str "Temporal"))) ] },
        -- 228: Temporal.PlainTime
@@ -2265,6 +2311,146 @@ def Heap.initial : Heap where
        -- 274: Temporal.Duration.prototype.toLocaleString
        Obj.builtin (.temporal (.duration .toLocaleString)) "toLocaleString" 0,
        -- 275: Temporal.Duration.prototype.valueOf
-       Obj.builtin (.temporal (.duration .valueOf)) "valueOf" 0 ]
+       Obj.builtin (.temporal (.duration .valueOf)) "valueOf" 0,
+       -- 276: Temporal.PlainDate
+       Obj.builtinWith (.temporal (.plainDate .ctor)) "PlainDate" 3
+         [ ("prototype", Property.constant (.obj 277)),
+           ("from", Property.method (.obj 278)),
+           ("compare", Property.method (.obj 279)) ],
+       -- 277: Temporal.PlainDate.prototype, an ordinary object with no slot.
+       { proto := some objectProtoRef,
+         properties :=
+           [ ("constructor", Property.method (.obj 276)),
+             (WellKnownSymbol.toStringTag.key,
+               Property.attribute (.prim (.str "Temporal.PlainDate"))),
+             ("calendarId",
+               { slot := .accessor { getter := some (.obj 280) },
+                 enumerable := false, configurable := true }),
+             ("era",
+               { slot := .accessor { getter := some (.obj 281) },
+                 enumerable := false, configurable := true }),
+             ("eraYear",
+               { slot := .accessor { getter := some (.obj 282) },
+                 enumerable := false, configurable := true }),
+             ("year",
+               { slot := .accessor { getter := some (.obj 283) },
+                 enumerable := false, configurable := true }),
+             ("month",
+               { slot := .accessor { getter := some (.obj 284) },
+                 enumerable := false, configurable := true }),
+             ("monthCode",
+               { slot := .accessor { getter := some (.obj 285) },
+                 enumerable := false, configurable := true }),
+             ("day",
+               { slot := .accessor { getter := some (.obj 286) },
+                 enumerable := false, configurable := true }),
+             ("dayOfWeek",
+               { slot := .accessor { getter := some (.obj 287) },
+                 enumerable := false, configurable := true }),
+             ("dayOfYear",
+               { slot := .accessor { getter := some (.obj 288) },
+                 enumerable := false, configurable := true }),
+             ("weekOfYear",
+               { slot := .accessor { getter := some (.obj 289) },
+                 enumerable := false, configurable := true }),
+             ("yearOfWeek",
+               { slot := .accessor { getter := some (.obj 290) },
+                 enumerable := false, configurable := true }),
+             ("daysInWeek",
+               { slot := .accessor { getter := some (.obj 291) },
+                 enumerable := false, configurable := true }),
+             ("daysInMonth",
+               { slot := .accessor { getter := some (.obj 292) },
+                 enumerable := false, configurable := true }),
+             ("daysInYear",
+               { slot := .accessor { getter := some (.obj 293) },
+                 enumerable := false, configurable := true }),
+             ("monthsInYear",
+               { slot := .accessor { getter := some (.obj 294) },
+                 enumerable := false, configurable := true }),
+             ("inLeapYear",
+               { slot := .accessor { getter := some (.obj 295) },
+                 enumerable := false, configurable := true }),
+             ("toPlainYearMonth", Property.method (.obj 296)),
+             ("toPlainMonthDay", Property.method (.obj 297)),
+             ("add", Property.method (.obj 298)),
+             ("subtract", Property.method (.obj 299)),
+             ("with", Property.method (.obj 300)),
+             ("withCalendar", Property.method (.obj 301)),
+             ("until", Property.method (.obj 302)),
+             ("since", Property.method (.obj 303)),
+             ("equals", Property.method (.obj 304)),
+             ("toPlainDateTime", Property.method (.obj 305)),
+             ("toZonedDateTime", Property.method (.obj 306)),
+             ("toString", Property.method (.obj 307)),
+             ("toLocaleString", Property.method (.obj 308)),
+             ("toJSON", Property.method (.obj 309)),
+             ("valueOf", Property.method (.obj 310)) ] },
+       -- 278: Temporal.PlainDate.from
+       Obj.builtin (.temporal (.plainDate .«from»)) "from" 1,
+       -- 279: Temporal.PlainDate.compare
+       Obj.builtin (.temporal (.plainDate .compare)) "compare" 2,
+       -- 280: get Temporal.PlainDate.prototype.calendarId
+       Obj.builtin (.temporal (.plainDate .getCalendarId)) "get calendarId" 0,
+       -- 281: get Temporal.PlainDate.prototype.era
+       Obj.builtin (.temporal (.plainDate .getEra)) "get era" 0,
+       -- 282: get Temporal.PlainDate.prototype.eraYear
+       Obj.builtin (.temporal (.plainDate .getEraYear)) "get eraYear" 0,
+       -- 283: get Temporal.PlainDate.prototype.year
+       Obj.builtin (.temporal (.plainDate .getYear)) "get year" 0,
+       -- 284: get Temporal.PlainDate.prototype.month
+       Obj.builtin (.temporal (.plainDate .getMonth)) "get month" 0,
+       -- 285: get Temporal.PlainDate.prototype.monthCode
+       Obj.builtin (.temporal (.plainDate .getMonthCode)) "get monthCode" 0,
+       -- 286: get Temporal.PlainDate.prototype.day
+       Obj.builtin (.temporal (.plainDate .getDay)) "get day" 0,
+       -- 287: get Temporal.PlainDate.prototype.dayOfWeek
+       Obj.builtin (.temporal (.plainDate .getDayOfWeek)) "get dayOfWeek" 0,
+       -- 288: get Temporal.PlainDate.prototype.dayOfYear
+       Obj.builtin (.temporal (.plainDate .getDayOfYear)) "get dayOfYear" 0,
+       -- 289: get Temporal.PlainDate.prototype.weekOfYear
+       Obj.builtin (.temporal (.plainDate .getWeekOfYear)) "get weekOfYear" 0,
+       -- 290: get Temporal.PlainDate.prototype.yearOfWeek
+       Obj.builtin (.temporal (.plainDate .getYearOfWeek)) "get yearOfWeek" 0,
+       -- 291: get Temporal.PlainDate.prototype.daysInWeek
+       Obj.builtin (.temporal (.plainDate .getDaysInWeek)) "get daysInWeek" 0,
+       -- 292: get Temporal.PlainDate.prototype.daysInMonth
+       Obj.builtin (.temporal (.plainDate .getDaysInMonth)) "get daysInMonth" 0,
+       -- 293: get Temporal.PlainDate.prototype.daysInYear
+       Obj.builtin (.temporal (.plainDate .getDaysInYear)) "get daysInYear" 0,
+       -- 294: get Temporal.PlainDate.prototype.monthsInYear
+       Obj.builtin (.temporal (.plainDate .getMonthsInYear)) "get monthsInYear" 0,
+       -- 295: get Temporal.PlainDate.prototype.inLeapYear
+       Obj.builtin (.temporal (.plainDate .getInLeapYear)) "get inLeapYear" 0,
+       -- 296: Temporal.PlainDate.prototype.toPlainYearMonth
+       Obj.builtin (.temporal (.plainDate .toPlainYearMonth)) "toPlainYearMonth" 0,
+       -- 297: Temporal.PlainDate.prototype.toPlainMonthDay
+       Obj.builtin (.temporal (.plainDate .toPlainMonthDay)) "toPlainMonthDay" 0,
+       -- 298: Temporal.PlainDate.prototype.add
+       Obj.builtin (.temporal (.plainDate .add)) "add" 1,
+       -- 299: Temporal.PlainDate.prototype.subtract
+       Obj.builtin (.temporal (.plainDate .subtract)) "subtract" 1,
+       -- 300: Temporal.PlainDate.prototype.with
+       Obj.builtin (.temporal (.plainDate .«with»)) "with" 1,
+       -- 301: Temporal.PlainDate.prototype.withCalendar
+       Obj.builtin (.temporal (.plainDate .withCalendar)) "withCalendar" 1,
+       -- 302: Temporal.PlainDate.prototype.until
+       Obj.builtin (.temporal (.plainDate .until)) "until" 1,
+       -- 303: Temporal.PlainDate.prototype.since
+       Obj.builtin (.temporal (.plainDate .since)) "since" 1,
+       -- 304: Temporal.PlainDate.prototype.equals
+       Obj.builtin (.temporal (.plainDate .equals)) "equals" 1,
+       -- 305: Temporal.PlainDate.prototype.toPlainDateTime
+       Obj.builtin (.temporal (.plainDate .toPlainDateTime)) "toPlainDateTime" 0,
+       -- 306: Temporal.PlainDate.prototype.toZonedDateTime
+       Obj.builtin (.temporal (.plainDate .toZonedDateTime)) "toZonedDateTime" 1,
+       -- 307: Temporal.PlainDate.prototype.toString
+       Obj.builtin (.temporal (.plainDate .«toString»)) "toString" 0,
+       -- 308: Temporal.PlainDate.prototype.toLocaleString
+       Obj.builtin (.temporal (.plainDate .toLocaleString)) "toLocaleString" 0,
+       -- 309: Temporal.PlainDate.prototype.toJSON
+       Obj.builtin (.temporal (.plainDate .toJSON)) "toJSON" 0,
+       -- 310: Temporal.PlainDate.prototype.valueOf
+       Obj.builtin (.temporal (.plainDate .valueOf)) "valueOf" 0 ]
 
 end Tarski

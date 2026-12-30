@@ -570,10 +570,162 @@ def DurationFn.length : DurationFn → Nat
   | .toLocaleString => 0
   | .valueOf => 0
 
+/-- `Temporal.PlainDate`'s members: the constructor, its statics, and its
+prototype's accessors and methods, in the order the realm lays them out. -/
+inductive PlainDateFn where
+  /-- `Temporal.PlainDate`. -/
+  | ctor
+  /-- `Temporal.PlainDate.from`. -/
+  | «from»
+  /-- `Temporal.PlainDate.compare`. -/
+  | compare
+  /-- `get Temporal.PlainDate.prototype.calendarId`. -/
+  | getCalendarId
+  /-- `get Temporal.PlainDate.prototype.era`. -/
+  | getEra
+  /-- `get Temporal.PlainDate.prototype.eraYear`. -/
+  | getEraYear
+  /-- `get Temporal.PlainDate.prototype.year`. -/
+  | getYear
+  /-- `get Temporal.PlainDate.prototype.month`. -/
+  | getMonth
+  /-- `get Temporal.PlainDate.prototype.monthCode`. -/
+  | getMonthCode
+  /-- `get Temporal.PlainDate.prototype.day`. -/
+  | getDay
+  /-- `get Temporal.PlainDate.prototype.dayOfWeek`. -/
+  | getDayOfWeek
+  /-- `get Temporal.PlainDate.prototype.dayOfYear`. -/
+  | getDayOfYear
+  /-- `get Temporal.PlainDate.prototype.weekOfYear`. -/
+  | getWeekOfYear
+  /-- `get Temporal.PlainDate.prototype.yearOfWeek`. -/
+  | getYearOfWeek
+  /-- `get Temporal.PlainDate.prototype.daysInWeek`. -/
+  | getDaysInWeek
+  /-- `get Temporal.PlainDate.prototype.daysInMonth`. -/
+  | getDaysInMonth
+  /-- `get Temporal.PlainDate.prototype.daysInYear`. -/
+  | getDaysInYear
+  /-- `get Temporal.PlainDate.prototype.monthsInYear`. -/
+  | getMonthsInYear
+  /-- `get Temporal.PlainDate.prototype.inLeapYear`. -/
+  | getInLeapYear
+  /-- `Temporal.PlainDate.prototype.toPlainYearMonth`. -/
+  | toPlainYearMonth
+  /-- `Temporal.PlainDate.prototype.toPlainMonthDay`. -/
+  | toPlainMonthDay
+  /-- `Temporal.PlainDate.prototype.add`. -/
+  | add
+  /-- `Temporal.PlainDate.prototype.subtract`. -/
+  | subtract
+  /-- `Temporal.PlainDate.prototype.with`. -/
+  | «with»
+  /-- `Temporal.PlainDate.prototype.withCalendar`. -/
+  | withCalendar
+  /-- `Temporal.PlainDate.prototype.until`. -/
+  | until
+  /-- `Temporal.PlainDate.prototype.since`. -/
+  | since
+  /-- `Temporal.PlainDate.prototype.equals`. -/
+  | equals
+  /-- `Temporal.PlainDate.prototype.toPlainDateTime`. -/
+  | toPlainDateTime
+  /-- `Temporal.PlainDate.prototype.toZonedDateTime`. -/
+  | toZonedDateTime
+  /-- `Temporal.PlainDate.prototype.toString`. -/
+  | «toString»
+  /-- `Temporal.PlainDate.prototype.toLocaleString`. -/
+  | toLocaleString
+  /-- `Temporal.PlainDate.prototype.toJSON`. -/
+  | toJSON
+  /-- `Temporal.PlainDate.prototype.valueOf`. -/
+  | valueOf
+deriving Repr, DecidableEq, Inhabited
+
+/-- Every member, in the realm's order. -/
+def PlainDateFn.all : List PlainDateFn :=
+  [ .ctor, .«from», .compare, .getCalendarId, .getEra, .getEraYear, .getYear, .getMonth, .getMonthCode, .getDay, .getDayOfWeek, .getDayOfYear, .getWeekOfYear, .getYearOfWeek, .getDaysInWeek, .getDaysInMonth, .getDaysInYear, .getMonthsInYear, .getInLeapYear, .toPlainYearMonth, .toPlainMonthDay, .add, .subtract, .«with», .withCalendar, .until, .since, .equals, .toPlainDateTime, .toZonedDateTime, .«toString», .toLocaleString, .toJSON, .valueOf ]
+
+/-- A member's `name` property. -/
+def PlainDateFn.name : PlainDateFn → String
+  | .ctor => "PlainDate"
+  | .«from» => "from"
+  | .compare => "compare"
+  | .getCalendarId => "get calendarId"
+  | .getEra => "get era"
+  | .getEraYear => "get eraYear"
+  | .getYear => "get year"
+  | .getMonth => "get month"
+  | .getMonthCode => "get monthCode"
+  | .getDay => "get day"
+  | .getDayOfWeek => "get dayOfWeek"
+  | .getDayOfYear => "get dayOfYear"
+  | .getWeekOfYear => "get weekOfYear"
+  | .getYearOfWeek => "get yearOfWeek"
+  | .getDaysInWeek => "get daysInWeek"
+  | .getDaysInMonth => "get daysInMonth"
+  | .getDaysInYear => "get daysInYear"
+  | .getMonthsInYear => "get monthsInYear"
+  | .getInLeapYear => "get inLeapYear"
+  | .toPlainYearMonth => "toPlainYearMonth"
+  | .toPlainMonthDay => "toPlainMonthDay"
+  | .add => "add"
+  | .subtract => "subtract"
+  | .«with» => "with"
+  | .withCalendar => "withCalendar"
+  | .until => "until"
+  | .since => "since"
+  | .equals => "equals"
+  | .toPlainDateTime => "toPlainDateTime"
+  | .toZonedDateTime => "toZonedDateTime"
+  | .«toString» => "toString"
+  | .toLocaleString => "toLocaleString"
+  | .toJSON => "toJSON"
+  | .valueOf => "valueOf"
+
+/-- A member's `length` property. -/
+def PlainDateFn.length : PlainDateFn → Nat
+  | .ctor => 3
+  | .«from» => 1
+  | .compare => 2
+  | .getCalendarId => 0
+  | .getEra => 0
+  | .getEraYear => 0
+  | .getYear => 0
+  | .getMonth => 0
+  | .getMonthCode => 0
+  | .getDay => 0
+  | .getDayOfWeek => 0
+  | .getDayOfYear => 0
+  | .getWeekOfYear => 0
+  | .getYearOfWeek => 0
+  | .getDaysInWeek => 0
+  | .getDaysInMonth => 0
+  | .getDaysInYear => 0
+  | .getMonthsInYear => 0
+  | .getInLeapYear => 0
+  | .toPlainYearMonth => 0
+  | .toPlainMonthDay => 0
+  | .add => 1
+  | .subtract => 1
+  | .«with» => 1
+  | .withCalendar => 1
+  | .until => 1
+  | .since => 1
+  | .equals => 1
+  | .toPlainDateTime => 0
+  | .toZonedDateTime => 1
+  | .«toString» => 0
+  | .toLocaleString => 0
+  | .toJSON => 0
+  | .valueOf => 0
+
 /-- A `Temporal` member: its class and which member of it. -/
 inductive TemporalFn where
   | plainTime (f : PlainTimeFn)
   | duration (f : DurationFn)
+  | plainDate (f : PlainDateFn)
 deriving Repr, DecidableEq, Inhabited
 
 /-- What a `Temporal` instance carries in place of the specification's
