@@ -224,6 +224,10 @@ private def utcOffset (subMinutePrecision : Bool) : P Unit := do
       pure ())
   (pure ()) <|> tail true <|> tail false
 
+/-- Whether a string is a |UTCOffset| with sub-minute precision allowed:
+what ToOffsetString accepts. -/
+def isUtcOffsetString (s : String) : Bool := ((utcOffset true).run s.toList).isSome
+
 /-- DateTimeUTCOffset: the `Z` designator where allowed, or an offset. -/
 private def dateTimeUtcOffset (allowZ : Bool) : P ParsedTimeZone :=
   (do guard allowZ; oneOf ['Z', 'z']; pure { z := true }) <|>

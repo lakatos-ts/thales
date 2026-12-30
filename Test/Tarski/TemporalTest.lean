@@ -11,8 +11,9 @@ as the specification has it, and that a result prints the way
 `toString` says.
 
 Intl is outside the model, so the only calendar is `iso8601`, and a
-`relativeTo` needs the calendar arithmetic `Temporal.PlainDate` brings:
-until then a run that passes one ends as *unsupported*, which is the
+`relativeTo` is always a plain date. There is no time zone database
+either: an operation that would need one, or that answers a class the
+realm does not have yet, ends the run as *unsupported*, which is the
 `<abrupt>` below, rather than with an answer that ignored it.
 
 `Test/Tarski/fixtures/temporal.json` is a script over the same surface
@@ -210,9 +211,17 @@ private def d36 : Expr := static "Duration" "from" [.strLit "PT36H30M0.5S"]
 #guard outcome (expr (static "Duration" "compare" [.strLit "PT24H", .strLit "P1D"])) == "0"
 #guard outcome (expr (static "Duration" "compare" [.strLit "PT1H", .strLit "PT61M"])) == "-1"
 #guard throws "RangeError" (static "Duration" "compare" [.strLit "P1M", .strLit "P30D"])
--- A `relativeTo` is read and then refused as unsupported, not ignored.
+-- A `relativeTo` says how long a month is: February 2020 has 29 days.
 #guard outcome (expr (static "Duration" "compare"
-    [.strLit "PT1H", .strLit "PT2H", strs [("relativeTo", "2020-01-01")]])) == "<abrupt>"
+    [.strLit "P1M", .strLit "P30D", strs [("relativeTo", "2020-02-01")]])) == "-1"
+#guard outcome (expr (static "Duration" "compare"
+    [.strLit "P1M", .strLit "P30D", strs [("relativeTo", "2020-04-01")]])) == "0"
+-- One that names a time zone would be a ZonedDateTime: unsupported, not ignored.
+#guard outcome (expr (static "Duration" "compare"
+    [.strLit "PT1H", .strLit "PT2H", strs [("relativeTo", "2020-01-01T00:00[UTC]")]]))
+  == "<abrupt>"
+#guard throws "RangeError" (static "Duration" "compare"
+    [.strLit "PT1H", .strLit "PT2H", strs [("relativeTo", "tomorrow")]])
 
 #guard outcome (expr (send (static "Duration" "from" [.strLit "PT1.987S"]) "toString"
     [strs [("smallestUnit", "second")]])) == "PT1S"
@@ -223,3 +232,118 @@ private def d36 : Expr := static "Duration" "from" [.strLit "PT36H30M0.5S"]
 #guard throws "RangeError" (send d36 "toString" [strs [("smallestUnit", "minute")]])
 #guard outcome (expr (send d36 "toJSON")) == "PT36H30M0.5S"
 #guard throws "TypeError" (send d36 "valueOf")
+
+/-! ## `Temporal.Duration` relative to a date -/
+
+private def relativeTo (date : String) (rest : List (String × Expr) := []) : Expr :=
+  bag (("relativeTo", .strLit date) :: rest)
+
+#guard outcome (expr (send (static "Duration" "from" [.strLit "P1Y"]) "total"
+    [relativeTo "2020-01-01" [("unit", .strLit "days")]])) == "366"
+#guard outcome (expr (send (static "Duration" "from" [nums [("months", 1), ("days", 15)]]) "total"
+    [relativeTo "2020-01-01" [("unit", .strLit "months")]])) == "1.5172413793103448"
+#guard shown (send (static "Duration" "from" [.strLit "P40D"]) "round"
+    [relativeTo "2020-01-31" [("largestUnit", .strLit "months")]]) == "P1M11D"
+#guard shown (send (static "Duration" "from" [.strLit "P1Y11M20D"]) "round"
+    [relativeTo "2020-01-01" [("smallestUnit", .strLit "months")]]) == "P2Y"
+-- A property bag and a `Temporal.PlainDate` are dates too.
+#guard shown (send (static "Duration" "from" [.strLit "P40D"]) "round"
+    [bag [("largestUnit", .strLit "months"),
+          ("relativeTo", nums [("year", 2020), ("month", 1), ("day", 31)])]]) == "P1M11D"
+#guard shown (send (static "Duration" "from" [.strLit "P40D"]) "round"
+    [bag [("largestUnit", .strLit "months"),
+          ("relativeTo", .new (temporal "PlainDate") [.numLit 2020, .numLit 1, .numLit 31])]])
+  == "P1M11D"
+
+/-! ## `Temporal.PlainDate`: construction and conversion -/
+
+private def date (y m d : Float) : Expr :=
+  .new (temporal "PlainDate") [.numLit y, .numLit m, .numLit d]
+
+private def d2020 : Expr := date 2020 1 31
+
+#guard shown d2020 == "2020-01-31"
+#guard shown (date (-1) 1 1) == "-000001-01-01"
+#guard outcome (expr (date 2020 2 30)) == "uncaught: RangeError: Invalid date"
+-- The constructor has no defaults: an absent day is NaN.
+#guard throws "RangeError" (.new (temporal "PlainDate") [.numLit 2020, .numLit 1])
+#guard throws "RangeError" (date 275760 9 14)
+#guard shown (date 275760 9 13) == "+275760-09-13"
+#guard shown (.new (temporal "PlainDate") [.numLit 2020, .numLit 1, .numLit 31, .strLit "ISO8601"])
+  == "2020-01-31"
+#guard throws "RangeError"
+  (.new (temporal "PlainDate") [.numLit 2020, .numLit 1, .numLit 31, .strLit "gregory"])
+#guard throws "TypeError"
+  (.new (temporal "PlainDate") [.numLit 2020, .numLit 1, .numLit 31, .numLit 1])
+#guard outcome (expr (.call (temporal "PlainDate") []))
+  == "uncaught: TypeError: Constructor Temporal.PlainDate requires 'new'"
+
+#guard shown (static "PlainDate" "from" [.strLit "2020-01-31T12:00[u-ca=iso8601]"]) == "2020-01-31"
+#guard throws "RangeError" (static "PlainDate" "from" [.strLit "2020-01-31T12:00Z"])
+#guard throws "RangeError" (static "PlainDate" "from" [.strLit "2020-01-31[u-ca=gregory]"])
+#guard shown (static "PlainDate" "from" [nums [("year", 2021), ("month", 2), ("day", 30)]])
+  == "2021-02-28"
+#guard throws "RangeError" (static "PlainDate" "from"
+    [nums [("year", 2021), ("month", 2), ("day", 30)], strs [("overflow", "reject")]])
+#guard shown (static "PlainDate" "from"
+    [bag [("year", .numLit 2021), ("monthCode", .strLit "M02"), ("day", .numLit 3)]])
+  == "2021-02-03"
+-- A month and a month code must agree, and a year, a month, and a day must all be there.
+#guard throws "RangeError" (static "PlainDate" "from"
+    [bag [("year", .numLit 2021), ("month", .numLit 3), ("monthCode", .strLit "M02"),
+          ("day", .numLit 3)]])
+#guard throws "TypeError" (static "PlainDate" "from" [nums [("year", 2021), ("day", 3)]])
+#guard throws "RangeError" (static "PlainDate" "from"
+    [nums [("year", 2021), ("month", 0), ("day", 3)]])
+#guard throws "TypeError" (static "PlainDate" "from" [.numLit 20200131])
+
+/-! ## `Temporal.PlainDate`: its members -/
+
+#guard outcome (expr (.member d2020 "year")) == "2020"
+#guard outcome (expr (.member d2020 "monthCode")) == "M01"
+#guard outcome (expr (.member d2020 "dayOfWeek")) == "5"
+#guard outcome (expr (.member d2020 "dayOfYear")) == "31"
+#guard outcome (expr (.member d2020 "weekOfYear")) == "5"
+-- The last days of 2019 belong to the first ISO week of 2020.
+#guard outcome (expr (.member (date 2019 12 30) "yearOfWeek")) == "2020"
+#guard outcome (expr (.member d2020 "daysInMonth")) == "31"
+#guard outcome (expr (.member d2020 "daysInYear")) == "366"
+#guard outcome (expr (.member d2020 "inLeapYear")) == "true"
+#guard outcome (expr (.member d2020 "calendarId")) == "iso8601"
+#guard outcome (expr (.member d2020 "era")) == "undefined"
+#guard throws "TypeError" (.member (.member (temporal "PlainDate") "prototype") "year")
+
+#guard shown (send d2020 "add" [nums [("months", 1)]]) == "2020-02-29"
+#guard throws "RangeError" (send d2020 "add" [nums [("months", 1)], strs [("overflow", "reject")]])
+#guard shown (send d2020 "add" [.strLit "P1M1DT25H"]) == "2020-03-02"
+#guard shown (send d2020 "subtract" [nums [("years", 1), ("weeks", 1)]]) == "2019-01-24"
+#guard shown (send d2020 "with" [nums [("day", 1)]]) == "2020-01-01"
+#guard shown (send d2020 "with" [strs [("monthCode", "M02")]]) == "2020-02-29"
+#guard throws "TypeError" (send d2020 "with" [nums []])
+#guard shown (send d2020 "withCalendar" [.strLit "iso8601"]) == "2020-01-31"
+#guard throws "RangeError" (send d2020 "withCalendar" [.strLit "gregory"])
+#guard throws "TypeError" (send d2020 "withCalendar" [])
+
+#guard shown (send d2020 "until" [.strLit "2021-03-01"]) == "P395D"
+#guard shown (send d2020 "until" [.strLit "2021-03-01", strs [("largestUnit", "years")]])
+  == "P1Y1M1D"
+#guard shown (send d2020 "since" [.strLit "2021-03-01", strs [("largestUnit", "weeks")]])
+  == "-P56W3D"
+#guard shown (send d2020 "since" [.strLit "2019-01-01",
+    strs [("largestUnit", "months"), ("smallestUnit", "months"), ("roundingMode", "halfExpand")]])
+  == "P13M"
+#guard shown (send d2020 "until" [d2020]) == "PT0S"
+#guard throws "RangeError" (send d2020 "until" [.strLit "2021-03-01", strs [("smallestUnit", "hours")]])
+
+#guard outcome (expr (send d2020 "equals" [.strLit "2020-01-31"])) == "true"
+#guard outcome (expr (static "PlainDate" "compare" [d2020, .strLit "2020-02-01"])) == "-1"
+#guard outcome (expr (send d2020 "toString" [strs [("calendarName", "always")]]))
+  == "2020-01-31[u-ca=iso8601]"
+#guard outcome (expr (send d2020 "toString" [strs [("calendarName", "critical")]]))
+  == "2020-01-31[!u-ca=iso8601]"
+#guard throws "RangeError" (send d2020 "toString" [strs [("calendarName", "sometimes")]])
+#guard outcome (expr (send d2020 "toJSON")) == "2020-01-31"
+#guard throws "TypeError" (send d2020 "valueOf")
+-- Classes that are not here yet end the run rather than answer wrongly.
+#guard outcome (expr (send d2020 "toPlainDateTime")) == "<abrupt>"
+#guard outcome (expr (send d2020 "toZonedDateTime" [.strLit "UTC"])) == "<abrupt>"

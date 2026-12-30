@@ -330,8 +330,9 @@ jobs:
           test "$out" = "true" || { echo "expected true, got $out"; exit 1; }
 
       # #161's example: a `Temporal.PlainTime` added to, rounded, and
-      # differenced, and a `Temporal.Duration` parsed, totaled, balanced,
-      # and compared, each read back through `toString`.
+      # differenced; a `Temporal.Duration` parsed, totaled, balanced, and
+      # compared; a `Temporal.PlainDate` moved by a month and differenced
+      # in years; and a duration measured from a date.
       - name: Run the temporal script
         run: |
           out=$(.lake/build/bin/tarski run Test/Tarski/fixtures/temporal.json)

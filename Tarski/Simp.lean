@@ -300,6 +300,7 @@ attribute [tarski_eval]
   iteratorProtoDisposeRef
   temporalRef temporalCellRef plainTimeProtoRef durationProtoRef
   PlainTimeFn.ref PlainTimeFn.all DurationFn.ref DurationFn.all TemporalFn.ref
+  plainDateProtoRef PlainDateFn.ref PlainDateFn.all
   arrayKeysRef arrayValuesRef arrayEntriesRef objectFromEntriesRef objectGroupByRef
   stringIteratorProtoRef stringIteratorNextRef stringProtoIteratorRef
   symbolCellRef jsonCellRef aggregateErrorCellRef wellKnownSymbolCellBase

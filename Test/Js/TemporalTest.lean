@@ -192,3 +192,106 @@ private def duration (s : String) : Option String :=
 #guard roundTime { hour := 23, minute := 59, second := 59, millisecond := 500 } 1 .second .ceil
   == (1, {})
 #guard roundTime { hour := 12 } 1 .day .halfExpand == (1, {})
+
+/-! ## Date arithmetic -/
+
+private def ymd (y m d : Int) : IsoDate := { year := y, month := m, day := d }
+
+-- Months first, the day constrained into the month it lands in, then days.
+#guard dateAdd (ymd 2020 1 31) { months := 1 } .constrain == some (ymd 2020 2 29)
+#guard dateAdd (ymd 2020 1 31) { months := 1 } .reject == none
+#guard dateAdd (ymd 2020 1 31) { months := 1, days := 1 } .constrain == some (ymd 2020 3 1)
+#guard dateAdd (ymd 2020 2 29) { years := 1 } .constrain == some (ymd 2021 2 28)
+#guard dateAdd (ymd 2020 12 25) { weeks := 1, days := 1 } .constrain == some (ymd 2021 1 2)
+#guard dateAdd (ymd 2020 3 31) { months := -1 } .constrain == some (ymd 2020 2 29)
+#guard dateAdd (ymd 275760 9 13) { days := 1 } .constrain == none
+
+-- A difference is whole years, then whole months, then days, in the direction of travel.
+#guard dateUntil (ymd 2020 1 31) (ymd 2021 3 1) .year == { years := 1, months := 1, days := 1 }
+#guard dateUntil (ymd 2020 1 31) (ymd 2021 3 1) .month == { months := 13, days := 1 }
+#guard dateUntil (ymd 2020 1 31) (ymd 2021 3 1) .week == { weeks := 56, days := 3 }
+#guard dateUntil (ymd 2020 1 31) (ymd 2021 3 1) .day == { days := 395 }
+#guard dateUntil (ymd 2021 3 1) (ymd 2020 1 31) .year == { years := -1, months := -1, days := -1 }
+#guard dateUntil (ymd 2020 2 29) (ymd 2021 2 28) .year == { months := 11, days := 30 }
+#guard dateUntil (ymd 2019 12 31) (ymd 2020 1 1) .year == { days := 1 }
+#guard dateUntil (ymd 2020 1 1) (ymd 2020 1 1) .year == {}
+
+/-! ## Calendar fields -/
+
+/-- Equality on a fields result, for the guards below. -/
+private def same (a b : Except FieldError IsoDate) : Bool :=
+  match a, b with
+  | .ok x, .ok y => x == y
+  | .error x, .error y => x == y
+  | _, _ => false
+
+#guard parseMonthCode "M02" == some (2, false)
+#guard parseMonthCode "M05L" == some (5, true)
+#guard parseMonthCode "M00" == none && parseMonthCode "m02" == none && parseMonthCode "M2" == none
+#guard monthCode 7 == "M07"
+
+#guard same (({ year := some 2020, month := some 2, day := some 30 } : CalendarFields).toDate .constrain)
+  (.ok (ymd 2020 2 29))
+#guard same (({ year := some 2020, month := some 2, day := some 30 } : CalendarFields).toDate .reject)
+  (.error .range)
+#guard same (({ year := some 2020, monthCode := some "M02", day := some 3 } : CalendarFields).toDate
+  .constrain)
+  (.ok (ymd 2020 2 3))
+-- A month and a month code must agree; a leap month and a thirteenth do not exist.
+#guard same (({ year := some 2020, month := some 3, monthCode := some "M02", day := some 3 }
+  : CalendarFields).toDate .constrain)
+  (.error .range)
+#guard same (({ year := some 2020, monthCode := some "M13", day := some 3 } : CalendarFields).toDate
+  .constrain)
+  (.error .range)
+#guard same (({ year := some 2020, monthCode := some "M02L", day := some 3 } : CalendarFields).toDate
+  .constrain)
+  (.error .range)
+#guard same (({ year := some 2020, day := some 3 } : CalendarFields).toDate .constrain)
+  (.error .type)
+#guard same (({ month := some 2, day := some 3 } : CalendarFields).toDate .constrain)
+  (.error .type)
+-- A month-day is kept in 1972, a leap year, whatever year regulated it.
+#guard same (({ month := some 2, day := some 30 } : CalendarFields).toMonthDay .constrain)
+  (.ok (ymd 1972 2 29))
+#guard same (({ year := some 2021, month := some 2, day := some 30 } : CalendarFields).toMonthDay
+  .constrain)
+  (.ok (ymd 1972 2 28))
+#guard same (({ year := some 2021, month := some 14 } : CalendarFields).toYearMonth .constrain)
+  (.ok (ymd 2021 12 1))
+#guard (CalendarFields.merge { year := some 2020, monthCode := some "M02", day := some 3 }
+  { month := some 5 }) == { year := some 2020, month := some 5, day := some 3 }
+
+#guard canonicalizeCalendar "ISO8601" == some "iso8601" && canonicalizeCalendar "gregory" == none
+#guard parseCalendarString "2020-01-01[u-ca=iso8601]" == some "iso8601"
+#guard parseCalendarString "2020-01-01" == some "iso8601"
+#guard parseCalendarString "iso8601" == some "iso8601" && parseCalendarString "" == none
+
+/-! ## Durations relative to a date -/
+
+private def atTime (y m d : Int) (time : IsoTime := {}) : IsoDateTime := { date := ymd y m d, time }
+
+#guard dateDurationDays { months := 1, days := 2 } (ymd 2020 2 1) == some 31
+#guard differenceIsoDateTime (atTime 2020 1 1 { hour := 12 }) (atTime 2020 1 3 { hour := 6 }) .day
+  == { date := { days := 1 }, time := 18 * 3600000000000 }
+#guard differenceIsoDateTime (atTime 2020 1 1) (atTime 2021 3 1 { hour := 1 }) .hour
+  == { time := (425 * 24 + 1) * 3600000000000 }
+-- Rounding to months asks where the end falls between two month boundaries.
+#guard differencePlainDateTimeWithRounding (atTime 2020 1 1) (atTime 2020 2 16) .month 1 .month .halfExpand
+  == some { date := { months := 2 } }
+#guard differencePlainDateTimeWithRounding (atTime 2020 1 1) (atTime 2020 2 15) .month 1 .month .halfExpand
+  == some { date := { months := 1 } }
+-- Rounding up eleven months and most of another carries into the year.
+#guard differencePlainDateTimeWithRounding (atTime 2020 1 1) (atTime 2020 12 20) .year 1 .month .halfExpand
+  == some { date := { years := 1 } }
+#guard differencePlainDateTimeWithRounding (atTime 2020 1 1) (atTime 2020 1 2 { hour := 13 }) .day 1 .day
+  .halfExpand == some { date := { days := 2 } }
+-- A total is exact: 45 days of the 366 in 2020.
+#guard differencePlainDateTimeWithTotal (atTime 2020 1 1) (atTime 2020 2 15) .year
+  == some (45 * 86400000000000, 366 * 86400000000000)
+#guard differencePlainDateTimeWithTotal (atTime 2020 1 1) (atTime 2020 1 2 { hour := 12 }) .day
+  == some (36 * 3600000000000, 86400000000000)
+-- Exactly one month, rounded up to weeks: no spurious week, because the
+-- window starts a month in rather than at the origin.
+#guard differencePlainDateTimeWithRounding (atTime 2012 1 1) (atTime 2012 2 1) .month 1 .week .ceil
+  == some { date := { months := 1 } }

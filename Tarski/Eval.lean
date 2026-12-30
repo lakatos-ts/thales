@@ -162,9 +162,10 @@ the result. An instance is an ordinary object whose kind is
 
 `callTemporalNative` dispatches to one definition per class, outside the
 simp set for `callStringNative`'s reason. Intl is outside the model, so
-the one calendar is `iso8601` and no slot records it. A `relativeTo`
-needs calendar arithmetic that arrives with `Temporal.PlainDate`; until
-then `temporalRelativeToOption` ends the run as unsupported (#161).
+the one calendar is `iso8601` and no slot records it. For the same
+reason there is no time zone database: a `relativeTo` is a plain date,
+and one that names a time zone ends the run as unsupported, as does a
+member that answers a class the realm does not have yet (#161).
 
 ## The `Array` surface
 
@@ -309,6 +310,11 @@ new refusal is written against a list rather than invented.
 | a time or a duration out of range                   | `RangeError`     | `Invalid time`, `Invalid duration`                            |
 | a string that is not the ISO 8601 form the operation reads | `RangeError` | `Invalid ISO 8601 string: {s}`                              |
 | a duration with years, months, or weeks where no `relativeTo` says how long they are | `RangeError` | `A duration with years, months, or weeks needs a relativeTo` |
+| a date property bag without a year, a day, or either spelling of the month | `TypeError` | `A required Temporal field is missing`             |
+| a date that does not exist under `reject`, is outside the representable range, or whose month and month code disagree | `RangeError` | `Invalid date` |
+| a `month` or `day` that is not positive, a `monthCode` or `offset` that is not well formed | `RangeError` | `Invalid value for field {name}` |
+| a `monthCode` or `offset` that is not a String        | `TypeError`      | `{name} must be a string`                                     |
+| a calendar that is neither a string nor a `Temporal` date (`TypeError`), or a string naming no calendar (`RangeError`) | either | `Cannot convert {v} to a calendar`, `Invalid calendar: {s}` |
 
 The last two `SyntaxError`s are unreachable through the decoder, which
 never places a spread or a hole outside the lists that iterate them;
@@ -318,8 +324,9 @@ check: they are raised where the construct is *used* rather than where
 the script is parsed. `Object.prototype.toString`'s tags are not
 messages and are not here.
 
-A `Temporal` operation handed a `relativeTo` raises nothing: it ends the
-run as unsupported (#161), as a deferred literal does.
+A `Temporal` operation that would need a time zone, or a class that is
+not in the realm yet, raises nothing: it ends the run as unsupported
+(#161), as a deferred literal does.
 
 `Tarski/Monad.lean` holds two more, for the two arms a reference the
 evaluator handed out cannot reach. -/
@@ -702,7 +709,8 @@ def NativeFn.constructs : NativeFn → Bool
   -- 27.1.3.1: `Iterator` has a `[[Construct]]`, which is what lets a
   -- class extend it; a direct `new` is `constructNative`'s `TypeError`.
   | .iteratorCtor => true
-  | .temporal (.plainTime .ctor) | .temporal (.duration .ctor) => true
+  | .temporal (.plainTime .ctor) | .temporal (.duration .ctor)
+  | .temporal (.plainDate .ctor) => true
   | _ => false
 
 /-- `Number.prototype.toString`'s radix: ToIntegerOrInfinity of the
@@ -1857,6 +1865,71 @@ def createDuration (d : Temporal.Duration) : EvalM Value :=
 def createPlainTime (t : Temporal.IsoTime) : EvalM Value :=
   createTemporal plainTimeProtoRef (.plainTime t)
 
+/-- RequireInternalSlot for `[[InitializedTemporalDate]]`. -/
+def thisPlainDate (who : String) (v : Value) : EvalM Temporal.IsoDate := do
+  let refuse : EvalM Temporal.IsoDate := throwJsError .typeError
+    s!"Temporal.PlainDate.prototype.{who} called on incompatible receiver {formatValue v}"
+  match v with
+  | .obj r =>
+    match (← readObj r).kind with
+    | .temporal (.plainDate d) => pure d
+    | _ => refuse
+  | _ => refuse
+
+/-- The date-time a duration reaches from a `relativeTo` date at
+midnight: its time, days counted as 24 hours, carried into the date. -/
+def durationTargetFrom (d : Temporal.Duration) (relativeTo : Temporal.IsoDate) :
+    Option Temporal.IsoDateTime := do
+  let internal ← d.toInternalWith24HourDays
+  let (days, time) := Temporal.addTime {} internal.time
+  let dateDuration ← Temporal.DateDuration.mk? { internal.date with days }
+  let date ← Temporal.dateAdd relativeTo dateDuration .constrain
+  pure { date, time }
+
+/-- A Calendar Fields Record's refusal as the error it is. -/
+def throwFieldError {α : Type} : Temporal.FieldError → EvalM α
+  | .type => throwJsError .typeError "A required Temporal field is missing"
+  | .range => throwJsError .rangeError "Invalid date"
+
+/-- ToTemporalCalendarIdentifier: a `Temporal` date's calendar, or a
+string naming one. The only calendar is `iso8601`. -/
+def toTemporalCalendarIdentifier (v : Value) : EvalM Unit := do
+  let refuse : EvalM Unit :=
+    throwJsError .typeError s!"Cannot convert {formatValue v} to a calendar"
+  match v with
+  | .obj r =>
+    match (← readObj r).kind with
+    | .temporal (.duration _) | .temporal (.plainTime _) => refuse
+    | .temporal _ => pure ()
+    | _ => refuse
+  | .prim (.str s) =>
+    match Temporal.parseCalendarString s.toStringLossy with
+    | some _ => pure ()
+    | none => throwJsError .rangeError s!"Invalid calendar: {s.toStringLossy}"
+  | _ => refuse
+
+/-- What a `Temporal.PlainDate` accessor answers: a function of the date
+alone, kept out of the dispatcher so that it stays small. `era` and
+`eraYear` are `undefined` in the ISO calendar, and a member that is not
+an accessor is not asked. -/
+def plainDateField (f : PlainDateFn) (d : Temporal.IsoDate) : Value :=
+  match f with
+  | .getCalendarId => temporalString "iso8601"
+  | .getYear => Value.ofInt d.year
+  | .getMonth => Value.ofInt d.month
+  | .getMonthCode => temporalString (Temporal.monthCode d.month)
+  | .getDay => Value.ofInt d.day
+  | .getDayOfWeek => Value.ofInt d.dayOfWeek
+  | .getDayOfYear => Value.ofInt d.dayOfYear
+  | .getWeekOfYear => Value.ofInt d.weekOfYear.1
+  | .getYearOfWeek => Value.ofInt d.weekOfYear.2
+  | .getDaysInWeek => Value.ofInt 7
+  | .getDaysInMonth => Value.ofInt (Temporal.daysInMonth d.year d.month)
+  | .getDaysInYear => Value.ofInt (Temporal.daysInYear d.year)
+  | .getMonthsInYear => Value.ofInt 12
+  | .getInLeapYear => .prim (.bool (Temporal.isLeapYear d.year))
+  | _ => .prim .undef
+
 /-- A duration that must be valid to be answered: CreateTemporalDuration's
 `RangeError` otherwise. -/
 def createDurationChecked (d : Option Temporal.Duration) : EvalM Value :=
@@ -1872,8 +1945,11 @@ def createDurationChecked (d : Option Temporal.Duration) : EvalM Value :=
 -- splitting a block whose whole point is that its members may call one
 -- another. The iteration protocol and the `Array` surface pushed it past
 -- a million, splitting `setProp` for the super write past two million,
--- and the Iterator helpers, `Iterator.zip` last, past three.
-set_option maxHeartbeats 4000000 in
+-- the Iterator helpers, `Iterator.zip` last, past three, and `Temporal`
+-- past four. (A budget that doubling does not cure is a different
+-- problem: an untyped nested `do` in one member did that, and the cure
+-- was to move it out of the block.)
+set_option maxHeartbeats 6000000 in
 mutual
 
 /-- Evaluate an expression. -/
@@ -8310,16 +8386,6 @@ def temporalFractionalSecondDigitsOption (options : Value) : EvalM (Option Nat) 
     if (← toStringValue v).toStringLossy == "auto" then pure none else refuse
   partial_fixpoint
 
-/-- GetTemporalRelativeToOption, as far as this slice goes: the read, and
-nothing when it answers `undefined`. A `relativeTo` that is there needs
-calendar arithmetic the evaluator does not have yet, so the run ends as
-unsupported rather than with an answer that ignored it (#161). -/
-def temporalRelativeToOption (options : Value) : EvalM Unit := do
-  match ← getProp options "relativeTo" with
-  | .prim .undef => pure ()
-  | _ => throwCompletion (.unsupported "Temporal relativeTo")
-  partial_fixpoint
-
 /-- The options `round` and `total` take: a string stands for an object
 with that one property, `undefined` is the `TypeError`, and anything else
 goes through GetOptionsObject. -/
@@ -8566,7 +8632,7 @@ def durationAdd (d : Temporal.Duration) (subtract : Bool) (arg : Value) : EvalM 
 def durationRound (d : Temporal.Duration) (arg : Value) : EvalM Value := do
   let roundTo ← temporalRoundToOptions "smallestUnit" arg
   let largestChoice ← temporalUnitOption roundTo "largestUnit" false
-  temporalRelativeToOption roundTo
+  let relativeTo ← temporalRelativeToOption roundTo
   let increment ← temporalRoundingIncrementOption roundTo
   let mode ← temporalRoundingModeOption roundTo .halfExpand
   let smallestChoice ← temporalUnitOption roundTo "smallestUnit" false
@@ -8586,6 +8652,12 @@ def durationRound (d : Temporal.Duration) (arg : Value) : EvalM Value := do
   else if Temporal.TimeUnit.larger largestUnit smallestUnit != largestUnit then refuse
   else if !incrementFits then refuse
   else if increment > 1 && largestUnit != smallestUnit && smallestUnit.isDate then refuse
+  else if let some relativeTo := relativeTo then
+    createDurationChecked do
+      let target ← durationTargetFrom d relativeTo
+      let rounded ← Temporal.differencePlainDateTimeWithRounding { date := relativeTo, time := {} }
+        target largestUnit increment smallestUnit mode
+      rounded.toDuration largestUnit
   else if existing.isCalendar || largestUnit.isCalendar then
     throwJsError .rangeError "A duration with years, months, or weeks needs a relativeTo"
   else
@@ -8607,10 +8679,17 @@ duration over the unit's length, as the Number nearest the exact
 quotient. -/
 def durationTotal (d : Temporal.Duration) (arg : Value) : EvalM Value := do
   let totalOf ← temporalRoundToOptions "unit" arg
-  temporalRelativeToOption totalOf
+  let relativeTo ← temporalRelativeToOption totalOf
   match ← temporalUnitOption totalOf "unit" true with
   | .unit unit =>
-    if d.defaultLargestUnit.isCalendar || unit.isCalendar then
+    if let some relativeTo := relativeTo then
+      let total := do
+        let target ← durationTargetFrom d relativeTo
+        Temporal.differencePlainDateTimeWithTotal { date := relativeTo, time := {} } target unit
+      match total with
+      | some (num, den) => pure (.prim (.num (floatOfRat num den)))
+      | none => throwJsError .rangeError "Invalid duration"
+    else if d.defaultLargestUnit.isCalendar || unit.isCalendar then
       throwJsError .rangeError "A duration with years, months, or weeks needs a relativeTo"
     else
       match d.toInternalWith24HourDays with
@@ -8653,13 +8732,22 @@ def callDurationNative (f : DurationFn) (thisArg : Value) (args : List Value) :
     let one ← toTemporalDuration (argAt args 0)
     let two ← toTemporalDuration (argAt args 1)
     let options ← temporalOptionsObject (argAt args 2)
-    temporalRelativeToOption options
+    let relativeTo ← temporalRelativeToOption options
+    let calendarUnits :=
+      one.defaultLargestUnit.isCalendar || two.defaultLargestUnit.isCalendar
+    -- Years, months, and weeks are measured from `relativeTo`; without
+    -- them a day is 24 hours and the date is not consulted.
+    let daysOf (d : Temporal.Duration) : Option Int :=
+      match relativeTo with
+      | some date => if calendarUnits then Temporal.dateDurationDays d.toInternal.date date
+                     else some d.days
+      | none => some d.days
     if one == two then pure (Value.ofInt 0)
-    else if one.defaultLargestUnit.isCalendar || two.defaultLargestUnit.isCalendar then
+    else if calendarUnits && relativeTo.isNone then
       throwJsError .rangeError "A duration with years, months, or weeks needs a relativeTo"
     else
-      match Temporal.add24HourDaysToTimeDuration one.timeDuration one.days,
-            Temporal.add24HourDaysToTimeDuration two.timeDuration two.days with
+      match (daysOf one).bind (Temporal.add24HourDaysToTimeDuration one.timeDuration),
+            (daysOf two).bind (Temporal.add24HourDaysToTimeDuration two.timeDuration) with
       | some a, some b => pure (Value.ofInt (if a > b then 1 else if a < b then -1 else 0))
       | _, _ => throwJsError .rangeError "Invalid duration"
   | .getYears => do pure (Value.ofInt (← thisDuration "years" thisArg).years)
@@ -8700,12 +8788,245 @@ def callDurationNative (f : DurationFn) (thisArg : Value) (args : List Value) :
   | .valueOf => throwJsError .typeError "Cannot convert a Temporal.Duration to a primitive value"
   partial_fixpoint
 
+/-- ToPositiveIntegerWithTruncation. -/
+def toPositiveIntegerWithTruncation (name : String) (v : Value) : EvalM Int := do
+  let n ← toIntegerWithTruncation v
+  if n ≤ 0 then throwJsError .rangeError s!"Invalid value for field {name}" else pure n
+  partial_fixpoint
+
+/-- A month code or an offset: ToPrimitive with hint string, which must
+answer a String. -/
+def temporalStringField (name : String) (v : Value) : EvalM String := do
+  match ← toPrimitive .string v with
+  | .prim (.str s) => pure s.toStringLossy
+  | _ => throwJsError .typeError s!"{name} must be a string"
+  partial_fixpoint
+
+/-- One property of PrepareCalendarFields' walk, converted as its row of
+the fields table says and recorded. A `timeZone` needs a time zone
+database, so it ends the run as unsupported (#161). -/
+def prepareTemporalField (name : String) (v : Value) (acc : PreparedFields) :
+    EvalM PreparedFields :=
+  match name with
+  | "year" => do
+    let n ← toIntegerWithTruncation v
+    pure { acc with date := { acc.date with year := some n } }
+  | "month" => do
+    let n ← toPositiveIntegerWithTruncation name v
+    pure { acc with date := { acc.date with month := some n } }
+  | "day" => do
+    let n ← toPositiveIntegerWithTruncation name v
+    pure { acc with date := { acc.date with day := some n } }
+  | "monthCode" => do
+    let code ← temporalStringField name v
+    if (Temporal.parseMonthCode code).isSome then
+      pure { acc with date := { acc.date with monthCode := some code } }
+    else throwJsError .rangeError s!"Invalid value for field {name}"
+  | "offset" => do
+    let offset ← temporalStringField name v
+    if Temporal.isUtcOffsetString offset then pure acc
+    else throwJsError .rangeError s!"Invalid value for field {name}"
+  | "timeZone" => throwCompletion (.unsupported "Temporal time zones")
+  | _ => do
+    let n ← toIntegerWithTruncation v
+    pure { acc with time := (Temporal.TimeUnit.ofName? name).elim acc.time (timeWith acc.time · n) }
+  partial_fixpoint
+
+/-- PrepareCalendarFields' walk: each named property read in the order
+given, which the caller has sorted, and converted when it is there. -/
+def prepareTemporalFields (obj : Value) : List String → PreparedFields → EvalM PreparedFields
+  | [], acc => pure acc
+  | name :: rest, acc => do
+    match ← getProp obj name with
+    | .prim .undef => prepareTemporalFields obj rest acc
+    | v => do
+      let acc ← prepareTemporalField name v { acc with any := true }
+      prepareTemporalFields obj rest acc
+  partial_fixpoint
+
+/-- GetTemporalCalendarIdentifierWithISODefault on an object with no
+`Temporal` slot: its `calendar` property, when it has one, must name a
+calendar. -/
+def temporalCalendarOf (item : Value) : EvalM Unit := do
+  match ← getProp item "calendar" with
+  | .prim .undef => pure ()
+  | v => toTemporalCalendarIdentifier v
+  partial_fixpoint
+
+/-- ToTemporalDate, as the record. The options are read after the item
+is understood, and not at all when it is the wrong type. -/
+def toTemporalDate (item : Value) (options : Value) : EvalM Temporal.IsoDate := do
+  match item with
+  | .obj r =>
+    match (← readObj r).kind with
+    | .temporal (.plainDate d) => do
+      let _ ← temporalOverflowOption (← temporalOptionsObject options)
+      pure d
+    | .temporal (.plainDateTime dt) => do
+      let _ ← temporalOverflowOption (← temporalOptionsObject options)
+      pure dt.date
+    | _ => do
+      temporalCalendarOf item
+      let fields ← prepareTemporalFields item dateFieldNames {}
+      let overflow ← temporalOverflowOption (← temporalOptionsObject options)
+      match fields.date.toDate overflow with
+      | .ok d => pure d
+      | .error e => throwFieldError e
+  | .prim (.str s) =>
+    match parseDateString s.toStringLossy with
+    | some d => do
+      let _ ← temporalOverflowOption (← temporalOptionsObject options)
+      if d.withinLimits then pure d else throwJsError .rangeError "Invalid date"
+    | none => throwJsError .rangeError s!"Invalid ISO 8601 string: {s.toStringLossy}"
+  | _ => throwJsError .typeError s!"Cannot convert {formatValue item} to a Temporal.PlainDate"
+  partial_fixpoint
+
+/-- GetTemporalRelativeToOption: the date a duration's calendar units are
+measured from, or `none` when the option is absent. A `relativeTo` that
+names a time zone, as a property or as a string's annotation, would be a
+`Temporal.ZonedDateTime`, which needs a time zone database: the run ends
+as unsupported (#161). -/
+def temporalRelativeToOption (options : Value) : EvalM (Option Temporal.IsoDate) := do
+  match ← getProp options "relativeTo" with
+  | .prim .undef => pure none
+  | .obj r =>
+    match (← readObj r).kind with
+    | .temporal (.plainDate d) => pure (some d)
+    | .temporal (.plainDateTime dt) => pure (some dt.date)
+    | _ => do
+      temporalCalendarOf (.obj r)
+      let fields ← prepareTemporalFields (.obj r) relativeToFieldNames {}
+      match fields.date.toDate .constrain with
+      | .ok d => pure (some d)
+      | .error e => throwFieldError e
+  | .prim (.str s) =>
+    match Temporal.parseIsoDateTime s.toStringLossy.toList [.dateTime true, .dateTime false] with
+    | some record =>
+      if record.timeZone.annotation.isSome then
+        throwCompletion (.unsupported "Temporal time zones")
+      else
+        match record.year, Temporal.canonicalizeCalendar (record.calendar.getD "iso8601") with
+        | some year, some _ =>
+          let d : Temporal.IsoDate := { year, month := record.month, day := record.day }
+          if d.withinLimits then pure (some d) else throwJsError .rangeError "Invalid date"
+        | _, _ => throwJsError .rangeError s!"Invalid ISO 8601 string: {s.toStringLossy}"
+    | none => throwJsError .rangeError s!"Invalid ISO 8601 string: {s.toStringLossy}"
+  | v => throwJsError .typeError s!"Cannot convert {formatValue v} to a Temporal.PlainDate"
+  partial_fixpoint
+
+/-- AddDurationToDate. -/
+def plainDateAdd (d : Temporal.IsoDate) (subtract : Bool) (args : List Value) : EvalM Value := do
+  let duration ← toTemporalDuration (argAt args 0)
+  let duration := if subtract then duration.negated else duration
+  let overflow ← temporalOverflowOption (← temporalOptionsObject (argAt args 1))
+  match duration.toDateDurationWithoutTime.bind fun dd => Temporal.dateAdd d dd overflow with
+  | some result => createTemporal plainDateProtoRef (.plainDate result)
+  | none => throwJsError .rangeError "Invalid date"
+  partial_fixpoint
+
+/-- DifferenceTemporalPlainDate. -/
+def plainDateDifference (since : Bool) (d : Temporal.IsoDate) (args : List Value) :
+    EvalM Value := do
+  let other ← toTemporalDate (argAt args 0) undefValue
+  let options ← temporalOptionsObject (argAt args 1)
+  let settings ← temporalDifferenceSettings since options .date [] .day .day
+  if d.compare other == 0 then createDuration {}
+  else
+    let difference : Temporal.InternalDuration :=
+      { date := Temporal.dateUntil d other settings.largestUnit }
+    let rounded : Option Temporal.InternalDuration :=
+      if settings.smallestUnit != .day || settings.roundingIncrement != 1 then
+        Temporal.roundRelativeDuration difference (Temporal.utcEpochNs d {})
+          (Temporal.utcEpochNs other {}) { date := d, time := {} } settings.largestUnit
+          settings.roundingIncrement settings.smallestUnit settings.roundingMode
+      else some difference
+    createDurationChecked
+      ((rounded.bind (·.toDuration .day)).map fun r => if since then r.negated else r)
+  partial_fixpoint
+
+/-- GetTemporalShowCalendarNameOption. -/
+def temporalShowCalendarOption (options : Value) : EvalM Temporal.ShowCalendar := do
+  match ← temporalStringOption options "calendarName" with
+  | none => pure .auto
+  | some name =>
+    if name == "auto" then pure .auto
+    else if name == "always" then pure .always
+    else if name == "never" then pure .never
+    else if name == "critical" then pure .critical
+    else throwJsError .rangeError "Invalid value for option calendarName"
+  partial_fixpoint
+
+/-- `Temporal.PlainDate`'s members. `toPlainDateTime`, `toPlainYearMonth`,
+and `toPlainMonthDay` answer classes that are not in the realm yet, and
+`toZonedDateTime` one that needs a time zone database; each ends the run
+as unsupported (#161). -/
+def callPlainDateNative (f : PlainDateFn) (thisArg : Value) (args : List Value) :
+    EvalM Value :=
+  match f with
+  | .ctor => throwJsError .typeError "Constructor Temporal.PlainDate requires 'new'"
+  | .«from» => do
+    createTemporal plainDateProtoRef (.plainDate (← toTemporalDate (argAt args 0) (argAt args 1)))
+  | .compare => do
+    let one ← toTemporalDate (argAt args 0) undefValue
+    let two ← toTemporalDate (argAt args 1) undefValue
+    pure (Value.ofInt (one.compare two))
+  | .toPlainYearMonth => do
+    let _ ← thisPlainDate "toPlainYearMonth" thisArg
+    throwCompletion (.unsupported "Temporal.PlainYearMonth")
+  | .toPlainMonthDay => do
+    let _ ← thisPlainDate "toPlainMonthDay" thisArg
+    throwCompletion (.unsupported "Temporal.PlainMonthDay")
+  | .add => do plainDateAdd (← thisPlainDate "add" thisArg) false args
+  | .subtract => do plainDateAdd (← thisPlainDate "subtract" thisArg) true args
+  | .«with» => do
+    let d ← thisPlainDate "with" thisArg
+    let like := argAt args 0
+    requirePartialTemporalObject like
+    let partialFields ← prepareTemporalFields like dateFieldNames {}
+    if !partialFields.any then
+      throwJsError .typeError s!"Cannot convert {formatValue like} to a Temporal.PlainDate"
+    else
+      let fields := Temporal.CalendarFields.merge (d.toFields .date) partialFields.date
+      let overflow ← temporalOverflowOption (← temporalOptionsObject (argAt args 1))
+      match fields.toDate overflow with
+      | .ok result => createTemporal plainDateProtoRef (.plainDate result)
+      | .error e => throwFieldError e
+  | .withCalendar => do
+    let d ← thisPlainDate "withCalendar" thisArg
+    toTemporalCalendarIdentifier (argAt args 0)
+    createTemporal plainDateProtoRef (.plainDate d)
+  | .until => do plainDateDifference false (← thisPlainDate "until" thisArg) args
+  | .since => do plainDateDifference true (← thisPlainDate "since" thisArg) args
+  | .equals => do
+    let d ← thisPlainDate "equals" thisArg
+    let other ← toTemporalDate (argAt args 0) undefValue
+    pure (.prim (.bool (d.compare other == 0)))
+  | .toPlainDateTime => do
+    let _ ← thisPlainDate "toPlainDateTime" thisArg
+    throwCompletion (.unsupported "Temporal.PlainDateTime")
+  | .toZonedDateTime => do
+    let _ ← thisPlainDate "toZonedDateTime" thisArg
+    throwCompletion (.unsupported "Temporal time zones")
+  | .«toString» => do
+    let d ← thisPlainDate "toString" thisArg
+    let showCalendar ← temporalShowCalendarOption (← temporalOptionsObject (argAt args 0))
+    pure (temporalString (d.format "iso8601" showCalendar))
+  | .toLocaleString => do
+    pure (temporalString ((← thisPlainDate "toLocaleString" thisArg).format "iso8601" .auto))
+  | .toJSON => do
+    pure (temporalString ((← thisPlainDate "toJSON" thisArg).format "iso8601" .auto))
+  | .valueOf => throwJsError .typeError "Cannot convert a Temporal.PlainDate to a primitive value"
+  -- What is left is the accessors, each a function of the date alone.
+  | getter => do pure (plainDateField getter (← thisPlainDate getter.name thisArg))
+  partial_fixpoint
+
 /-- A `Temporal` member called. One arm per class, each its own
 definition, for the reason `callStringNative` is one. -/
 def callTemporalNative (f : TemporalFn) (thisArg : Value) (args : List Value) : EvalM Value :=
   match f with
   | .plainTime g => callPlainTimeNative g thisArg args
   | .duration g => callDurationNative g thisArg args
+  | .plainDate g => callPlainDateNative g thisArg args
   partial_fixpoint
 
 /-- A `Temporal` constructor's `[[Construct]]`. The arguments are
@@ -8733,6 +9054,23 @@ def constructTemporal (f : TemporalFn) (newTarget : Value) (args : List Value) :
     | some d =>
       let r ← allocFromConstructor newTarget durationProtoRef
       modifyObj r (fun o => { o with kind := .temporal (.duration d) })
+      pure (.obj r)
+  | .plainDate .ctor => do
+    -- No default: an absent year, month, or day is ToNumber of `undefined`.
+    let y ← toIntegerWithTruncation (argAt args 0)
+    let m ← toIntegerWithTruncation (argAt args 1)
+    let d ← toIntegerWithTruncation (argAt args 2)
+    match argAt args 3 with
+    | .prim .undef => pure ()
+    | .prim (.str s) =>
+      if (Temporal.canonicalizeCalendar s.toStringLossy).isNone then
+        throwJsError .rangeError s!"Invalid calendar: {s.toStringLossy}"
+    | v => throwJsError .typeError s!"Cannot convert {formatValue v} to a calendar"
+    let date : Temporal.IsoDate := { year := y, month := m, day := d }
+    if !date.isValid || !date.withinLimits then throwJsError .rangeError "Invalid date"
+    else
+      let r ← allocFromConstructor newTarget plainDateProtoRef
+      modifyObj r (fun o => { o with kind := .temporal (.plainDate date) })
       pure (.obj r)
   | _ => throwJsError .typeError "not a constructor"
   partial_fixpoint
