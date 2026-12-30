@@ -45,6 +45,7 @@ attribute [local simp] evalExpr evalStmt evalStmts evalDeclarators evalNamed
 @[local simp] private theorem bump1 : (1.0 + 1.0 : Float) = 2.0 := by decide
 @[local simp] private theorem bump2 : (2.0 + 1.0 : Float) = 3.0 := by decide
 
+set_option maxRecDepth 4000 in
 /-- The body runs three times and leaves `n` at 3, which is the script's
 completion value. -/
 example : runProgram program = some (.ok (some (.prim (.num 3.0)))) := by

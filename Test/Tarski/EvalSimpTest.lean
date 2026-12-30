@@ -26,6 +26,7 @@ private def program : Program :=
 @[local simp] private theorem three_times_two_and_a_half : (3.0 * 2.5 : Float) = 7.5 := by decide
 @[local simp] private theorem seven_and_a_half_self : ((7.5 : Float) == 7.5) = true := by decide
 
+set_option maxRecDepth 4000 in
 example : runProgram program = some (.ok (some (.prim (.num 1.0)))) := by
   simp [tarski_eval, program]
 
@@ -39,6 +40,7 @@ private def commaProgram : Program :=
   [ .varDecl .«let» [{ target := "x", init := some (.numLit 3.0) }],
     .exprStmt (.comma (.assign (.ident "x") (.numLit 4.0)) (.ident "x")) ]
 
+set_option maxRecDepth 4000 in
 example : runProgram commaProgram = some (.ok (some (.prim (.num 4.0)))) := by
   simp [tarski_eval, commaProgram]
 
@@ -51,5 +53,6 @@ private def looseProgram : Program :=
 
 @[local simp] private theorem one_self : ((1.0 : Float) == 1.0) = true := by decide
 
+set_option maxRecDepth 4000 in
 example : runProgram looseProgram = some (.ok (some (.prim (.num 1.0)))) := by
   simp [tarski_eval, looseProgram]

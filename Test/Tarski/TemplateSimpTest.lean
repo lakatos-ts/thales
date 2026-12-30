@@ -22,6 +22,7 @@ open Tarski
 private def program : Program :=
   [.exprStmt (.template ["a", "b"] [.strLit "x"])]
 
+set_option maxRecDepth 4000 in
 example : runProgram program = some (.ok (some (.prim (.str "axb")))) := by
   simp [tarski_eval, program]
 

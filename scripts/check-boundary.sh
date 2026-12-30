@@ -15,14 +15,16 @@
 #
 # The evaluator performs exactly one conversion of its own, and it is not
 # a `Float` operation: `Nat.toFloat` (that is, `Float.ofNat`) turning a
-# length or an index into a Number, spelled once in `Value.ofNat`. It is
-# exact below 2^53, has no `extern`, and so reduces in the kernel. The
-# conversion in the other direction is the library's — ToIntegerOrInfinity,
-# `Js.Number.FloatOps.integerOrInfinity?`, which `uint32Of?` and `radix?`
-# both go through — so `Tarski/` spells no Number-to-integer conversion of
-# its own at all. Neither spelling matches the pattern below, and neither
-# is allow-listed: they are named here so that a third one has to be
-# argued for.
+# length or an index into a Number, spelled once in `natToFloat`
+# (`Tarski/Value.lean`), which `Value.ofNat` and the signed and rational
+# conversions `Temporal` needs are built on. It is exact below 2^53, has
+# no `extern`, and so reduces in the kernel. The conversion in the other
+# direction is the library's: ToIntegerOrInfinity,
+# `Js.Number.FloatOps.integerOrInfinity?`, which `uint32Of?`, `radix?`,
+# and `Temporal`'s truncations all go through, so `Tarski/` spells no
+# Number-to-integer conversion of its own at all. Neither spelling matches
+# the pattern below, and neither is allow-listed: they are named here so
+# that a third one has to be argued for.
 #
 # The boundary is about arithmetic the evaluator *performs*, so each file
 # is stripped of its comments and its string-literal text before the

@@ -1,4 +1,5 @@
 import Js.Val
+import Js.Temporal
 import Tarski.Ast
 
 /-! The value domain, the heap, environments, and completions.
@@ -340,6 +341,253 @@ def StringFn.all : List StringFn :=
     .«repeat», .replace, .replaceAll, .slice, .split, .startsWith, .substring,
     .toLocaleLowerCase, .toLocaleUpperCase, .toLowerCase, .«toString», .«toUpperCase»,
     .toWellFormed, .trim, .trimEnd, .trimStart, .valueOf ]
+
+/-! ## Temporal
+
+The `Temporal` surface is one `NativeFn` constructor over `TemporalFn`,
+which is in turn one constructor per class over that class's own
+enumeration, for `StringFn`'s reason: `callNative`'s `match` grows by one
+arm, and each class's dispatch is a definition small enough to keep its
+equation lemmas. What an instance carries is a `TemporalSlot`, a record
+from `Js/Temporal`. The only calendar is `iso8601` (Intl is outside the
+model), so no slot records one.
+
+`«from»` and `«with»` are Lean keywords, and `«round»`, `«toString»`, and
+`«abs»` are spellings `scripts/check-boundary.sh` bans in method syntax
+under `Tarski/`, as `StringFn` explains. -/
+
+/-- `Temporal.PlainTime`'s members: the constructor, its statics, and its
+prototype's accessors and methods, in the order the realm lays them out. -/
+inductive PlainTimeFn where
+  /-- `Temporal.PlainTime`. -/
+  | ctor
+  /-- `Temporal.PlainTime.from`. -/
+  | «from»
+  /-- `Temporal.PlainTime.compare`. -/
+  | compare
+  /-- `get Temporal.PlainTime.prototype.hour`. -/
+  | getHour
+  /-- `get Temporal.PlainTime.prototype.minute`. -/
+  | getMinute
+  /-- `get Temporal.PlainTime.prototype.second`. -/
+  | getSecond
+  /-- `get Temporal.PlainTime.prototype.millisecond`. -/
+  | getMillisecond
+  /-- `get Temporal.PlainTime.prototype.microsecond`. -/
+  | getMicrosecond
+  /-- `get Temporal.PlainTime.prototype.nanosecond`. -/
+  | getNanosecond
+  /-- `Temporal.PlainTime.prototype.add`. -/
+  | add
+  /-- `Temporal.PlainTime.prototype.subtract`. -/
+  | subtract
+  /-- `Temporal.PlainTime.prototype.with`. -/
+  | «with»
+  /-- `Temporal.PlainTime.prototype.until`. -/
+  | until
+  /-- `Temporal.PlainTime.prototype.since`. -/
+  | since
+  /-- `Temporal.PlainTime.prototype.round`. -/
+  | «round»
+  /-- `Temporal.PlainTime.prototype.equals`. -/
+  | equals
+  /-- `Temporal.PlainTime.prototype.toString`. -/
+  | «toString»
+  /-- `Temporal.PlainTime.prototype.toLocaleString`. -/
+  | toLocaleString
+  /-- `Temporal.PlainTime.prototype.toJSON`. -/
+  | toJSON
+  /-- `Temporal.PlainTime.prototype.valueOf`. -/
+  | valueOf
+deriving Repr, DecidableEq, Inhabited
+
+/-- Every member, in the realm's order. -/
+def PlainTimeFn.all : List PlainTimeFn :=
+  [ .ctor, .«from», .compare, .getHour, .getMinute, .getSecond, .getMillisecond, .getMicrosecond, .getNanosecond, .add, .subtract, .«with», .until, .since, .«round», .equals, .«toString», .toLocaleString, .toJSON, .valueOf ]
+
+/-- A member's `name` property. -/
+def PlainTimeFn.name : PlainTimeFn → String
+  | .ctor => "PlainTime"
+  | .«from» => "from"
+  | .compare => "compare"
+  | .getHour => "get hour"
+  | .getMinute => "get minute"
+  | .getSecond => "get second"
+  | .getMillisecond => "get millisecond"
+  | .getMicrosecond => "get microsecond"
+  | .getNanosecond => "get nanosecond"
+  | .add => "add"
+  | .subtract => "subtract"
+  | .«with» => "with"
+  | .until => "until"
+  | .since => "since"
+  | .«round» => "round"
+  | .equals => "equals"
+  | .«toString» => "toString"
+  | .toLocaleString => "toLocaleString"
+  | .toJSON => "toJSON"
+  | .valueOf => "valueOf"
+
+/-- A member's `length` property. -/
+def PlainTimeFn.length : PlainTimeFn → Nat
+  | .ctor => 0
+  | .«from» => 1
+  | .compare => 2
+  | .getHour => 0
+  | .getMinute => 0
+  | .getSecond => 0
+  | .getMillisecond => 0
+  | .getMicrosecond => 0
+  | .getNanosecond => 0
+  | .add => 1
+  | .subtract => 1
+  | .«with» => 1
+  | .until => 1
+  | .since => 1
+  | .«round» => 1
+  | .equals => 1
+  | .«toString» => 0
+  | .toLocaleString => 0
+  | .toJSON => 0
+  | .valueOf => 0
+
+/-- `Temporal.Duration`'s members: the constructor, its statics, and its
+prototype's accessors and methods, in the order the realm lays them out. -/
+inductive DurationFn where
+  /-- `Temporal.Duration`. -/
+  | ctor
+  /-- `Temporal.Duration.from`. -/
+  | «from»
+  /-- `Temporal.Duration.compare`. -/
+  | compare
+  /-- `get Temporal.Duration.prototype.years`. -/
+  | getYears
+  /-- `get Temporal.Duration.prototype.months`. -/
+  | getMonths
+  /-- `get Temporal.Duration.prototype.weeks`. -/
+  | getWeeks
+  /-- `get Temporal.Duration.prototype.days`. -/
+  | getDays
+  /-- `get Temporal.Duration.prototype.hours`. -/
+  | getHours
+  /-- `get Temporal.Duration.prototype.minutes`. -/
+  | getMinutes
+  /-- `get Temporal.Duration.prototype.seconds`. -/
+  | getSeconds
+  /-- `get Temporal.Duration.prototype.milliseconds`. -/
+  | getMilliseconds
+  /-- `get Temporal.Duration.prototype.microseconds`. -/
+  | getMicroseconds
+  /-- `get Temporal.Duration.prototype.nanoseconds`. -/
+  | getNanoseconds
+  /-- `get Temporal.Duration.prototype.sign`. -/
+  | getSign
+  /-- `get Temporal.Duration.prototype.blank`. -/
+  | getBlank
+  /-- `Temporal.Duration.prototype.with`. -/
+  | «with»
+  /-- `Temporal.Duration.prototype.negated`. -/
+  | negated
+  /-- `Temporal.Duration.prototype.abs`. -/
+  | «abs»
+  /-- `Temporal.Duration.prototype.add`. -/
+  | add
+  /-- `Temporal.Duration.prototype.subtract`. -/
+  | subtract
+  /-- `Temporal.Duration.prototype.round`. -/
+  | «round»
+  /-- `Temporal.Duration.prototype.total`. -/
+  | total
+  /-- `Temporal.Duration.prototype.toString`. -/
+  | «toString»
+  /-- `Temporal.Duration.prototype.toJSON`. -/
+  | toJSON
+  /-- `Temporal.Duration.prototype.toLocaleString`. -/
+  | toLocaleString
+  /-- `Temporal.Duration.prototype.valueOf`. -/
+  | valueOf
+deriving Repr, DecidableEq, Inhabited
+
+/-- Every member, in the realm's order. -/
+def DurationFn.all : List DurationFn :=
+  [ .ctor, .«from», .compare, .getYears, .getMonths, .getWeeks, .getDays, .getHours, .getMinutes, .getSeconds, .getMilliseconds, .getMicroseconds, .getNanoseconds, .getSign, .getBlank, .«with», .negated, .«abs», .add, .subtract, .«round», .total, .«toString», .toJSON, .toLocaleString, .valueOf ]
+
+/-- A member's `name` property. -/
+def DurationFn.name : DurationFn → String
+  | .ctor => "Duration"
+  | .«from» => "from"
+  | .compare => "compare"
+  | .getYears => "get years"
+  | .getMonths => "get months"
+  | .getWeeks => "get weeks"
+  | .getDays => "get days"
+  | .getHours => "get hours"
+  | .getMinutes => "get minutes"
+  | .getSeconds => "get seconds"
+  | .getMilliseconds => "get milliseconds"
+  | .getMicroseconds => "get microseconds"
+  | .getNanoseconds => "get nanoseconds"
+  | .getSign => "get sign"
+  | .getBlank => "get blank"
+  | .«with» => "with"
+  | .negated => "negated"
+  | .«abs» => "abs"
+  | .add => "add"
+  | .subtract => "subtract"
+  | .«round» => "round"
+  | .total => "total"
+  | .«toString» => "toString"
+  | .toJSON => "toJSON"
+  | .toLocaleString => "toLocaleString"
+  | .valueOf => "valueOf"
+
+/-- A member's `length` property. -/
+def DurationFn.length : DurationFn → Nat
+  | .ctor => 0
+  | .«from» => 1
+  | .compare => 2
+  | .getYears => 0
+  | .getMonths => 0
+  | .getWeeks => 0
+  | .getDays => 0
+  | .getHours => 0
+  | .getMinutes => 0
+  | .getSeconds => 0
+  | .getMilliseconds => 0
+  | .getMicroseconds => 0
+  | .getNanoseconds => 0
+  | .getSign => 0
+  | .getBlank => 0
+  | .«with» => 1
+  | .negated => 0
+  | .«abs» => 0
+  | .add => 1
+  | .subtract => 1
+  | .«round» => 1
+  | .total => 1
+  | .«toString» => 0
+  | .toJSON => 0
+  | .toLocaleString => 0
+  | .valueOf => 0
+
+/-- A `Temporal` member: its class and which member of it. -/
+inductive TemporalFn where
+  | plainTime (f : PlainTimeFn)
+  | duration (f : DurationFn)
+deriving Repr, DecidableEq, Inhabited
+
+/-- What a `Temporal` instance carries in place of the specification's
+`[[InitializedTemporal…]]` slot and its data. A date-bearing slot is an
+ISO date; a year-month's day and a month-day's year are the reference
+values the specification keeps. -/
+inductive TemporalSlot where
+  | plainTime (time : Js.Temporal.IsoTime)
+  | duration (duration : Js.Temporal.Duration)
+  | plainDate (date : Js.Temporal.IsoDate)
+  | plainDateTime (dateTime : Js.Temporal.IsoDateTime)
+  | plainYearMonth (date : Js.Temporal.IsoDate)
+  | plainMonthDay (date : Js.Temporal.IsoDate)
+deriving Repr, DecidableEq, Inhabited
 
 /-- A built-in function's body: an identity Lean dispatches on, not a
 `Closure`. A built-in is not self-hosted for two reasons — a native
@@ -737,6 +985,9 @@ inductive NativeFn where
   /-- `get Array[@@species]` (23.1.2.5). It answers its receiver, which
   is how a subclass constructor becomes its own species. -/
   | arraySpecies
+  /-- A member of the `Temporal` namespace's classes. One constructor over
+  `TemporalFn`, as `string` is over `StringFn`. -/
+  | temporal (f : TemporalFn)
 deriving Repr, DecidableEq, Inhabited
 
 /-- A bound function exotic object's three internal slots plus the one
@@ -915,6 +1166,8 @@ inductive ObjKind where
   the run with `Completion.unsupported`, so the object is harmless until
   something asks it to be a regular expression. -/
   | opaque (kind : String)
+  /-- A `Temporal` instance and the record it holds. -/
+  | temporal (slot : TemporalSlot)
 deriving Repr, DecidableEq, Inhabited
 
 /-- An accessor property's two functions. Named `getter` and `setter`
@@ -1229,12 +1482,45 @@ def Env.lookup : Env → String → Option CellRef
   | (n, r) :: rest, name => if n == name then some r else Env.lookup rest name
 
 /-- A `Nat` as a Number. This is the one widening the evaluator performs
-itself — a length or an index becoming a JS value — and it is exact:
-`Nat.toFloat` is `Float.ofNat`, a definition with no `extern`, so the
-kernel reduces it, and every length this slice can build is far below
-2^53. `scripts/check-boundary.sh`'s header names this spelling; the
-conversions in the other direction go through `uint32Of?`. -/
-def Value.ofNat (n : Nat) : Value := .prim (.num n.toFloat)
+itself, and it is exact below 2^53: `Nat.toFloat` is `Float.ofNat`, a
+definition with no `extern`, so the kernel reduces it.
+`scripts/check-boundary.sh`'s header names this spelling; the conversions
+in the other direction go through the library's ToIntegerOrInfinity. -/
+@[reducible] def natToFloat (n : Nat) : Float := n.toFloat
+
+/-- A length or an index as a JS value. -/
+def Value.ofNat (n : Nat) : Value := .prim (.num (natToFloat n))
+
+/-- An integer as the Number nearest it. Zero is `+0`: the integers have
+one zero. -/
+def floatOfInt (n : Int) : Float :=
+  if n < 0 then -(natToFloat n.natAbs) else natToFloat n.toNat
+
+/-- `Value.ofNat` with a sign: how a `Temporal` field or a duration's
+count becomes a value. -/
+def Value.ofInt (n : Int) : Value := .prim (.num (floatOfInt n))
+
+/-- The Number nearest the rational `num / den` (`den` positive),
+correctly rounded: how `Temporal.Duration.prototype.total` answers a
+quotient too fine for either operand's own conversion. The quotient is
+taken to 55 significant bits with a sticky bit below them, so the one
+rounding `natToFloat` performs is the rounding of the exact value, and
+the scaling back is by a power of two, which is exact. -/
+def floatOfRat (num den : Int) : Float :=
+  let n := num.natAbs
+  let d := den.natAbs
+  if n == 0 || d == 0 then 0.0
+  else
+    -- Scale so the integer quotient has 55 or 56 bits.
+    let want := 55 + d.log2
+    let up := if n.log2 < want then want - n.log2 else 0
+    let down := if n.log2 > want + 1 then n.log2 - want - 1 else 0
+    let scaledN := n * 2 ^ up
+    let scaledD := d * 2 ^ down
+    let q := scaledN / scaledD
+    let q := if scaledN % scaledD != 0 then q ||| 1 else q
+    let x := natToFloat q * natToFloat (2 ^ down) / natToFloat (2 ^ up)
+    if (num < 0) != (den < 0) then -x else x
 
 /-- Fold a run of decimal digits onto an accumulator, refusing anything
 that is not one. Core's `String.toNat?` accepts digit separators

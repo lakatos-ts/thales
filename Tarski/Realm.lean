@@ -84,8 +84,13 @@ the literal against the constants so the two cannot drift apart.
 | 222–223   | `Iterator.prototype.chunks`, `windows`, two more           |
 | 224–225   | `Iterator.zip`, `Iterator.zipKeyed`                        |
 | 226       | `Iterator.prototype[@@dispose]`                           |
+| 227       | `Temporal`, the namespace object                          |
+| 228–229   | `Temporal.PlainTime`, its prototype                       |
+| 230–248   | `Temporal.PlainTime`'s members, in `PlainTimeFn.all`'s order |
+| 249–250   | `Temporal.Duration`, its prototype                        |
+| 251–275   | `Temporal.Duration`'s members, in `DurationFn.all`'s order |
 
-Two hundred and twenty-seven objects, then, and forty-one cells. The
+Two hundred and seventy-six objects, then, and forty-two cells. The
 first twenty-four global bindings are cells 0–23: the seven `Error`
 constructors, then `Object`, `Array`, `String`, `print`, `$262`,
 `Number`, `Boolean`, `Math`, `NaN`, `Infinity`, `parseFloat`,
@@ -98,7 +103,14 @@ immutable and empty and are never read. Cells 37–38 are the global
 `isNaN` and `isFinite`, after the symbols because cells, like
 references, are only ever appended, and cell 39 is `Iterator` for the
 same reason. Cell 40 is a fourteenth symbol identity, `Symbol.dispose`'s,
-apart from the other thirteen because it came after them.
+apart from the other thirteen because it came after them. Cell 41 is
+`Temporal`.
+
+`Temporal` is a namespace object like `Math`: ordinary, not callable,
+tagged `"Temporal"`. Each class under it is a constructor, a prototype
+with no slot of its own, and one function object per static, accessor,
+and method. Intl is outside the model, so the classes that need a time
+zone database or another calendar are not here (#161).
 
 `Symbol` is the third primitive (`Tarski/Value.lean`), and the thirteen
 well-known symbols are *values* here: `@@toPrimitive`, `@@toStringTag`,
@@ -1036,6 +1048,79 @@ def iteratorProtoDisposeRef : Ref := 226
 because cells are only ever appended. -/
 def iteratorCellRef : CellRef := 39
 
+/-- `Temporal`, the namespace object. -/
+def temporalRef : Ref := 227
+
+/-- `Temporal.PlainTime.prototype`. -/
+def plainTimeProtoRef : Ref := 229
+
+/-- Each `Temporal.PlainTime` member's object: the constructor at 228, and the
+statics, accessors, and methods at 230–248 in `PlainTimeFn.all`'s order. A
+match rather than an index, so that every reference is a literal to `simp`. -/
+def PlainTimeFn.ref : PlainTimeFn → Ref
+  | .ctor => 228
+  | .«from» => 230
+  | .compare => 231
+  | .getHour => 232
+  | .getMinute => 233
+  | .getSecond => 234
+  | .getMillisecond => 235
+  | .getMicrosecond => 236
+  | .getNanosecond => 237
+  | .add => 238
+  | .subtract => 239
+  | .«with» => 240
+  | .until => 241
+  | .since => 242
+  | .«round» => 243
+  | .equals => 244
+  | .«toString» => 245
+  | .toLocaleString => 246
+  | .toJSON => 247
+  | .valueOf => 248
+
+/-- `Temporal.Duration.prototype`. -/
+def durationProtoRef : Ref := 250
+
+/-- Each `Temporal.Duration` member's object: the constructor at 249, and the
+statics, accessors, and methods at 251–275 in `DurationFn.all`'s order. A
+match rather than an index, so that every reference is a literal to `simp`. -/
+def DurationFn.ref : DurationFn → Ref
+  | .ctor => 249
+  | .«from» => 251
+  | .compare => 252
+  | .getYears => 253
+  | .getMonths => 254
+  | .getWeeks => 255
+  | .getDays => 256
+  | .getHours => 257
+  | .getMinutes => 258
+  | .getSeconds => 259
+  | .getMilliseconds => 260
+  | .getMicroseconds => 261
+  | .getNanoseconds => 262
+  | .getSign => 263
+  | .getBlank => 264
+  | .«with» => 265
+  | .negated => 266
+  | .«abs» => 267
+  | .add => 268
+  | .subtract => 269
+  | .«round» => 270
+  | .total => 271
+  | .«toString» => 272
+  | .toJSON => 273
+  | .toLocaleString => 274
+  | .valueOf => 275
+
+/-- Each `Temporal` member's object. -/
+def TemporalFn.ref : TemporalFn → Ref
+  | .plainTime f => f.ref
+  | .duration f => f.ref
+
+/-- The cell `Temporal` is bound in, appended. -/
+def temporalCellRef : CellRef := 41
+
 /-- The scope a script's own declarations are instantiated on top of:
 `ErrorKind.all.map (fun k => (k.name, k.cellRef))`, written out so that
 `simp` sees a literal list. There is no global *object* (#41), so a
@@ -1067,7 +1152,8 @@ def globalEnv : Env :=
     ("AggregateError", 23),
     ("isNaN", 37),
     ("isFinite", 38),
-    ("Iterator", 39) ]
+    ("Iterator", 39),
+    ("Temporal", 41) ]
 
 /-- The heap a script starts from: the realm, laid out at the references
 above. -/
@@ -1126,7 +1212,9 @@ def Heap.initial : Heap where
        -- 39: `Iterator`, appended.
        { mutable := true, value := some (.obj 198) }, -- Iterator
        -- 40: the fourteenth well-known symbol's identity, appended.
-       { mutable := false, value := none } ]          -- Symbol.dispose
+       { mutable := false, value := none },          -- Symbol.dispose
+       -- 41: `Temporal`, appended.
+       { mutable := true, value := some (.obj 227) } ] -- Temporal
   objects :=
     #[ -- 0: Error.prototype. `toString` is on it because the binary's
        -- uncaught-error report runs that algorithm anyway. It is an
@@ -1984,6 +2072,199 @@ def Heap.initial : Heap where
        -- 225: Iterator.zipKeyed
        Obj.builtin .iteratorZipKeyed "zipKeyed" 1,
        -- 226: Iterator.prototype[@@dispose]
-       Obj.builtin .iteratorProtoDispose "[Symbol.dispose]" 0 ]
+       Obj.builtin .iteratorProtoDispose "[Symbol.dispose]" 0,
+       -- 227: Temporal, a namespace object: ordinary, with no `[[Call]]`.
+       { proto := some objectProtoRef,
+         properties :=
+           [ ("PlainTime", Property.method (.obj 228)),
+             ("Duration", Property.method (.obj 249)),
+             (WellKnownSymbol.toStringTag.key,
+               Property.attribute (.prim (.str "Temporal"))) ] },
+       -- 228: Temporal.PlainTime
+       Obj.builtinWith (.temporal (.plainTime .ctor)) "PlainTime" 0
+         [ ("prototype", Property.constant (.obj 229)),
+           ("from", Property.method (.obj 230)),
+           ("compare", Property.method (.obj 231)) ],
+       -- 229: Temporal.PlainTime.prototype, an ordinary object with no slot.
+       { proto := some objectProtoRef,
+         properties :=
+           [ ("constructor", Property.method (.obj 228)),
+             (WellKnownSymbol.toStringTag.key,
+               Property.attribute (.prim (.str "Temporal.PlainTime"))),
+             ("hour",
+               { slot := .accessor { getter := some (.obj 232) },
+                 enumerable := false, configurable := true }),
+             ("minute",
+               { slot := .accessor { getter := some (.obj 233) },
+                 enumerable := false, configurable := true }),
+             ("second",
+               { slot := .accessor { getter := some (.obj 234) },
+                 enumerable := false, configurable := true }),
+             ("millisecond",
+               { slot := .accessor { getter := some (.obj 235) },
+                 enumerable := false, configurable := true }),
+             ("microsecond",
+               { slot := .accessor { getter := some (.obj 236) },
+                 enumerable := false, configurable := true }),
+             ("nanosecond",
+               { slot := .accessor { getter := some (.obj 237) },
+                 enumerable := false, configurable := true }),
+             ("add", Property.method (.obj 238)),
+             ("subtract", Property.method (.obj 239)),
+             ("with", Property.method (.obj 240)),
+             ("until", Property.method (.obj 241)),
+             ("since", Property.method (.obj 242)),
+             ("round", Property.method (.obj 243)),
+             ("equals", Property.method (.obj 244)),
+             ("toString", Property.method (.obj 245)),
+             ("toLocaleString", Property.method (.obj 246)),
+             ("toJSON", Property.method (.obj 247)),
+             ("valueOf", Property.method (.obj 248)) ] },
+       -- 230: Temporal.PlainTime.from
+       Obj.builtin (.temporal (.plainTime .«from»)) "from" 1,
+       -- 231: Temporal.PlainTime.compare
+       Obj.builtin (.temporal (.plainTime .compare)) "compare" 2,
+       -- 232: get Temporal.PlainTime.prototype.hour
+       Obj.builtin (.temporal (.plainTime .getHour)) "get hour" 0,
+       -- 233: get Temporal.PlainTime.prototype.minute
+       Obj.builtin (.temporal (.plainTime .getMinute)) "get minute" 0,
+       -- 234: get Temporal.PlainTime.prototype.second
+       Obj.builtin (.temporal (.plainTime .getSecond)) "get second" 0,
+       -- 235: get Temporal.PlainTime.prototype.millisecond
+       Obj.builtin (.temporal (.plainTime .getMillisecond)) "get millisecond" 0,
+       -- 236: get Temporal.PlainTime.prototype.microsecond
+       Obj.builtin (.temporal (.plainTime .getMicrosecond)) "get microsecond" 0,
+       -- 237: get Temporal.PlainTime.prototype.nanosecond
+       Obj.builtin (.temporal (.plainTime .getNanosecond)) "get nanosecond" 0,
+       -- 238: Temporal.PlainTime.prototype.add
+       Obj.builtin (.temporal (.plainTime .add)) "add" 1,
+       -- 239: Temporal.PlainTime.prototype.subtract
+       Obj.builtin (.temporal (.plainTime .subtract)) "subtract" 1,
+       -- 240: Temporal.PlainTime.prototype.with
+       Obj.builtin (.temporal (.plainTime .«with»)) "with" 1,
+       -- 241: Temporal.PlainTime.prototype.until
+       Obj.builtin (.temporal (.plainTime .until)) "until" 1,
+       -- 242: Temporal.PlainTime.prototype.since
+       Obj.builtin (.temporal (.plainTime .since)) "since" 1,
+       -- 243: Temporal.PlainTime.prototype.round
+       Obj.builtin (.temporal (.plainTime .«round»)) "round" 1,
+       -- 244: Temporal.PlainTime.prototype.equals
+       Obj.builtin (.temporal (.plainTime .equals)) "equals" 1,
+       -- 245: Temporal.PlainTime.prototype.toString
+       Obj.builtin (.temporal (.plainTime .«toString»)) "toString" 0,
+       -- 246: Temporal.PlainTime.prototype.toLocaleString
+       Obj.builtin (.temporal (.plainTime .toLocaleString)) "toLocaleString" 0,
+       -- 247: Temporal.PlainTime.prototype.toJSON
+       Obj.builtin (.temporal (.plainTime .toJSON)) "toJSON" 0,
+       -- 248: Temporal.PlainTime.prototype.valueOf
+       Obj.builtin (.temporal (.plainTime .valueOf)) "valueOf" 0,
+       -- 249: Temporal.Duration
+       Obj.builtinWith (.temporal (.duration .ctor)) "Duration" 0
+         [ ("prototype", Property.constant (.obj 250)),
+           ("from", Property.method (.obj 251)),
+           ("compare", Property.method (.obj 252)) ],
+       -- 250: Temporal.Duration.prototype, an ordinary object with no slot.
+       { proto := some objectProtoRef,
+         properties :=
+           [ ("constructor", Property.method (.obj 249)),
+             (WellKnownSymbol.toStringTag.key,
+               Property.attribute (.prim (.str "Temporal.Duration"))),
+             ("years",
+               { slot := .accessor { getter := some (.obj 253) },
+                 enumerable := false, configurable := true }),
+             ("months",
+               { slot := .accessor { getter := some (.obj 254) },
+                 enumerable := false, configurable := true }),
+             ("weeks",
+               { slot := .accessor { getter := some (.obj 255) },
+                 enumerable := false, configurable := true }),
+             ("days",
+               { slot := .accessor { getter := some (.obj 256) },
+                 enumerable := false, configurable := true }),
+             ("hours",
+               { slot := .accessor { getter := some (.obj 257) },
+                 enumerable := false, configurable := true }),
+             ("minutes",
+               { slot := .accessor { getter := some (.obj 258) },
+                 enumerable := false, configurable := true }),
+             ("seconds",
+               { slot := .accessor { getter := some (.obj 259) },
+                 enumerable := false, configurable := true }),
+             ("milliseconds",
+               { slot := .accessor { getter := some (.obj 260) },
+                 enumerable := false, configurable := true }),
+             ("microseconds",
+               { slot := .accessor { getter := some (.obj 261) },
+                 enumerable := false, configurable := true }),
+             ("nanoseconds",
+               { slot := .accessor { getter := some (.obj 262) },
+                 enumerable := false, configurable := true }),
+             ("sign",
+               { slot := .accessor { getter := some (.obj 263) },
+                 enumerable := false, configurable := true }),
+             ("blank",
+               { slot := .accessor { getter := some (.obj 264) },
+                 enumerable := false, configurable := true }),
+             ("with", Property.method (.obj 265)),
+             ("negated", Property.method (.obj 266)),
+             ("abs", Property.method (.obj 267)),
+             ("add", Property.method (.obj 268)),
+             ("subtract", Property.method (.obj 269)),
+             ("round", Property.method (.obj 270)),
+             ("total", Property.method (.obj 271)),
+             ("toString", Property.method (.obj 272)),
+             ("toJSON", Property.method (.obj 273)),
+             ("toLocaleString", Property.method (.obj 274)),
+             ("valueOf", Property.method (.obj 275)) ] },
+       -- 251: Temporal.Duration.from
+       Obj.builtin (.temporal (.duration .«from»)) "from" 1,
+       -- 252: Temporal.Duration.compare
+       Obj.builtin (.temporal (.duration .compare)) "compare" 2,
+       -- 253: get Temporal.Duration.prototype.years
+       Obj.builtin (.temporal (.duration .getYears)) "get years" 0,
+       -- 254: get Temporal.Duration.prototype.months
+       Obj.builtin (.temporal (.duration .getMonths)) "get months" 0,
+       -- 255: get Temporal.Duration.prototype.weeks
+       Obj.builtin (.temporal (.duration .getWeeks)) "get weeks" 0,
+       -- 256: get Temporal.Duration.prototype.days
+       Obj.builtin (.temporal (.duration .getDays)) "get days" 0,
+       -- 257: get Temporal.Duration.prototype.hours
+       Obj.builtin (.temporal (.duration .getHours)) "get hours" 0,
+       -- 258: get Temporal.Duration.prototype.minutes
+       Obj.builtin (.temporal (.duration .getMinutes)) "get minutes" 0,
+       -- 259: get Temporal.Duration.prototype.seconds
+       Obj.builtin (.temporal (.duration .getSeconds)) "get seconds" 0,
+       -- 260: get Temporal.Duration.prototype.milliseconds
+       Obj.builtin (.temporal (.duration .getMilliseconds)) "get milliseconds" 0,
+       -- 261: get Temporal.Duration.prototype.microseconds
+       Obj.builtin (.temporal (.duration .getMicroseconds)) "get microseconds" 0,
+       -- 262: get Temporal.Duration.prototype.nanoseconds
+       Obj.builtin (.temporal (.duration .getNanoseconds)) "get nanoseconds" 0,
+       -- 263: get Temporal.Duration.prototype.sign
+       Obj.builtin (.temporal (.duration .getSign)) "get sign" 0,
+       -- 264: get Temporal.Duration.prototype.blank
+       Obj.builtin (.temporal (.duration .getBlank)) "get blank" 0,
+       -- 265: Temporal.Duration.prototype.with
+       Obj.builtin (.temporal (.duration .«with»)) "with" 1,
+       -- 266: Temporal.Duration.prototype.negated
+       Obj.builtin (.temporal (.duration .negated)) "negated" 0,
+       -- 267: Temporal.Duration.prototype.abs
+       Obj.builtin (.temporal (.duration .«abs»)) "abs" 0,
+       -- 268: Temporal.Duration.prototype.add
+       Obj.builtin (.temporal (.duration .add)) "add" 1,
+       -- 269: Temporal.Duration.prototype.subtract
+       Obj.builtin (.temporal (.duration .subtract)) "subtract" 1,
+       -- 270: Temporal.Duration.prototype.round
+       Obj.builtin (.temporal (.duration .«round»)) "round" 1,
+       -- 271: Temporal.Duration.prototype.total
+       Obj.builtin (.temporal (.duration .total)) "total" 1,
+       -- 272: Temporal.Duration.prototype.toString
+       Obj.builtin (.temporal (.duration .«toString»)) "toString" 0,
+       -- 273: Temporal.Duration.prototype.toJSON
+       Obj.builtin (.temporal (.duration .toJSON)) "toJSON" 0,
+       -- 274: Temporal.Duration.prototype.toLocaleString
+       Obj.builtin (.temporal (.duration .toLocaleString)) "toLocaleString" 0,
+       -- 275: Temporal.Duration.prototype.valueOf
+       Obj.builtin (.temporal (.duration .valueOf)) "valueOf" 0 ]
 
 end Tarski

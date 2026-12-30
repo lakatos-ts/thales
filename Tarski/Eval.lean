@@ -3,6 +3,7 @@ import Tarski.Ast
 import Tarski.Json
 import Tarski.Monad
 import Tarski.Format
+import Tarski.Temporal
 
 /-! The evaluator: a definitional interpreter over `EvalM`.
 
@@ -147,6 +148,24 @@ why a block's `var` outlives the block, and why a `var` naming a
 parameter or an existing global keeps the binding already there rather
 than erasing it.
 
+## The `Temporal` surface
+
+`Temporal` is three layers. `Js/Temporal` is the arithmetic: calendars,
+rounding, balancing, the ISO 8601 grammar, each `toString`, all total
+functions over `Int`. `Tarski/Temporal.lean` is what an operation decides
+from its options once they are read. What is here is the rest: reading an
+argument or an option off a value **in the order the specification reads
+it**, since a user getter or `valueOf` observes that order; turning a
+`none` from below into the `TypeError` or `RangeError`; and allocating
+the result. An instance is an ordinary object whose kind is
+`.temporal slot`.
+
+`callTemporalNative` dispatches to one definition per class, outside the
+simp set for `callStringNative`'s reason. Intl is outside the model, so
+the one calendar is `iso8601` and no slot records it. A `relativeTo`
+needs calendar arithmetic that arrives with `Temporal.PlainDate`; until
+then `temporalRelativeToOption` ends the run as unsupported (#161).
+
 ## The `Array` surface
 
 Every member of `Array.prototype` is **generic over an array-like**, as
@@ -277,6 +296,19 @@ new refusal is written against a list rather than invented.
 | a `.hole` reached outside an array literal         | `SyntaxError`    | `Unexpected token ','`                                        |
 | `includes`, `startsWith`, or `endsWith` given a regular expression | `TypeError` | `First argument to String.prototype.{who} must not be a regular expression` |
 | `replaceAll` given a regular expression without the `g` flag | `TypeError` | `String.prototype.replaceAll called with a non-global RegExp argument` |
+| a `Temporal` constructor called without `new`       | `TypeError`      | `Constructor Temporal.{C} requires 'new'`                     |
+| a `Temporal` member off an object of another kind   | `TypeError`      | `Temporal.{C}.prototype.{member} called on incompatible receiver {v}` |
+| a `Temporal` argument that is neither a string nor an object, or a property bag naming none of the class's fields | `TypeError` | `Cannot convert {v} to a Temporal.{C}` |
+| `with` handed a `Temporal` date or time, or an object with a `calendar` or `timeZone` | `TypeError` | `{v} is not a partial Temporal object` |
+| `valueOf` on a `Temporal` instance                  | `TypeError`      | `Cannot convert a Temporal.{C} to a primitive value`          |
+| `round` or `total` with no argument                 | `TypeError`      | `{smallestUnit\|unit} is required`                             |
+| a required `Temporal` option that is absent         | `RangeError`     | `{key} is required`                                           |
+| a `Temporal` option whose value is not one it accepts | `RangeError`   | `Invalid value for option {key}`                              |
+| `Temporal` rounding options that do not fit together: a unit outside the operation's group, a `largestUnit` smaller than the `smallestUnit`, an increment that does not divide the next unit | `RangeError` | `Invalid rounding options` |
+| a `Temporal` field that is a NaN or an infinity, or not integral where a duration needs it to be | `RangeError` | `{x} is not a finite number`, `{x} is not an integer` |
+| a time or a duration out of range                   | `RangeError`     | `Invalid time`, `Invalid duration`                            |
+| a string that is not the ISO 8601 form the operation reads | `RangeError` | `Invalid ISO 8601 string: {s}`                              |
+| a duration with years, months, or weeks where no `relativeTo` says how long they are | `RangeError` | `A duration with years, months, or weeks needs a relativeTo` |
 
 The last two `SyntaxError`s are unreachable through the decoder, which
 never places a spread or a hole outside the lists that iterate them;
@@ -285,6 +317,9 @@ in for early errors the epic does not
 check: they are raised where the construct is *used* rather than where
 the script is parsed. `Object.prototype.toString`'s tags are not
 messages and are not here.
+
+A `Temporal` operation handed a `relativeTo` raises nothing: it ends the
+run as unsupported (#161), as a deferred literal does.
 
 `Tarski/Monad.lean` holds two more, for the two arms a reference the
 evaluator handed out cannot reach. -/
@@ -667,6 +702,7 @@ def NativeFn.constructs : NativeFn → Bool
   -- 27.1.3.1: `Iterator` has a `[[Construct]]`, which is what lets a
   -- class extend it; a direct `new` is `constructNative`'s `TypeError`.
   | .iteratorCtor => true
+  | .temporal (.plainTime .ctor) | .temporal (.duration .ctor) => true
   | _ => false
 
 /-- `Number.prototype.toString`'s radix: ToIntegerOrInfinity of the
@@ -1752,6 +1788,81 @@ def getTemplateObject (site : Nat) (strings : List TemplateString) : EvalM Value
         | none => undefValue))).define "raw" (Property.constant (.obj raw)) |>.setIntegrity true)
     modifyObj templateMapRef (fun o => o.setOwn key (.obj t))
     pure (.obj t)
+
+/-! ## Temporal: what needs no recursion
+
+The `Temporal` natives' pure parts are `Js/Temporal` and
+`Tarski/Temporal.lean`; these are the pieces that touch the heap or a
+Number without calling back into the evaluator. -/
+
+/-- truncate(ℝ(x)), and `none` for a NaN or an infinity: the range check
+ToIntegerWithTruncation makes. -/
+def truncatedInteger? (x : Float) : Option Int :=
+  if x != x then none else Number.FloatOps.integerOrInfinity? x
+
+/-- ℝ(x) for an integral Number, and `none` otherwise: ToIntegerIfIntegral's
+check. -/
+def integralInteger? (x : Float) : Option Int :=
+  match truncatedInteger? x with
+  | some n => if floatOfInt n == x then some n else none
+  | none => none
+
+/-- floor(ℝ(x)), and `none` for a NaN or an infinity. -/
+def flooredInteger? (x : Float) : Option Int :=
+  (truncatedInteger? x).map fun n => if x < floatOfInt n then n - 1 else n
+
+/-- GetOptionsObject: `undefined` is a fresh object with no prototype, an
+object is itself, and anything else is the `TypeError`. -/
+def temporalOptionsObject (v : Value) : EvalM Value :=
+  match v with
+  | .prim .undef => do pure (.obj (← allocObj { proto := none }))
+  | .obj _ => pure v
+  | _ => throwJsError .typeError "options is not an object"
+
+/-- A `Temporal` instance of an intrinsic class: the object the
+`CreateTemporal…` operations answer when no NewTarget is in play. -/
+def createTemporal (proto : Ref) (slot : TemporalSlot) : EvalM Value := do
+  pure (.obj (← allocObj { proto := some proto, kind := .temporal slot }))
+
+/-- A string as a value. -/
+def temporalString (s : String) : Value := .prim (.str (JsString.ofString s))
+
+/-- RequireInternalSlot for `[[InitializedTemporalTime]]`. -/
+def thisPlainTime (who : String) (v : Value) : EvalM Temporal.IsoTime := do
+  let refuse : EvalM Temporal.IsoTime := throwJsError .typeError
+    s!"Temporal.PlainTime.prototype.{who} called on incompatible receiver {formatValue v}"
+  match v with
+  | .obj r =>
+    match (← readObj r).kind with
+    | .temporal (.plainTime t) => pure t
+    | _ => refuse
+  | _ => refuse
+
+/-- RequireInternalSlot for `[[InitializedTemporalDuration]]`. -/
+def thisDuration (who : String) (v : Value) : EvalM Temporal.Duration := do
+  let refuse : EvalM Temporal.Duration := throwJsError .typeError
+    s!"Temporal.Duration.prototype.{who} called on incompatible receiver {formatValue v}"
+  match v with
+  | .obj r =>
+    match (← readObj r).kind with
+    | .temporal (.duration d) => pure d
+    | _ => refuse
+  | _ => refuse
+
+/-- A `Temporal.Duration` from a record the caller has already made valid. -/
+def createDuration (d : Temporal.Duration) : EvalM Value :=
+  createTemporal durationProtoRef (.duration d)
+
+/-- A `Temporal.PlainTime`. -/
+def createPlainTime (t : Temporal.IsoTime) : EvalM Value :=
+  createTemporal plainTimeProtoRef (.plainTime t)
+
+/-- A duration that must be valid to be answered: CreateTemporalDuration's
+`RangeError` otherwise. -/
+def createDurationChecked (d : Option Temporal.Duration) : EvalM Value :=
+  match d.bind Temporal.Duration.mk? with
+  | some d => createDuration d
+  | none => throwJsError .rangeError "Invalid duration"
 
 -- The interpreter's block is one `partial_fixpoint` strongly connected
 -- component of some ninety definitions, and both elaboration and code
@@ -3340,6 +3451,7 @@ def constructNative (n : NativeFn) (newTarget : Value) (args : List Value) : Eva
   match n with
   -- 20.4.1: `Symbol` has a `[[Construct]]`, and all it does is refuse.
   | .symbolCtor => throwJsError .typeError "Symbol is not a constructor"
+  | .temporal g => constructTemporal g newTarget args
   -- 27.1.3.1.1: abstract. NewTarget being `Iterator` itself is the one
   -- `new` that refuses; a subclass's instance is an ordinary object.
   | .iteratorCtor =>
@@ -3958,6 +4070,7 @@ def callNative (f : NativeFn) (thisArg : Value) (args : List Value) : EvalM Valu
   | .errorIsError => callSymbolNative f thisArg args
   | .jsonParse | .jsonStringify => callJsonNative f thisArg args
   | .string g => callStringNative g thisArg args
+  | .temporal g => callTemporalNative g thisArg args
   -- The rest of the `Array` surface is a group of its own too, for the
   -- reason the paragraph above gives: thirty more arms of this size
   -- would put the whole match past the depth at which Lean generates a
@@ -8106,6 +8219,522 @@ def runCases (env : Env) : List SwitchCase → Option Value → EvalM (Option Va
   | c :: rest, acc => do
     let v ← evalStmts env c.body acc
     runCases env rest v
+  partial_fixpoint
+
+/-- ToIntegerWithTruncation: ToNumber, so a user `valueOf` runs, then the
+truncation, refusing a NaN and both infinities. -/
+def toIntegerWithTruncation (v : Value) : EvalM Int := do
+  let x ← toNumberValue v
+  match truncatedInteger? x with
+  | some n => pure n
+  | none => throwJsError .rangeError s!"{Number.toDecimalString x} is not a finite number"
+  partial_fixpoint
+
+/-- ToIntegerIfIntegral: ToNumber, then refusing whatever is not an
+integral Number. -/
+def toIntegerIfIntegral (v : Value) : EvalM Int := do
+  let x ← toNumberValue v
+  match integralInteger? x with
+  | some n => pure n
+  | none => throwJsError .rangeError s!"{Number.toDecimalString x} is not an integer"
+  partial_fixpoint
+
+/-- GetOption at type ~string~, without its list of allowed values: `none`
+for `undefined`, and ToString of anything else. Each caller checks the
+string against what it accepts. -/
+def temporalStringOption (options : Value) (key : String) : EvalM (Option String) := do
+  match ← getProp options key with
+  | .prim .undef => pure none
+  | v => do pure (some (← toStringValue v).toStringLossy)
+  partial_fixpoint
+
+/-- GetTemporalOverflowOption. -/
+def temporalOverflowOption (options : Value) : EvalM Temporal.Overflow := do
+  match ← temporalStringOption options "overflow" with
+  | none => pure .constrain
+  | some name =>
+    if name == "constrain" then pure .constrain
+    else if name == "reject" then pure .reject
+    else throwJsError .rangeError "Invalid value for option overflow"
+  partial_fixpoint
+
+/-- GetRoundingModeOption. -/
+def temporalRoundingModeOption (options : Value) (fallback : Temporal.RoundingMode) :
+    EvalM Temporal.RoundingMode := do
+  match ← temporalStringOption options "roundingMode" with
+  | none => pure fallback
+  | some name =>
+    match Temporal.RoundingMode.ofName? name with
+    | some mode => pure mode
+    | none => throwJsError .rangeError "Invalid value for option roundingMode"
+  partial_fixpoint
+
+/-- GetRoundingIncrementOption: 1 when absent, and otherwise truncated and
+held to `[1, 10^9]`. -/
+def temporalRoundingIncrementOption (options : Value) : EvalM Int := do
+  match ← getProp options "roundingIncrement" with
+  | .prim .undef => pure 1
+  | v => do
+    let n ← toIntegerWithTruncation v
+    if n < 1 || n > 1000000000 then
+      throwJsError .rangeError "Invalid value for option roundingIncrement"
+    else pure n
+  partial_fixpoint
+
+/-- GetTemporalUnitValuedOption. `required` is the ~required~ default,
+whose absence is the `RangeError`. -/
+def temporalUnitOption (options : Value) (key : String) (required : Bool) :
+    EvalM UnitChoice := do
+  match ← temporalStringOption options key with
+  | none =>
+    if required then throwJsError .rangeError s!"{key} is required" else pure .unset
+  | some name =>
+    match UnitChoice.ofName? name with
+    | some choice => pure choice
+    | none => throwJsError .rangeError s!"Invalid value for option {key}"
+  partial_fixpoint
+
+/-- GetTemporalFractionalSecondDigitsOption: `none` is ~auto~. A Number is
+floored, not truncated, and anything that is not a Number must spell
+`"auto"`. -/
+def temporalFractionalSecondDigitsOption (options : Value) : EvalM (Option Nat) := do
+  let refuse : EvalM (Option Nat) :=
+    throwJsError .rangeError "Invalid value for option fractionalSecondDigits"
+  match ← getProp options "fractionalSecondDigits" with
+  | .prim .undef => pure none
+  | .prim (.num x) =>
+    match flooredInteger? x with
+    | some n => if 0 ≤ n && n ≤ 9 then pure (some n.toNat) else refuse
+    | none => refuse
+  | v => do
+    if (← toStringValue v).toStringLossy == "auto" then pure none else refuse
+  partial_fixpoint
+
+/-- GetTemporalRelativeToOption, as far as this slice goes: the read, and
+nothing when it answers `undefined`. A `relativeTo` that is there needs
+calendar arithmetic the evaluator does not have yet, so the run ends as
+unsupported rather than with an answer that ignored it (#161). -/
+def temporalRelativeToOption (options : Value) : EvalM Unit := do
+  match ← getProp options "relativeTo" with
+  | .prim .undef => pure ()
+  | _ => throwCompletion (.unsupported "Temporal relativeTo")
+  partial_fixpoint
+
+/-- The options `round` and `total` take: a string stands for an object
+with that one property, `undefined` is the `TypeError`, and anything else
+goes through GetOptionsObject. -/
+def temporalRoundToOptions (key : String) (v : Value) : EvalM Value :=
+  match v with
+  | .prim .undef => throwJsError .typeError s!"{key} is required"
+  | .prim (.str _) => do
+    let r ← allocObj { proto := none }
+    createDataPropertyOrThrow r key v
+    pure (.obj r)
+  | _ => temporalOptionsObject v
+  partial_fixpoint
+
+/-- GetDifferenceSettings: its four reads, in alphabetical order, then
+`differenceSettings`' validation. -/
+def temporalDifferenceSettings (since : Bool) (options : Value) (group : UnitGroup)
+    (disallowed : List Temporal.TimeUnit)
+    (fallbackSmallestUnit smallestLargestDefaultUnit : Temporal.TimeUnit) :
+    EvalM DifferenceSettings := do
+  let largestUnit ← temporalUnitOption options "largestUnit" false
+  let increment ← temporalRoundingIncrementOption options
+  let mode ← temporalRoundingModeOption options .trunc
+  let smallestUnit ← temporalUnitOption options "smallestUnit" false
+  match differenceSettings since largestUnit increment mode smallestUnit group disallowed
+      fallbackSmallestUnit smallestLargestDefaultUnit with
+  | some settings => pure settings
+  | none => throwJsError .rangeError "Invalid rounding options"
+  partial_fixpoint
+
+/-- Read each named property in order and convert the ones that are
+there: ToTemporalTimeRecord's and ToTemporalPartialDurationRecord's
+walk. The conversion follows each read, so a user getter and a user
+`valueOf` interleave as the specification has them. An empty answer is
+the caller's `TypeError`. -/
+def temporalReadFields (integral : Bool) (obj : Value) :
+    List (String × Temporal.TimeUnit) → EvalM (List (Temporal.TimeUnit × Int))
+  | [] => pure []
+  | (name, unit) :: rest => do
+    match ← getProp obj name with
+    | .prim .undef => temporalReadFields integral obj rest
+    | v => do
+      let n ← if integral then toIntegerIfIntegral v else toIntegerWithTruncation v
+      pure ((unit, n) :: (← temporalReadFields integral obj rest))
+  partial_fixpoint
+
+/-- A constructor's arguments as integers, `undefined` being 0. -/
+def temporalCtorArgs (integral : Bool) : List Value → EvalM (List Int)
+  | [] => pure []
+  | .prim .undef :: rest => do pure (0 :: (← temporalCtorArgs integral rest))
+  | v :: rest => do
+    let n ← if integral then toIntegerIfIntegral v else toIntegerWithTruncation v
+    pure (n :: (← temporalCtorArgs integral rest))
+  partial_fixpoint
+
+/-- IsPartialTemporalObject, refusing where it answers `false`: an object
+that is no `Temporal` date or time and has neither a `calendar` nor a
+`timeZone`. -/
+def requirePartialTemporalObject (v : Value) : EvalM Unit := do
+  let refuse : EvalM Unit := throwJsError .typeError
+    s!"{formatValue v} is not a partial Temporal object"
+  match v with
+  | .obj r =>
+    match (← readObj r).kind with
+    | .temporal (.duration _) => pure ()
+    | .temporal _ => refuse
+    | _ => pure ()
+    match ← getProp v "calendar" with
+    | .prim .undef => pure ()
+    | _ => refuse
+    match ← getProp v "timeZone" with
+    | .prim .undef => pure ()
+    | _ => refuse
+  | _ => refuse
+  partial_fixpoint
+
+/-- ToTemporalDuration, as the record: a `Temporal.Duration` is its own
+fields, a string is parsed, and any other object is read as a property
+bag that must name at least one field. -/
+def toTemporalDuration (item : Value) : EvalM Temporal.Duration := do
+  match item with
+  | .obj r =>
+    match (← readObj r).kind with
+    | .temporal (.duration d) => pure d
+    | _ => do
+      let fields ← temporalReadFields true item durationFieldNames
+      if fields.isEmpty then
+        throwJsError .typeError s!"Cannot convert {formatValue item} to a Temporal.Duration"
+      else
+        match (durationWithAll {} fields).mk? with
+        | some d => pure d
+        | none => throwJsError .rangeError "Invalid duration"
+  | .prim (.str s) =>
+    match (Temporal.parseDuration s.toStringLossy.toList).bind Temporal.Duration.mk? with
+    | some d => pure d
+    | none => throwJsError .rangeError s!"Invalid ISO 8601 string: {s.toStringLossy}"
+  | _ => throwJsError .typeError s!"Cannot convert {formatValue item} to a Temporal.Duration"
+  partial_fixpoint
+
+/-- ToTemporalTime, as the record. The options are read *after* the item
+is understood — after a property bag's fields, after a string's parse —
+and not at all when the item is the wrong type. -/
+def toTemporalTime (item : Value) (options : Value) : EvalM Temporal.IsoTime := do
+  match item with
+  | .obj r =>
+    match (← readObj r).kind with
+    | .temporal (.plainTime t) => do
+      let _ ← temporalOverflowOption (← temporalOptionsObject options)
+      pure t
+    | .temporal (.plainDateTime dt) => do
+      let _ ← temporalOverflowOption (← temporalOptionsObject options)
+      pure dt.time
+    | _ => do
+      let fields ← temporalReadFields false item timeFieldNames
+      if fields.isEmpty then
+        throwJsError .typeError s!"Cannot convert {formatValue item} to a Temporal.PlainTime"
+      else
+        let overflow ← temporalOverflowOption (← temporalOptionsObject options)
+        match Temporal.regulateTime (timeWithAll {} fields) overflow with
+        | some t => pure t
+        | none => throwJsError .rangeError "Invalid time"
+  | .prim (.str s) =>
+    match (Temporal.parseIsoDateTime s.toStringLossy.toList [.time]).bind (·.time) with
+    | some t => do
+      let _ ← temporalOverflowOption (← temporalOptionsObject options)
+      pure t
+    | none => throwJsError .rangeError s!"Invalid ISO 8601 string: {s.toStringLossy}"
+  | _ => throwJsError .typeError s!"Cannot convert {formatValue item} to a Temporal.PlainTime"
+  partial_fixpoint
+
+/-- DifferenceTemporalPlainTime. -/
+def plainTimeDifference (since : Bool) (t : Temporal.IsoTime) (args : List Value) :
+    EvalM Value := do
+  let other ← toTemporalTime (argAt args 0) undefValue
+  let options ← temporalOptionsObject (argAt args 1)
+  let settings ← temporalDifferenceSettings since options .time [] .nanosecond .hour
+  let time := (Temporal.roundTimeDuration (Temporal.differenceTime t other)
+    settings.roundingIncrement settings.smallestUnit settings.roundingMode).getD 0
+  let internal : Temporal.InternalDuration := { time }
+  createDurationChecked
+    ((internal.toDuration settings.largestUnit).map fun d => if since then d.negated else d)
+  partial_fixpoint
+
+/-- `Temporal.PlainTime.prototype.round`. -/
+def plainTimeRound (t : Temporal.IsoTime) (arg : Value) : EvalM Value := do
+  let roundTo ← temporalRoundToOptions "smallestUnit" arg
+  let increment ← temporalRoundingIncrementOption roundTo
+  let mode ← temporalRoundingModeOption roundTo .halfExpand
+  let smallestUnit ← temporalUnitOption roundTo "smallestUnit" true
+  let refuse : EvalM Value := throwJsError .rangeError "Invalid rounding options"
+  match smallestUnit with
+  | .unit unit =>
+    match unit.maximumRoundingIncrement with
+    | some maximum =>
+      if unit.isDate || !validRoundingIncrement increment maximum false then refuse
+      else createPlainTime (Temporal.roundTime t increment unit mode).2
+    | none => refuse
+  | _ => refuse
+  partial_fixpoint
+
+/-- `Temporal.PlainTime.prototype.toString`. -/
+def plainTimeToString (t : Temporal.IsoTime) (arg : Value) : EvalM Value := do
+  let options ← temporalOptionsObject arg
+  let digits ← temporalFractionalSecondDigitsOption options
+  let mode ← temporalRoundingModeOption options .trunc
+  let smallestUnit ← temporalUnitOption options "smallestUnit" false
+  if !smallestUnit.validIn .time || smallestUnit == .unit .hour then
+    throwJsError .rangeError "Invalid value for option smallestUnit"
+  else
+    let p := secondsPrecision smallestUnit digits
+    pure (temporalString ((Temporal.roundTime t p.increment p.unit mode).2.format p.precision))
+  partial_fixpoint
+
+/-- `Temporal.PlainTime`'s members. The constructor's arm is the call
+without `new`; `constructTemporal` is the one with. -/
+def callPlainTimeNative (f : PlainTimeFn) (thisArg : Value) (args : List Value) :
+    EvalM Value :=
+  match f with
+  | .ctor => throwJsError .typeError "Constructor Temporal.PlainTime requires 'new'"
+  | .«from» => do createPlainTime (← toTemporalTime (argAt args 0) (argAt args 1))
+  | .compare => do
+    let one ← toTemporalTime (argAt args 0) undefValue
+    let two ← toTemporalTime (argAt args 1) undefValue
+    pure (Value.ofInt (one.compare two))
+  | .getHour => do pure (Value.ofInt (← thisPlainTime "hour" thisArg).hour)
+  | .getMinute => do pure (Value.ofInt (← thisPlainTime "minute" thisArg).minute)
+  | .getSecond => do pure (Value.ofInt (← thisPlainTime "second" thisArg).second)
+  | .getMillisecond => do
+    pure (Value.ofInt (← thisPlainTime "millisecond" thisArg).millisecond)
+  | .getMicrosecond => do
+    pure (Value.ofInt (← thisPlainTime "microsecond" thisArg).microsecond)
+  | .getNanosecond => do
+    pure (Value.ofInt (← thisPlainTime "nanosecond" thisArg).nanosecond)
+  | .add => do
+    let t ← thisPlainTime "add" thisArg
+    let d ← toTemporalDuration (argAt args 0)
+    createPlainTime (Temporal.addTime t d.toInternal.time).2
+  | .subtract => do
+    let t ← thisPlainTime "subtract" thisArg
+    let d ← toTemporalDuration (argAt args 0)
+    createPlainTime (Temporal.addTime t d.negated.toInternal.time).2
+  | .«with» => do
+    let t ← thisPlainTime "with" thisArg
+    let like := argAt args 0
+    requirePartialTemporalObject like
+    let fields ← temporalReadFields false like timeFieldNames
+    if fields.isEmpty then
+      throwJsError .typeError s!"Cannot convert {formatValue like} to a Temporal.PlainTime"
+    else
+      let overflow ← temporalOverflowOption (← temporalOptionsObject (argAt args 1))
+      match Temporal.regulateTime (timeWithAll t fields) overflow with
+      | some result => createPlainTime result
+      | none => throwJsError .rangeError "Invalid time"
+  | .until => do plainTimeDifference false (← thisPlainTime "until" thisArg) args
+  | .since => do plainTimeDifference true (← thisPlainTime "since" thisArg) args
+  | .«round» => do plainTimeRound (← thisPlainTime "round" thisArg) (argAt args 0)
+  | .equals => do
+    let t ← thisPlainTime "equals" thisArg
+    let other ← toTemporalTime (argAt args 0) undefValue
+    pure (.prim (.bool (t.compare other == 0)))
+  | .«toString» => do plainTimeToString (← thisPlainTime "toString" thisArg) (argAt args 0)
+  | .toLocaleString => do
+    pure (temporalString ((← thisPlainTime "toLocaleString" thisArg).format .auto))
+  | .toJSON => do pure (temporalString ((← thisPlainTime "toJSON" thisArg).format .auto))
+  | .valueOf => throwJsError .typeError "Cannot convert a Temporal.PlainTime to a primitive value"
+  partial_fixpoint
+
+/-- AddDurations: time units only, days counted as 24 hours. A calendar
+unit on either side is the `RangeError`. -/
+def durationAdd (d : Temporal.Duration) (subtract : Bool) (arg : Value) : EvalM Value := do
+  let other ← toTemporalDuration arg
+  let other := if subtract then other.negated else other
+  let largestUnit := Temporal.TimeUnit.larger d.defaultLargestUnit other.defaultLargestUnit
+  if largestUnit.isCalendar then
+    throwJsError .rangeError "A duration with years, months, or weeks needs a relativeTo"
+  else
+    createDurationChecked do
+      let a ← d.toInternalWith24HourDays
+      let b ← other.toInternalWith24HourDays
+      let time ← Temporal.addTimeDuration a.time b.time
+      ({ time } : Temporal.InternalDuration).toDuration largestUnit
+  partial_fixpoint
+
+/-- `Temporal.Duration.prototype.round`, without a `relativeTo`. -/
+def durationRound (d : Temporal.Duration) (arg : Value) : EvalM Value := do
+  let roundTo ← temporalRoundToOptions "smallestUnit" arg
+  let largestChoice ← temporalUnitOption roundTo "largestUnit" false
+  temporalRelativeToOption roundTo
+  let increment ← temporalRoundingIncrementOption roundTo
+  let mode ← temporalRoundingModeOption roundTo .halfExpand
+  let smallestChoice ← temporalUnitOption roundTo "smallestUnit" false
+  let refuse : EvalM Value := throwJsError .rangeError "Invalid rounding options"
+  let smallestUnit := match smallestChoice with
+    | .unit unit => unit
+    | _ => .nanosecond
+  let existing := d.defaultLargestUnit
+  let largestUnit := match largestChoice with
+    | .unit unit => unit
+    | _ => Temporal.TimeUnit.larger existing smallestUnit
+  let incrementFits := match smallestUnit.maximumRoundingIncrement with
+    | some maximum => validRoundingIncrement increment maximum false
+    | none => true
+  if !smallestChoice.validIn .dateTime then refuse
+  else if smallestChoice == .unset && largestChoice == .unset then refuse
+  else if Temporal.TimeUnit.larger largestUnit smallestUnit != largestUnit then refuse
+  else if !incrementFits then refuse
+  else if increment > 1 && largestUnit != smallestUnit && smallestUnit.isDate then refuse
+  else if existing.isCalendar || largestUnit.isCalendar then
+    throwJsError .rangeError "A duration with years, months, or weeks needs a relativeTo"
+  else
+    createDurationChecked do
+      let internal ← d.toInternalWith24HourDays
+      let rounded : Temporal.InternalDuration ←
+        if smallestUnit == .day then do
+          let date ← Temporal.DateDuration.mk?
+            { days := Temporal.roundRatToIncrement internal.time Temporal.nsPerDay increment mode }
+          pure { date }
+        else do
+          let time ← Temporal.roundTimeDuration internal.time increment smallestUnit mode
+          pure { time }
+      rounded.toDuration largestUnit
+  partial_fixpoint
+
+/-- `Temporal.Duration.prototype.total`, without a `relativeTo`: the time
+duration over the unit's length, as the Number nearest the exact
+quotient. -/
+def durationTotal (d : Temporal.Duration) (arg : Value) : EvalM Value := do
+  let totalOf ← temporalRoundToOptions "unit" arg
+  temporalRelativeToOption totalOf
+  match ← temporalUnitOption totalOf "unit" true with
+  | .unit unit =>
+    if d.defaultLargestUnit.isCalendar || unit.isCalendar then
+      throwJsError .rangeError "A duration with years, months, or weeks needs a relativeTo"
+    else
+      match d.toInternalWith24HourDays with
+      | some internal => pure (.prim (.num (floatOfRat internal.time unit.nanoseconds)))
+      | none => throwJsError .rangeError "Invalid duration"
+  | _ => throwJsError .rangeError "Invalid value for option unit"
+  partial_fixpoint
+
+/-- `Temporal.Duration.prototype.toString`. -/
+def durationToString (d : Temporal.Duration) (arg : Value) : EvalM Value := do
+  let options ← temporalOptionsObject arg
+  let digits ← temporalFractionalSecondDigitsOption options
+  let mode ← temporalRoundingModeOption options .trunc
+  let smallestUnit ← temporalUnitOption options "smallestUnit" false
+  if !smallestUnit.validIn .time || smallestUnit == .unit .hour
+      || smallestUnit == .unit .minute then
+    throwJsError .rangeError "Invalid value for option smallestUnit"
+  else
+    let p := secondsPrecision smallestUnit digits
+    if p.unit == .nanosecond && p.increment == 1 then
+      pure (temporalString (d.format p.precision))
+    else
+      let internal := d.toInternal
+      let rounded : Option Temporal.Duration := do
+        let time ← Temporal.roundTimeDuration internal.time p.increment p.unit mode
+        ({ internal with time } : Temporal.InternalDuration).toDuration
+          (Temporal.TimeUnit.larger d.defaultLargestUnit .second)
+      match rounded with
+      | some r => pure (temporalString (r.format p.precision))
+      | none => throwJsError .rangeError "Invalid duration"
+  partial_fixpoint
+
+/-- `Temporal.Duration`'s members. -/
+def callDurationNative (f : DurationFn) (thisArg : Value) (args : List Value) :
+    EvalM Value :=
+  match f with
+  | .ctor => throwJsError .typeError "Constructor Temporal.Duration requires 'new'"
+  | .«from» => do createDuration (← toTemporalDuration (argAt args 0))
+  | .compare => do
+    let one ← toTemporalDuration (argAt args 0)
+    let two ← toTemporalDuration (argAt args 1)
+    let options ← temporalOptionsObject (argAt args 2)
+    temporalRelativeToOption options
+    if one == two then pure (Value.ofInt 0)
+    else if one.defaultLargestUnit.isCalendar || two.defaultLargestUnit.isCalendar then
+      throwJsError .rangeError "A duration with years, months, or weeks needs a relativeTo"
+    else
+      match Temporal.add24HourDaysToTimeDuration one.timeDuration one.days,
+            Temporal.add24HourDaysToTimeDuration two.timeDuration two.days with
+      | some a, some b => pure (Value.ofInt (if a > b then 1 else if a < b then -1 else 0))
+      | _, _ => throwJsError .rangeError "Invalid duration"
+  | .getYears => do pure (Value.ofInt (← thisDuration "years" thisArg).years)
+  | .getMonths => do pure (Value.ofInt (← thisDuration "months" thisArg).months)
+  | .getWeeks => do pure (Value.ofInt (← thisDuration "weeks" thisArg).weeks)
+  | .getDays => do pure (Value.ofInt (← thisDuration "days" thisArg).days)
+  | .getHours => do pure (Value.ofInt (← thisDuration "hours" thisArg).hours)
+  | .getMinutes => do pure (Value.ofInt (← thisDuration "minutes" thisArg).minutes)
+  | .getSeconds => do pure (Value.ofInt (← thisDuration "seconds" thisArg).seconds)
+  | .getMilliseconds => do
+    pure (Value.ofInt (← thisDuration "milliseconds" thisArg).milliseconds)
+  | .getMicroseconds => do
+    pure (Value.ofInt (← thisDuration "microseconds" thisArg).microseconds)
+  | .getNanoseconds => do
+    pure (Value.ofInt (← thisDuration "nanoseconds" thisArg).nanoseconds)
+  | .getSign => do pure (Value.ofInt (← thisDuration "sign" thisArg).sign)
+  | .getBlank => do pure (.prim (.bool ((← thisDuration "blank" thisArg).sign == 0)))
+  | .«with» => do
+    let d ← thisDuration "with" thisArg
+    let like := argAt args 0
+    if !isObjectValue like then
+      throwJsError .typeError s!"Cannot convert {formatValue like} to a Temporal.Duration"
+    else
+      let fields ← temporalReadFields true like durationFieldNames
+      if fields.isEmpty then
+        throwJsError .typeError s!"Cannot convert {formatValue like} to a Temporal.Duration"
+      else createDurationChecked (some (durationWithAll d fields))
+  | .negated => do createDuration (← thisDuration "negated" thisArg).negated
+  | .«abs» => do createDuration (← thisDuration "abs" thisArg).absolute
+  | .add => do durationAdd (← thisDuration "add" thisArg) false (argAt args 0)
+  | .subtract => do durationAdd (← thisDuration "subtract" thisArg) true (argAt args 0)
+  | .«round» => do durationRound (← thisDuration "round" thisArg) (argAt args 0)
+  | .total => do durationTotal (← thisDuration "total" thisArg) (argAt args 0)
+  | .«toString» => do durationToString (← thisDuration "toString" thisArg) (argAt args 0)
+  | .toJSON => do pure (temporalString ((← thisDuration "toJSON" thisArg).format .auto))
+  | .toLocaleString => do
+    pure (temporalString ((← thisDuration "toLocaleString" thisArg).format .auto))
+  | .valueOf => throwJsError .typeError "Cannot convert a Temporal.Duration to a primitive value"
+  partial_fixpoint
+
+/-- A `Temporal` member called. One arm per class, each its own
+definition, for the reason `callStringNative` is one. -/
+def callTemporalNative (f : TemporalFn) (thisArg : Value) (args : List Value) : EvalM Value :=
+  match f with
+  | .plainTime g => callPlainTimeNative g thisArg args
+  | .duration g => callDurationNative g thisArg args
+  partial_fixpoint
+
+/-- A `Temporal` constructor's `[[Construct]]`. The arguments are
+converted and the record validated *before* the prototype is read off
+NewTarget, which is the order CreateTemporalTime and
+CreateTemporalDuration have and what a NewTarget with a `prototype`
+getter observes. -/
+def constructTemporal (f : TemporalFn) (newTarget : Value) (args : List Value) :
+    EvalM Value :=
+  match f with
+  | .plainTime .ctor => do
+    let xs ← temporalCtorArgs false (args.take 6)
+    let t : Temporal.IsoTime :=
+      { hour := xs.getD 0 0, minute := xs.getD 1 0, second := xs.getD 2 0,
+        millisecond := xs.getD 3 0, microsecond := xs.getD 4 0, nanosecond := xs.getD 5 0 }
+    if !t.isValid then throwJsError .rangeError "Invalid time"
+    else
+      let r ← allocFromConstructor newTarget plainTimeProtoRef
+      modifyObj r (fun o => { o with kind := .temporal (.plainTime t) })
+      pure (.obj r)
+  | .duration .ctor => do
+    let xs ← temporalCtorArgs true (args.take 10)
+    match (durationOfList xs).mk? with
+    | none => throwJsError .rangeError "Invalid duration"
+    | some d =>
+      let r ← allocFromConstructor newTarget durationProtoRef
+      modifyObj r (fun o => { o with kind := .temporal (.duration d) })
+      pure (.obj r)
+  | _ => throwJsError .typeError "not a constructor"
   partial_fixpoint
 
 end

@@ -15,8 +15,8 @@ open Tarski
 
 /-! ## The shape -/
 
-#guard Heap.initial.cells.size == 41
-#guard Heap.initial.objects.size == 227
+#guard Heap.initial.cells.size == 42
+#guard Heap.initial.objects.size == 276
 
 /-! ## Each kind's prototype
 
@@ -68,7 +68,7 @@ constructor object. -/
         | some c => c.value == some (.obj k.ctorRef)
         | none => false)
 
-#guard globalEnv.length == 27
+#guard globalEnv.length == 28
 
 /-! ## `Error.prototype.toString` -/
 
@@ -1203,3 +1203,77 @@ as every `NativeError`'s is. -/
   == some (Property.method (.obj objectGetOwnPropertySymbolsRef))
 #guard (Heap.initial.readObj ErrorKind.error.ctorRef).bind (·.getOwnProperty "isError")
   == some (Property.method (.obj errorIsErrorRef))
+
+/-! ## `Temporal` (#161)
+
+`Temporal` is a namespace object bound in a writable cell appended after
+`Symbol.dispose`'s, ordinary and not callable. Each class under it is a
+constructor whose `prototype` has no attribute at all, a prototype that
+is an ordinary object with no slot, and one function object per member,
+at `PlainTimeFn.ref` and `DurationFn.ref` in `all`'s order. An accessor
+has a getter and no setter. -/
+
+#guard temporalRef == 227 && temporalCellRef == 41
+#guard Env.lookup globalEnv "Temporal" == some temporalCellRef
+#guard (Heap.initial.read temporalCellRef).bind (·.value) == some (.obj temporalRef)
+#guard (Heap.initial.read temporalCellRef).map (·.mutable) == some true
+#guard match Heap.initial.readObj temporalRef with
+  | some o =>
+    o.proto == some objectProtoRef
+      && o.callable.isNone
+      && o.getOwnProperty "PlainTime" == some (Property.method (.obj (PlainTimeFn.ref .ctor)))
+      && o.getOwnProperty "Duration" == some (Property.method (.obj (DurationFn.ref .ctor)))
+      && o.getOwnProperty WellKnownSymbol.toStringTag.key
+        == some (Property.attribute (.prim (.str "Temporal")))
+  | none => false
+
+#guard PlainTimeFn.ref .ctor == 228 && plainTimeProtoRef == 229
+#guard (PlainTimeFn.all.drop 1).map PlainTimeFn.ref == (List.range 19).map (· + 230)
+#guard DurationFn.ref .ctor == 249 && durationProtoRef == 250
+#guard (DurationFn.all.drop 1).map DurationFn.ref == (List.range 25).map (· + 251)
+
+/-- Whether the object at a member's reference is that member's function,
+with its name and length. -/
+private def isTemporalMember (f : TemporalFn) (name : String) (length : Nat) : Bool :=
+  match Heap.initial.readObj f.ref with
+  | some o =>
+    (match o.callable with
+     | some (.native (.temporal g)) => g == f
+     | _ => false)
+      && o.getOwnProperty "name" == some (Property.attribute (.prim (.str name)))
+      && o.getOwnProperty "length" == some (Property.attribute (Value.ofNat length))
+      && o.proto == some functionProtoRef
+  | none => false
+
+#guard PlainTimeFn.all.all fun f => isTemporalMember (.plainTime f) f.name f.length
+#guard DurationFn.all.all fun f => isTemporalMember (.duration f) f.name f.length
+
+/-- Whether a class's constructor and prototype point at each other, and
+the prototype is tagged and ordinary. -/
+private def isTemporalClass (ctor proto : Ref) (tag : String) : Bool :=
+  (Heap.initial.readObj ctor).bind (·.getOwnProperty "prototype")
+      == some (Property.constant (.obj proto))
+    && match Heap.initial.readObj proto with
+      | some o =>
+        o.proto == some objectProtoRef
+          && o.callable.isNone
+          && o.getOwnProperty "constructor" == some (Property.method (.obj ctor))
+          && o.getOwnProperty WellKnownSymbol.toStringTag.key
+            == some (Property.attribute (.prim (.str tag)))
+      | none => false
+
+#guard isTemporalClass (PlainTimeFn.ref .ctor) plainTimeProtoRef "Temporal.PlainTime"
+#guard isTemporalClass (DurationFn.ref .ctor) durationProtoRef "Temporal.Duration"
+
+#guard (Heap.initial.readObj (PlainTimeFn.ref .ctor)).bind (·.getOwnProperty "from")
+  == some (Property.method (.obj (PlainTimeFn.ref .«from»)))
+#guard (Heap.initial.readObj plainTimeProtoRef).bind (·.getOwnProperty "hour")
+  == some { slot := .accessor { getter := some (.obj (PlainTimeFn.ref .getHour)) },
+            enumerable := false, configurable := true }
+#guard (Heap.initial.readObj plainTimeProtoRef).bind (·.getOwnProperty "round")
+  == some (Property.method (.obj (PlainTimeFn.ref .«round»)))
+#guard (Heap.initial.readObj durationProtoRef).bind (·.getOwnProperty "blank")
+  == some { slot := .accessor { getter := some (.obj (DurationFn.ref .getBlank)) },
+            enumerable := false, configurable := true }
+#guard (Heap.initial.readObj durationProtoRef).bind (·.getOwnProperty "total")
+  == some (Property.method (.obj (DurationFn.ref .total)))
