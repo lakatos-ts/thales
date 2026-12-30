@@ -42,3 +42,88 @@ private def big (i : Int) : Expr := .bigintLit i
 #guard outcome [
     .varDecl .const [{ target := "o", init := some (.objectLit [.init (.name "1") (.strLit "one")]) }],
     .exprStmt (.index (.ident "o") (big 1))] == "one"
+
+/-! ## Arithmetic, shifts, and bitwise operators -/
+
+private def bin (op : BinaryOp) (a b : Int) : String := outcome (expr (.binary op (big a) (big b)))
+
+#guard bin .add 2 3 == "5n" && bin .sub 2 3 == "-1n" && bin .mul (2 ^ 40) (2 ^ 40) == s!"{(2 : Int) ^ 80}n"
+-- Division truncates toward zero and the remainder takes the dividend's sign.
+#guard bin .div 7 2 == "3n" && bin .div (-7) 2 == "-3n" && bin .rem (-7) 2 == "-1n"
+#guard bin .exponent 2 100 == "1267650600228229401496703205376n"
+#guard bin .div 1 0 == "uncaught: RangeError: Division by zero"
+#guard bin .rem 1 0 == "uncaught: RangeError: Division by zero"
+#guard bin .exponent 2 (-1) == "uncaught: RangeError: Exponent must be non-negative"
+#guard bin .shl 1 70 == "1180591620717411303424n" && bin .sar (-5) 1 == "-3n"
+#guard bin .shr 1 1
+  == "uncaught: TypeError: BigInts have no unsigned right shift, use >> instead"
+#guard bin .bitAnd (-6) 3 == "2n" && bin .bitOr (-6) 3 == "-5n" && bin .bitXor 5 (-1) == "-6n"
+
+#guard outcome (expr (.unary .neg (big 5))) == "-5n"
+#guard outcome (expr (.unary .bitNot (big 5))) == "-6n"
+#guard outcome (expr (.unary .not (big 0))) == "true"
+-- Unary `+` is ToNumber, which never converts a BigInt.
+#guard outcome (expr (.unary .plus (big 5)))
+  == "uncaught: TypeError: Cannot convert a BigInt value to a number"
+
+/-! ## A BigInt never mixes with a Number -/
+
+private def mixed : String :=
+  "uncaught: TypeError: Cannot mix BigInt and other types, use explicit conversions"
+
+#guard outcome (expr (.binary .add (big 1) (.numLit 1))) == mixed
+#guard outcome (expr (.binary .mul (.numLit 2) (big 1))) == mixed
+-- Whatever the Number came from: a String operand of `*` is its ToNumber.
+#guard outcome (expr (.binary .mul (big 1) (.strLit "2"))) == mixed
+#guard outcome (expr (.binary .sub (big 1) .nullLit)) == mixed
+-- `+` with a String is still concatenation.
+#guard outcome (expr (.binary .add (big 1) (.strLit "2"))) == "12"
+-- An object operand is converted first: its `valueOf` decides.
+#guard outcome (expr (.binary .add (big 1)
+    (.objectLit [.method .method (.name "valueOf") [] [.returnStmt (some (big 2))]]))) == "3n"
+
+/-! ## Relations and `==` compare mathematical values -/
+
+private def rel (op : BinaryOp) (l r : Expr) : String := outcome (expr (.binary op l r))
+
+#guard rel .lt (big 1) (big 2) == "true" && rel .ge (big 1) (big 2) == "false"
+#guard rel .lt (big 1) (.numLit 1.5) == "true" && rel .gt (.numLit 1.5) (big 1) == "true"
+#guard rel .le (big 2) (.numLit 2) == "true" && rel .ge (.numLit 2) (big 2) == "true"
+-- Exactly: 2^53 + 1 is greater than the double it would round to.
+#guard rel .gt (big (2 ^ 53 + 1)) (.numLit 9007199254740992) == "true"
+#guard rel .looseEq (big (2 ^ 53 + 1)) (.numLit 9007199254740992) == "false"
+#guard rel .looseEq (big (2 ^ 53)) (.numLit 9007199254740992) == "true"
+-- A NaN is unordered, so all four relations are false.
+#guard [BinaryOp.lt, .le, .gt, .ge].all fun op => rel op (big 1) (.ident "NaN") == "false"
+#guard rel .lt (big 1) (.ident "Infinity") == "true"
+-- Against a String the String is read as a BigInt; one that is not is unordered.
+#guard rel .lt (big 1) (.strLit "2") == "true" && rel .gt (.strLit "0x10") (big 15) == "true"
+#guard rel .lt (big 1) (.strLit "1.5") == "false" && rel .ge (big 1) (.strLit "1.5") == "false"
+#guard rel .looseEq (big 1) (.numLit 1) == "true" && rel .looseEq (.numLit 1) (big 1) == "true"
+#guard rel .looseEq (big 1) (.strLit "1") == "true" && rel .looseEq (.strLit " 1 ") (big 1) == "true"
+#guard rel .looseEq (big 1) (.strLit "1n") == "false"
+#guard rel .looseEq (big 1) (.boolLit true) == "true" && rel .looseEq (big 0) (.strLit "") == "true"
+#guard rel .looseEq (big 0) .nullLit == "false" && rel .looseNe (big 1) (big 2) == "true"
+#guard rel .strictEq (big 1) (.numLit 1) == "false"
+
+/-! ## `++`, `--`, and compound assignment -/
+
+private def letVar (name : String) (value : Expr) : Stmt :=
+  .varDecl .«let» [{ target := name, init := some value }]
+
+#guard outcome [letVar "x" (big 1), .exprStmt (.update .inc true (.ident "x"))] == "2n"
+-- The postfix form answers the old value, still a BigInt.
+#guard outcome [letVar "x" (big 1), .exprStmt (.update .dec false (.ident "x"))] == "1n"
+#guard outcome [letVar "x" (big 1), .exprStmt (.update .dec false (.ident "x")),
+    .exprStmt (.ident "x")] == "0n"
+#guard outcome [letVar "x" (big 2), .exprStmt (.compoundAssign .exponent (.ident "x") (big 10)),
+    .exprStmt (.ident "x")] == "1024n"
+#guard outcome [letVar "x" (big 2), .exprStmt (.compoundAssign .add (.ident "x") (.numLit 1))]
+  == mixed
+
+/-! ## ToNumber refuses a BigInt -/
+
+#guard outcome (expr (.call (.member (.ident "Math") "abs") [big 1]))
+  == "uncaught: TypeError: Cannot convert a BigInt value to a number"
+#guard outcome (expr (.call (.ident "isNaN") [big 1]))
+  == "uncaught: TypeError: Cannot convert a BigInt value to a number"

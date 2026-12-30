@@ -315,6 +315,11 @@ new refusal is written against a list rather than invented.
 | a time or a duration out of range                   | `RangeError`     | `Invalid time`, `Invalid duration`                            |
 | a string that is not the ISO 8601 form the operation reads | `RangeError` | `Invalid ISO 8601 string: {s}`                              |
 | a duration with years, months, or weeks where no `relativeTo` says how long they are | `RangeError` | `A duration with years, months, or weeks needs a relativeTo` |
+| a BigInt where a Number is wanted: unary `+`, ToNumber in a built-in | `TypeError` | `Cannot convert a BigInt value to a number`               |
+| an arithmetic, shift, or bitwise operator on a BigInt and a non-BigInt | `TypeError` | `Cannot mix BigInt and other types, use explicit conversions` |
+| `>>>` on two BigInts                                | `TypeError`      | `BigInts have no unsigned right shift, use >> instead`        |
+| a BigInt divided by, or its remainder by, `0n`      | `RangeError`     | `Division by zero`                                            |
+| a BigInt raised to a negative exponent              | `RangeError`     | `Exponent must be non-negative`                               |
 | a date property bag without a year, a day, or either spelling of the month | `TypeError` | `A required Temporal field is missing`             |
 | weeks, days, or a time added to a `Temporal.PlainYearMonth` | `RangeError` | `A year-month takes only years and months`                 |
 | a date that does not exist under `reject`, is outside the representable range, or whose month and month code disagree | `RangeError` | `Invalid date` |
@@ -352,6 +357,24 @@ the library's binary64, so `Infinity++` is `Infinity`. -/
 def UpdateOp.step : UpdateOp → Float → Float
   | .inc, x => x + 1.0
   | .dec, x => x - 1.0
+
+/-- ToNumeric on a primitive (7.1.3): a BigInt is itself and everything
+else is its ToNumber. One arm per constructor, so each reduces by its own
+equation. -/
+def toNumericPrim : JsVal → JsVal
+  | .bigint i => .bigint i
+  | .num x => .num x
+  | .str s => .num (Number.stringToNumber s.toStringLossy)
+  | .bool b => .num (if b then 1.0 else 0.0)
+  | .undef => .num floatNaN
+  | .null => .num 0.0
+
+/-- The step on a numeric: a BigInt by `1n`, a Number by `1`. The last
+arm is never reached from `toNumericPrim`'s answers. -/
+def UpdateOp.stepNumeric (op : UpdateOp) : JsVal → JsVal
+  | .bigint i => .bigint (match op with | .inc => i + 1 | .dec => i - 1)
+  | .num x => .num (op.step x)
+  | _ => .num floatNaN
 
 /-- ToNumber on primitives. Not `JsVal.toNumber`, whose wrong-tag throw
 is the prover refusing a coercion rather than JS performing one: here the
@@ -447,14 +470,17 @@ def looseEqNum (x : Float) : JsVal → Bool
   | .bool b => JsVal.strictEq (.num x) (.num (toNumberPrim (.bool b)))
   | .undef => false
   | .null => false
-  | .bigint _ => false
+  -- Step 13: the same mathematical value, compared exactly.
+  | .bigint i => BigInt.equalsNumber i x
 
 /-- IsLooselyEqual (7.2.13) on two primitives, where it is total and runs
 no user code. `null` and `undefined` equal each other and nothing else; a
 Boolean on either side is replaced by its ToNumber and the comparison
 starts again, which lands in `looseEqNum`; a Number and a String compare
-as numbers; and what is left is two operands of one type, which is `===`.
-BigInt is not a value of the model, so its rows fall to `===` too. -/
+as numbers; a BigInt and a String compare as BigInts when the String is
+one (StringToBigInt) and are unequal when it is not; and what is left is
+two operands of one type, which is `===`. A BigInt against a Number is
+`looseEqNum`'s last row. -/
 def looseEqPrim : JsVal → JsVal → Bool
   | .undef, .null => true
   | .null, .undef => true
@@ -462,6 +488,8 @@ def looseEqPrim : JsVal → JsVal → Bool
   | l, .bool b => looseEqNum (toNumberPrim (.bool b)) l
   | .num x, r => looseEqNum x r
   | l, .num y => looseEqNum y l
+  | .bigint a, .str s => (BigInt.ofString? s.toStringLossy).elim false (a == ·)
+  | .str s, .bigint b => (BigInt.ofString? s.toStringLossy).elim false (· == b)
   | l, r => JsVal.strictEq l r
 
 /-- IsLooselyEqual on two values neither of which is an object: the
@@ -858,6 +886,90 @@ def applyBinary : BinaryOp → JsVal → JsVal → Value
   -- instance of anything, and no primitive has a property.
   | .instanceof, _, _ => .prim (.bool false)
   | .«in», _, _ => .prim (.bool false)
+
+/-! ## BigInt operands
+
+`applyUnary` and `applyBinary` above are the Number and String rows and
+are total. A BigInt operand can make an operator *refuse* — mixing it with
+a Number, dividing by `0n`, a negative exponent, `>>>`, unary `+` — so its
+rows are a second table that answers an `Except`, which `applyCoercing`
+and the unary arm of `evalExpr` consult first whenever an operand is a
+BigInt. Nothing about a program with no BigInt in it changes. -/
+
+/-- An operator's refusal: the error and its message. -/
+abbrev Refusal := ErrorKind × String
+
+/-- Whether a primitive is a BigInt. -/
+def isBigIntPrim : JsVal → Bool
+  | .bigint _ => true
+  | _ => false
+
+/-- IsLessThan (7.2.12) with a BigInt on at least one side; `none` is
+its `undefined`. Against a String the String is read as a BigInt, and one
+that is not is unordered; against anything else the other side is its
+ToNumber and the two compare as mathematical values, a NaN unordered. -/
+def bigintLessThan? : JsVal → JsVal → Option Bool
+  | .bigint a, .bigint b => some (decide (a < b))
+  | .bigint a, .str s => (BigInt.ofString? s.toStringLossy).map fun b => decide (a < b)
+  | .str s, .bigint b => (BigInt.ofString? s.toStringLossy).map fun a => decide (a < b)
+  | .bigint a, r => (BigInt.compareNumber? a (toNumberPrim r)).map (· == .lt)
+  | l, .bigint b => (BigInt.compareNumber? b (toNumberPrim l)).map (· == .gt)
+  | _, _ => none
+
+/-- An arithmetic, shift, or bitwise operator on two BigInts (6.1.6.2).
+The other operators never reach here. -/
+def bigintArith (op : BinaryOp) (a b : Int) : Except Refusal Value :=
+  let ok (i : Int) : Except Refusal Value := .ok (.prim (.bigint i))
+  match op with
+  | .add => ok (a + b)
+  | .sub => ok (a - b)
+  | .mul => ok (a * b)
+  | .div => (BigInt.divide? a b).elim (.error (.rangeError, "Division by zero")) ok
+  | .rem => (BigInt.remainder? a b).elim (.error (.rangeError, "Division by zero")) ok
+  | .exponent =>
+    (BigInt.exponentiate? a b).elim (.error (.rangeError, "Exponent must be non-negative")) ok
+  | .shl => ok (BigInt.leftShift a b)
+  | .sar => ok (BigInt.signedRightShift a b)
+  | .shr => .error (.typeError, "BigInts have no unsigned right shift, use >> instead")
+  | .bitAnd => ok (BigInt.bitwiseAnd a b)
+  | .bitOr => ok (BigInt.bitwiseOr a b)
+  | .bitXor => ok (BigInt.bitwiseXor a b)
+  | _ => .ok (.prim .undef)
+
+/-- A coercing operator with a BigInt on at least one side. The four
+relations never refuse. `+` is still concatenation when either side is a
+String. Every other operator is ToNumeric on both sides, after which two
+BigInts are `bigintArith` and a BigInt with a Number is the `TypeError`
+(13.15.3 step 7) — whatever the Number came from, so `1n * "2"` refuses
+too. -/
+def bigintBinary (op : BinaryOp) (l r : JsVal) : Except Refusal Value :=
+  let arith : Except Refusal Value :=
+    match l, r with
+    | .bigint a, .bigint b => bigintArith op a b
+    | _, _ => .error (.typeError, "Cannot mix BigInt and other types, use explicit conversions")
+  match op with
+  | .lt => .ok (.prim (.bool (bigintLessThan? l r == some true)))
+  | .gt => .ok (.prim (.bool (bigintLessThan? r l == some true)))
+  | .le => .ok (.prim (.bool (bigintLessThan? r l == some false)))
+  | .ge => .ok (.prim (.bool (bigintLessThan? l r == some false)))
+  | .add => if isStrPrim l || isStrPrim r then .ok (applyBinary .add l r) else arith
+  | .strictEq | .strictNe | .looseEq | .looseNe | .instanceof | .«in» =>
+    .ok (applyBinary op l r)
+  | _ => arith
+
+/-- A coercing prefix operator on a BigInt: `-` and `~` are BigInt's own,
+and unary `+` is ToNumber, which a BigInt refuses. -/
+def bigintUnary (op : UnaryOp) (i : Int) : Except Refusal Value :=
+  match op with
+  | .neg => .ok (.prim (.bigint (-i)))
+  | .bitNot => .ok (.prim (.bigint (BigInt.bitwiseNot i)))
+  | .plus => .error (.typeError, "Cannot convert a BigInt value to a number")
+  | _ => .ok (applyUnary op (.bigint i))
+
+/-- A refusal raised, or the answer. -/
+def liftRefusal : Except Refusal Value → EvalM Value
+  | .ok v => pure v
+  | .error (kind, message) => throwJsError kind message
 
 /-- Whether a value is `undefined` or `null`, the two an object is never
 loosely equal to and is not converted to find out. -/
@@ -2116,6 +2228,7 @@ def evalExpr (env : Env) : Expr → EvalM Value
     | _ => do
       let v ← evalExpr env operand
       match ← toPrimitive .number v with
+      | .prim (.bigint i) => liftRefusal (bigintUnary op i)
       | .prim p => pure (applyUnary op p)
       | other => throwJsError .typeError (symbolOperandRefusal .sub other)
   | .binary op left right => do
@@ -2435,49 +2548,49 @@ def evalExpr (env : Env) : Expr → EvalM Value
     -- 13.4.2–13.4.5: read the reference (a computed target's base is
     -- refused before its key is converted, as compound assignment's is),
     -- ToNumeric it, step it, write it
-    -- back, and answer the new number for the prefix form and the old one
-    -- for the postfix form. BigInt is outside the slice, so ToNumeric is
-    -- ToNumber and the arithmetic is the library's binary64.
+    -- back, and answer the new numeric for the prefix form and the old one
+    -- for the postfix form. A BigInt steps by `1n` and a Number by the
+    -- library's binary64 `1`.
     match target with
     | .ident name => do
-      let old ← toNumberValue (← evalExpr env (.ident name))
-      let stepped := op.step old
-      putIdent env name (.prim (.num stepped))
-      pure (.prim (.num (if isPrefix then stepped else old)))
+      let old ← toNumericValue (← evalExpr env (.ident name))
+      let stepped := op.stepNumeric old
+      putIdent env name (.prim stepped)
+      pure (.prim (if isPrefix then stepped else old))
     | .member object name => do
       let base ← evalExpr env object
-      let old ← toNumberValue (← getProp base name)
-      let stepped := op.step old
-      setProp base name (.prim (.num stepped))
-      pure (.prim (.num (if isPrefix then stepped else old)))
+      let old ← toNumericValue (← getProp base name)
+      let stepped := op.stepNumeric old
+      setProp base name (.prim stepped)
+      pure (.prim (if isPrefix then stepped else old))
     | .index object key => do
       let base ← evalExpr env object
       let kv ← evalExpr env key
       requireReadableBase base
       let k ← toPropertyKey kv
-      let old ← toNumberValue (← getProp base k)
-      let stepped := op.step old
-      setProp base k (.prim (.num stepped))
-      pure (.prim (.num (if isPrefix then stepped else old)))
+      let old ← toNumericValue (← getProp base k)
+      let stepped := op.stepNumeric old
+      setProp base k (.prim stepped)
+      pure (.prim (if isPrefix then stepped else old))
     | .privateMember object name => do
       let base ← evalExpr env object
-      let old ← toNumberValue (← readPrivate env base name)
-      let stepped := op.step old
-      writePrivate env base name (.prim (.num stepped))
-      pure (.prim (.num (if isPrefix then stepped else old)))
+      let old ← toNumericValue (← readPrivate env base name)
+      let stepped := op.stepNumeric old
+      writePrivate env base name (.prim stepped)
+      pure (.prim (if isPrefix then stepped else old))
     | .superMember name => do
       let (parent, receiver) ← superBase env
-      let old ← toNumberValue (← superRead parent receiver name)
-      let stepped := op.step old
-      superWrite parent receiver name (.prim (.num stepped))
-      pure (.prim (.num (if isPrefix then stepped else old)))
+      let old ← toNumericValue (← superRead parent receiver name)
+      let stepped := op.stepNumeric old
+      superWrite parent receiver name (.prim stepped)
+      pure (.prim (if isPrefix then stepped else old))
     | .superIndex key => do
       let (parent, receiver, kv) ← superRef env key
       let k ← toPropertyKey kv
-      let old ← toNumberValue (← superRead parent receiver k)
-      let stepped := op.step old
-      superWrite parent receiver k (.prim (.num stepped))
-      pure (.prim (.num (if isPrefix then stepped else old)))
+      let old ← toNumericValue (← superRead parent receiver k)
+      let stepped := op.stepNumeric old
+      superWrite parent receiver k (.prim stepped)
+      pure (.prim (if isPrefix then stepped else old))
   partial_fixpoint
 
 /-- SuperCall (13.3.7.1). The parent is the *active function object's*
@@ -2533,7 +2646,10 @@ before the right is touched. ToNumber on a primitive fails only on a
 symbol, so that is the one check that has to sit between the two
 ToPrimitives: a symbol on the left is refused before the right operand's
 `valueOf` runs. `+` and the relations run ToPrimitive on both operands
-first and only then convert either. -/
+first and only then convert either.
+
+A BigInt on either side sends the two primitives to `bigintBinary`, whose
+answer may be a refusal; with none, the table is `applyBinary`. -/
 def applyCoercing (op : BinaryOp) (l r : Value) : EvalM Value := do
   let hint := match op with | .add => PrimHint.«default» | _ => PrimHint.number
   let lp ← toPrimitive hint l
@@ -2542,7 +2658,9 @@ def applyCoercing (op : BinaryOp) (l r : Value) : EvalM Value := do
       throwJsError .typeError "Cannot convert a Symbol value to a number"
   let rp ← toPrimitive hint r
   match lp, rp with
-  | .prim a, .prim b => pure (applyBinary op a b)
+  | .prim a, .prim b =>
+    if isBigIntPrim a || isBigIntPrim b then liftRefusal (bigintBinary op a b)
+    else pure (applyBinary op a b)
   | .sym _, _ => throwJsError .typeError (symbolOperandRefusal op rp)
   | _, .sym _ => throwJsError .typeError (symbolOperandRefusal op lp)
   -- ToPrimitive never answers an object, so the last two arms cannot be
@@ -3561,10 +3679,23 @@ def callBound (b : BoundFunction) (args : List Value) : EvalM Value :=
 /-- ToNumber on values: ToPrimitive with the number hint, then ToNumber
 on the primitive. The twin of `toStringValue`, and what every coercing
 built-in argument goes through. A symbol is 7.1.4 step 1's
-`TypeError`. -/
+`TypeError`, and a BigInt step 2's: ToNumber never converts one, which is
+what makes `Math.abs(1n)` and `+1n` throw. -/
 def toNumberValue (v : Value) : EvalM Float := do
   match ← toPrimitive .number v with
-  | .prim p => pure (toNumberPrim p)
+  | .prim p =>
+    if isBigIntPrim p then throwJsError .typeError "Cannot convert a BigInt value to a number"
+    else pure (toNumberPrim p)
+  | .sym _ => throwJsError .typeError "Cannot convert a Symbol value to a number"
+  | .obj _ => throwJsError .typeError "Cannot convert object to primitive value"
+  partial_fixpoint
+
+/-- ToNumeric on values (7.1.3): ToPrimitive with the number hint, and
+then a BigInt is itself and anything else its ToNumber. `++` and `--`
+are what ask. -/
+def toNumericValue (v : Value) : EvalM JsVal := do
+  match ← toPrimitive .number v with
+  | .prim p => pure (toNumericPrim p)
   | .sym _ => throwJsError .typeError "Cannot convert a Symbol value to a number"
   | .obj _ => throwJsError .typeError "Cannot convert object to primitive value"
   partial_fixpoint
