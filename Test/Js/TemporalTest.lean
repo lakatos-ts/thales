@@ -295,3 +295,49 @@ private def atTime (y m d : Int) (time : IsoTime := {}) : IsoDateTime := { date 
 -- window starts a month in rather than at the origin.
 #guard differencePlainDateTimeWithRounding (atTime 2012 1 1) (atTime 2012 2 1) .month 1 .week .ceil
   == some { date := { months := 1 } }
+
+/-! ## Date-times, year-months, and month-days -/
+
+-- Rounding a time up past midnight moves the date.
+#guard roundIsoDateTime (atTime 2020 12 31 { hour := 23, minute := 59 }) 1 .hour .halfExpand
+  == atTime 2021 1 1
+#guard roundIsoDateTime (atTime 2020 1 31 { hour := 11, minute := 59 }) 1 .day .halfExpand
+  == atTime 2020 1 31
+-- The time is added first; the day it carries is added with the date part.
+#guard addDurationToDateTime (atTime 2020 1 31 { hour := 13 }) { months := 1, days := 1, hours := 12 }
+  .constrain == some (atTime 2020 3 2 { hour := 1 })
+#guard addDurationToDateTime (atTime 2020 1 31) { months := 1 } .reject == none
+#guard addDurationToDateTime (atTime 275760 9 13) { days := 1 } .constrain == none
+
+private def sameDateTime (a b : Except FieldError IsoDateTime) : Bool :=
+  match a, b with
+  | .ok x, .ok y => x == y
+  | .error x, .error y => x == y
+  | _, _ => false
+
+#guard sameDateTime
+  (interpretDateTimeFields { year := some 2020, month := some 2, day := some 30 } { hour := 25 }
+    .constrain) (.ok (atTime 2020 2 29 { hour := 23 }))
+#guard sameDateTime
+  (interpretDateTimeFields { year := some 2020, month := some 2, day := some 29 } { hour := 25 }
+    .reject) (.error .range)
+#guard sameDateTime (interpretDateTimeFields { year := some 2020, day := some 1 } {} .constrain)
+  (.error .type)
+
+-- A year-month is added to from its first day, and takes no weeks or days.
+#guard addDurationToYearMonth (ymd 2020 2 1) { months := 11 } .constrain == some (ymd 2021 1 1)
+#guard addDurationToYearMonth (ymd 2020 2 1) { years := -1 } .constrain == some (ymd 2019 2 1)
+#guard addDurationToYearMonth (ymd 2020 2 1) { days := 1 } .constrain == none
+#guard addDurationToYearMonth (ymd 2020 2 1) { hours := 24 } .constrain == none
+
+#guard differenceYearMonth (ymd 2020 2 1) (ymd 2021 5 1) .year 1 .month .trunc
+  == some { date := { years := 1, months := 3 } }
+#guard differenceYearMonth (ymd 2020 2 1) (ymd 2021 5 1) .month 1 .month .trunc
+  == some { date := { months := 15 } }
+#guard differenceYearMonth (ymd 2020 2 1) (ymd 2021 5 1) .year 1 .year .halfExpand
+  == some { date := { years := 1 } }
+#guard differenceYearMonth (ymd 2020 2 1) (ymd 2021 9 1) .year 1 .year .halfExpand
+  == some { date := { years := 2 } }
+-- The reference day plays no part.
+#guard differenceYearMonth (ymd 2020 2 20) (ymd 2020 3 5) .year 1 .month .trunc
+  == some { date := { months := 1 } }

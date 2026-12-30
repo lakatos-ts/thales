@@ -301,6 +301,9 @@ attribute [tarski_eval]
   temporalRef temporalCellRef plainTimeProtoRef durationProtoRef
   PlainTimeFn.ref PlainTimeFn.all DurationFn.ref DurationFn.all TemporalFn.ref
   plainDateProtoRef PlainDateFn.ref PlainDateFn.all
+  plainDateTimeProtoRef PlainDateTimeFn.ref PlainDateTimeFn.all
+  plainYearMonthProtoRef PlainYearMonthFn.ref PlainYearMonthFn.all
+  plainMonthDayProtoRef PlainMonthDayFn.ref PlainMonthDayFn.all
   arrayKeysRef arrayValuesRef arrayEntriesRef objectFromEntriesRef objectGroupByRef
   stringIteratorProtoRef stringIteratorNextRef stringProtoIteratorRef
   symbolCellRef jsonCellRef aggregateErrorCellRef wellKnownSymbolCellBase

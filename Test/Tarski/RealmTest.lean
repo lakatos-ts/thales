@@ -16,7 +16,7 @@ open Tarski
 /-! ## The shape -/
 
 #guard Heap.initial.cells.size == 42
-#guard Heap.initial.objects.size == 311
+#guard Heap.initial.objects.size == 391
 
 /-! ## Each kind's prototype
 
@@ -1224,6 +1224,12 @@ has a getter and no setter. -/
       && o.getOwnProperty "PlainTime" == some (Property.method (.obj (PlainTimeFn.ref .ctor)))
       && o.getOwnProperty "Duration" == some (Property.method (.obj (DurationFn.ref .ctor)))
       && o.getOwnProperty "PlainDate" == some (Property.method (.obj (PlainDateFn.ref .ctor)))
+      && o.getOwnProperty "PlainDateTime"
+        == some (Property.method (.obj (PlainDateTimeFn.ref .ctor)))
+      && o.getOwnProperty "PlainYearMonth"
+        == some (Property.method (.obj (PlainYearMonthFn.ref .ctor)))
+      && o.getOwnProperty "PlainMonthDay"
+        == some (Property.method (.obj (PlainMonthDayFn.ref .ctor)))
       && o.getOwnProperty WellKnownSymbol.toStringTag.key
         == some (Property.attribute (.prim (.str "Temporal")))
   | none => false
@@ -1234,6 +1240,12 @@ has a getter and no setter. -/
 #guard (DurationFn.all.drop 1).map DurationFn.ref == (List.range 25).map (· + 251)
 #guard PlainDateFn.ref .ctor == 276 && plainDateProtoRef == 277
 #guard (PlainDateFn.all.drop 1).map PlainDateFn.ref == (List.range 33).map (· + 278)
+#guard PlainDateTimeFn.ref .ctor == 311 && plainDateTimeProtoRef == 312
+#guard (PlainDateTimeFn.all.drop 1).map PlainDateTimeFn.ref == (List.range 40).map (· + 313)
+#guard PlainYearMonthFn.ref .ctor == 353 && plainYearMonthProtoRef == 354
+#guard (PlainYearMonthFn.all.drop 1).map PlainYearMonthFn.ref == (List.range 23).map (· + 355)
+#guard PlainMonthDayFn.ref .ctor == 378 && plainMonthDayProtoRef == 379
+#guard (PlainMonthDayFn.all.drop 1).map PlainMonthDayFn.ref == (List.range 11).map (· + 380)
 
 /-- Whether the object at a member's reference is that member's function,
 with its name and length. -/
@@ -1251,6 +1263,9 @@ private def isTemporalMember (f : TemporalFn) (name : String) (length : Nat) : B
 #guard PlainTimeFn.all.all fun f => isTemporalMember (.plainTime f) f.name f.length
 #guard DurationFn.all.all fun f => isTemporalMember (.duration f) f.name f.length
 #guard PlainDateFn.all.all fun f => isTemporalMember (.plainDate f) f.name f.length
+#guard PlainDateTimeFn.all.all fun f => isTemporalMember (.plainDateTime f) f.name f.length
+#guard PlainYearMonthFn.all.all fun f => isTemporalMember (.plainYearMonth f) f.name f.length
+#guard PlainMonthDayFn.all.all fun f => isTemporalMember (.plainMonthDay f) f.name f.length
 
 /-- Whether a class's constructor and prototype point at each other, and
 the prototype is tagged and ordinary. -/
@@ -1269,6 +1284,14 @@ private def isTemporalClass (ctor proto : Ref) (tag : String) : Bool :=
 #guard isTemporalClass (PlainTimeFn.ref .ctor) plainTimeProtoRef "Temporal.PlainTime"
 #guard isTemporalClass (DurationFn.ref .ctor) durationProtoRef "Temporal.Duration"
 #guard isTemporalClass (PlainDateFn.ref .ctor) plainDateProtoRef "Temporal.PlainDate"
+#guard isTemporalClass (PlainDateTimeFn.ref .ctor) plainDateTimeProtoRef "Temporal.PlainDateTime"
+#guard isTemporalClass (PlainYearMonthFn.ref .ctor) plainYearMonthProtoRef
+  "Temporal.PlainYearMonth"
+#guard isTemporalClass (PlainMonthDayFn.ref .ctor) plainMonthDayProtoRef "Temporal.PlainMonthDay"
+-- A month-day has a month code and a day, and no `month`.
+#guard ((Heap.initial.readObj plainMonthDayProtoRef).bind (·.getOwnProperty "month")).isNone
+#guard (Heap.initial.readObj plainMonthDayProtoRef).bind (·.getOwnProperty "toPlainDate")
+  == some (Property.method (.obj (PlainMonthDayFn.ref .toPlainDate)))
 #guard (Heap.initial.readObj (PlainDateFn.ref .ctor)).bind (·.getOwnProperty "length")
   == some (Property.attribute (Value.ofNat 3))
 #guard (Heap.initial.readObj plainDateProtoRef).bind (·.getOwnProperty "monthCode")

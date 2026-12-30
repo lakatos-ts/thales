@@ -175,3 +175,6 @@ test/built-ins/Iterator
 test/built-ins/Temporal/PlainTime
 test/built-ins/Temporal/Duration
 test/built-ins/Temporal/PlainDate
+test/built-ins/Temporal/PlainDateTime
+test/built-ins/Temporal/PlainYearMonth
+test/built-ins/Temporal/PlainMonthDay
