@@ -216,10 +216,10 @@ private def twoSymbols : Obj :=
                                  { id := 1, description := some "y" }]
 #guard twoSymbols.enumerableKeys == ["0", "1", "b"]
 
-/-! ## The thirteen well-known symbols -/
+/-! ## The fourteen well-known symbols -/
 
-#guard WellKnownSymbol.all.length == 13
-#guard (WellKnownSymbol.all.map (·.id)).eraseDups.length == 13
+#guard WellKnownSymbol.all.length == 14
+#guard (WellKnownSymbol.all.map (·.id)).eraseDups.length == 14
 #guard WellKnownSymbol.iterator.description == "Symbol.iterator"
 
 #guard WellKnownSymbol.all.all fun w =>

@@ -83,8 +83,9 @@ the literal against the constants so the two cannot drift apart.
 | 220–221   | `Iterator.prototype.includes`, `join`, two proposals       |
 | 222–223   | `Iterator.prototype.chunks`, `windows`, two more           |
 | 224–225   | `Iterator.zip`, `Iterator.zipKeyed`                        |
+| 226       | `Iterator.prototype[@@dispose]`                           |
 
-Two hundred and twenty-six objects, then, and forty cells. The
+Two hundred and twenty-seven objects, then, and forty-one cells. The
 first twenty-four global bindings are cells 0–23: the seven `Error`
 constructors, then `Object`, `Array`, `String`, `print`, `$262`,
 `Number`, `Boolean`, `Math`, `NaN`, `Infinity`, `parseFloat`,
@@ -96,7 +97,8 @@ identity is a cell here exactly as a `Symbol()` call's is. They are
 immutable and empty and are never read. Cells 37–38 are the global
 `isNaN` and `isFinite`, after the symbols because cells, like
 references, are only ever appended, and cell 39 is `Iterator` for the
-same reason.
+same reason. Cell 40 is a fourteenth symbol identity, `Symbol.dispose`'s,
+apart from the other thirteen because it came after them.
 
 `Symbol` is the third primitive (`Tarski/Value.lean`), and the thirteen
 well-known symbols are *values* here: `@@toPrimitive`, `@@toStringTag`,
@@ -580,12 +582,13 @@ def stringProtoIteratorRef : Ref := 155
 thirteen run from here to 36, in 6.1.5.1's table order. -/
 def wellKnownSymbolCellBase : CellRef := 24
 
-/-- The thirteen well-known symbols (6.1.5.1), in the table's order.
-They are *values* in this slice: `@@toPrimitive`, `@@toStringTag`, and
-`@@hasInstance` have their semantics in the evaluator, and the rest wait
-for the protocols that read them. `Symbol.dispose` and
-`Symbol.asyncDispose` are absent with the rest of explicit resource
-management. -/
+/-- The well-known symbols (6.1.5.1): thirteen in the table's order, and
+then `Symbol.dispose`, appended. They are *values* in this slice:
+`@@toPrimitive`, `@@toStringTag`, and `@@hasInstance` have their
+semantics in the evaluator, and the rest wait for the protocols that
+read them. `Symbol.dispose` is here for `Iterator.prototype[@@dispose]`
+alone: `using` and the rest of explicit resource management are not
+modeled, and `Symbol.asyncDispose` is absent with them. -/
 inductive WellKnownSymbol where
   | asyncIterator
   | hasInstance
@@ -600,6 +603,7 @@ inductive WellKnownSymbol where
   | toPrimitive
   | toStringTag
   | unscopables
+  | dispose
 deriving Repr, DecidableEq, Inhabited
 
 /-- The symbol's spelling as a property of `Symbol`. -/
@@ -617,6 +621,7 @@ def WellKnownSymbol.name : WellKnownSymbol → String
   | .toPrimitive => "toPrimitive"
   | .toStringTag => "toStringTag"
   | .unscopables => "unscopables"
+  | .dispose => "dispose"
 
 /-- Its `[[Description]]`, which is its name with `Symbol.` in front. -/
 def WellKnownSymbol.description (w : WellKnownSymbol) : String :=
@@ -638,6 +643,7 @@ def WellKnownSymbol.id : WellKnownSymbol → SymbolId
   | .toPrimitive => 34
   | .toStringTag => 35
   | .unscopables => 36
+  | .dispose => 40
 
 /-- The symbol itself. -/
 def WellKnownSymbol.symbol (w : WellKnownSymbol) : Symbol :=
@@ -647,10 +653,11 @@ def WellKnownSymbol.symbol (w : WellKnownSymbol) : Symbol :=
 def WellKnownSymbol.key (w : WellKnownSymbol) : Key :=
   .sym w.symbol
 
-/-- Every well-known symbol, in the table's order. -/
+/-- Every well-known symbol: the table's order, then `dispose`. -/
 def WellKnownSymbol.all : List WellKnownSymbol :=
   [ .asyncIterator, .hasInstance, .isConcatSpreadable, .iterator, .«match», .matchAll,
-    .replace, .search, .species, .split, .toPrimitive, .toStringTag, .unscopables ]
+    .replace, .search, .species, .split, .toPrimitive, .toStringTag, .unscopables,
+    .dispose ]
 /-- `Array.from`. -/
 def arrayFromRef : Ref := 156
 
@@ -1022,6 +1029,9 @@ def iteratorZipRef : Ref := 224
 /-- `Iterator.zipKeyed` (27.1.3). -/
 def iteratorZipKeyedRef : Ref := 225
 
+/-- `Iterator.prototype[@@dispose]` (27.1.4.14). -/
+def iteratorProtoDisposeRef : Ref := 226
+
 /-- The cell `Iterator` is bound in, after the global predicates'
 because cells are only ever appended. -/
 def iteratorCellRef : CellRef := 39
@@ -1114,7 +1124,9 @@ def Heap.initial : Heap where
        { mutable := true, value := some (.obj 186) }, -- isNaN
        { mutable := true, value := some (.obj 187) }, -- isFinite
        -- 39: `Iterator`, appended.
-       { mutable := true, value := some (.obj 198) } ] -- Iterator
+       { mutable := true, value := some (.obj 198) }, -- Iterator
+       -- 40: the fourteenth well-known symbol's identity, appended.
+       { mutable := false, value := none } ]          -- Symbol.dispose
   objects :=
     #[ -- 0: Error.prototype. `toString` is on it because the binary's
        -- uncaught-error report runs that algorithm anyway. It is an
@@ -1565,7 +1577,7 @@ def Heap.initial : Heap where
              (WellKnownSymbol.toPrimitive.key, Property.attribute (.obj 99)),
              (WellKnownSymbol.toStringTag.key,
                Property.attribute (.prim (.str "Symbol"))) ] },
-       -- 93: Symbol. Its thirteen well-known members have no attribute
+       -- 93: Symbol. Its fourteen well-known members have no attribute
        -- at all (20.4.2), so `Symbol.iterator = 1` is the strict-mode
        -- refusal an assignment to `Math.PI` is.
        Obj.builtinWith .symbolCtor "Symbol" 0
@@ -1585,7 +1597,8 @@ def Heap.initial : Heap where
            ("split", Property.constant (.sym WellKnownSymbol.split.symbol)),
            ("toPrimitive", Property.constant (.sym WellKnownSymbol.toPrimitive.symbol)),
            ("toStringTag", Property.constant (.sym WellKnownSymbol.toStringTag.symbol)),
-           ("unscopables", Property.constant (.sym WellKnownSymbol.unscopables.symbol)) ],
+           ("unscopables", Property.constant (.sym WellKnownSymbol.unscopables.symbol)),
+           ("dispose", Property.constant (.sym WellKnownSymbol.dispose.symbol)) ],
        -- 94: Symbol.for
        Obj.builtin .symbolFor "for" 1,
        -- 95: Symbol.keyFor
@@ -1774,7 +1787,8 @@ def Heap.initial : Heap where
              ("includes", Property.method (.obj 220)),
              ("join", Property.method (.obj 221)),
              ("chunks", Property.method (.obj 222)),
-             ("windows", Property.method (.obj 223)) ] },
+             ("windows", Property.method (.obj 223)),
+             (WellKnownSymbol.dispose.key, Property.method (.obj 226)) ] },
        -- 145: %IteratorPrototype%[@@iterator], which answers its own
        -- receiver.
        Obj.builtin .iteratorProtoIterator "[Symbol.iterator]" 0,
@@ -1968,6 +1982,8 @@ def Heap.initial : Heap where
        -- 224: Iterator.zip
        Obj.builtin .iteratorZip "zip" 1,
        -- 225: Iterator.zipKeyed
-       Obj.builtin .iteratorZipKeyed "zipKeyed" 1 ]
+       Obj.builtin .iteratorZipKeyed "zipKeyed" 1,
+       -- 226: Iterator.prototype[@@dispose]
+       Obj.builtin .iteratorProtoDispose "[Symbol.dispose]" 0 ]
 
 end Tarski
