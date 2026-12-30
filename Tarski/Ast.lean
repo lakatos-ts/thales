@@ -5,8 +5,9 @@ import Js.String.Basic
 Every constructor names the ESTree node it decodes from, so this file,
 `Tarski/Decode.lean`, and `lemma/schemas/tarski-estree.schema.json` can be read
 against one another. A node kind outside this file is not a runtime
-error: `Decode` refuses it as `unsupported`, and that is the only place
-the word appears.
+error: `Decode` refuses it as `unsupported`. The one exception is
+`Expr.unsupported`, a literal with no value in the model, whose refusal
+waits until the run needs its value.
 
 Strict mode only. A parameter is a `Param`: a target, an optional
 default, and a `rest` flag. The target is a `Pattern` — an
@@ -392,6 +393,15 @@ inductive Expr where
   length 3 and no `1` key. Outside an array literal it is the same
   `SyntaxError` `spread` is. -/
   | hole
+  /-- A literal the evaluator has no value for — the bridge's
+  `Unsupported` placeholder for a `RegularExpressionLiteral` or a
+  `BigIntLiteral`, carrying that kind. The decoder lets it through in
+  expression position. Evaluating a BigInt literal ends the run with
+  `Completion.unsupported`; a regular expression evaluates to an opaque
+  object (`ObjKind.opaque`) and it is the first read or write of one of
+  its properties that ends the run. Either way a program that only
+  *mentions* one still runs. -/
+  | unsupported (kind : String)
 
 /-- ESTree `Property.key`. A `name` is what an `Identifier` key, a string
 `Literal` key, and a shorthand's own name all decode to; a `computed` key

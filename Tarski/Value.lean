@@ -909,6 +909,12 @@ inductive ObjKind where
   | stringIterator (iterated : Option Js.JsString) (index : Nat)
   | iteratorWrap (iterated : IteratorRecord)
   | iteratorHelper (phase : HelperPhase) (state : HelperState)
+  /-- What a literal with no model evaluates to when it can still be
+  named, stored, and passed without one: a regular expression. `kind` is
+  the node kind it stood for. Reading or writing a property of it ends
+  the run with `Completion.unsupported`, so the object is harmless until
+  something asks it to be a regular expression. -/
+  | opaque (kind : String)
 deriving Repr, DecidableEq, Inhabited
 
 /-- An accessor property's two functions. Named `getter` and `setter`
@@ -1052,6 +1058,11 @@ inductive Completion where
   | «return» (value : Value)
   | «break» (label : Option String) (value : Option Value)
   | «continue» (label : Option String) (value : Option Value)
+  /-- Not a completion of the specification's: the run reached an
+  `Expr.unsupported`, and `kind` is what it stood for. No `catch` takes
+  it and no loop or label owns it, so it leaves the script, and the
+  binary reports the run as unsupported. -/
+  | unsupported (kind : String)
 deriving Repr, DecidableEq, Inhabited
 
 /-- The heap with no realm in it: no intrinsics, no global bindings.

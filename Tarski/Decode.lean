@@ -9,6 +9,14 @@ Strict in both directions: a node kind outside the slice is
 things to a caller — the first says "tarski does not evaluate this
 program yet", the second says "whatever produced this JSON is broken".
 
+Two `unsupported` kinds are **deferred** rather than refused
+(`deferredKinds`): a regular expression literal and a BigInt literal in
+expression position decode to `Expr.unsupported`, and the run is
+unsupported only if it evaluates a BigInt literal or reads or writes a
+property of a regular expression (which evaluates to an opaque object). test262's `temporalHelpers.js`
+spells both in helpers most of its tests never call, and refusing the
+document would refuse every one of them.
+
 `Lean.Data.Json` is imported here and nowhere else in the evaluator, so
 `Tarski.Eval`'s import footprint stays `Js` plus its own AST.
 
@@ -76,6 +84,12 @@ number: GetTemplateObject caches a template object per Parse Node, and
 the decoder is the pass that walks the document in order, so it is what
 numbers them. Nothing else reads or writes it. -/
 abbrev DecodeM := StateT Nat (Except DecodeError)
+
+/-- The `Unsupported` kinds that decode, in expression position, to an
+`Expr.unsupported` instead of refusing the document. Each is a literal:
+it binds nothing, hoists nothing, and has no early errors this decoder
+would have to check, so the only thing the evaluator lacks is its value. -/
+def deferredKinds : List String := ["RegularExpressionLiteral", "BigIntLiteral"]
 
 private def bad {α : Type} (msg : String) : DecodeM α :=
   throw (.malformed msg)
@@ -491,7 +505,9 @@ partial def decodeExpr (j : Json) : DecodeM Expr := do
   -- decoder's three list readers take it, and the schema puts it nowhere
   -- else.
   | "SpreadElement" => bad "SpreadElement outside a list"
-  | "Unsupported" => throw (.unsupported (← strField j "kind"))
+  | "Unsupported" =>
+    let kind ← strField j "kind"
+    if deferredKinds.contains kind then pure (.unsupported kind) else throw (.unsupported kind)
   | other => throw (.unsupported other)
 
 /-- An argument list, a `SpreadElement` in place. -/
