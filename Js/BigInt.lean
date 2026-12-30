@@ -98,15 +98,22 @@ def bitwiseXor (x y : Int) : Int :=
 
 /-! ## A fixed width -/
 
-/-- `BigInt.asUintN`: the residue modulo `2^bits`. -/
-def asUintN (bits : Nat) (x : Int) : Int := x.emod (2 ^ bits)
+/-- `BigInt.asUintN`: the residue modulo `2^bits`. A non-negative `x`
+already below `2^bits` is itself, which is decided from its bit length so
+that a width like `2^53 - 1` — which ToIndex allows — never builds
+`2^bits`. -/
+def asUintN (bits : Nat) (x : Int) : Int :=
+  if x ≥ 0 && bits > x.natAbs.log2 then x else x.emod (2 ^ bits)
 
 /-- `BigInt.asIntN`: the residue modulo `2^bits` in `[-2^(bits-1), 2^(bits-1))`.
-Zero bits leave only `0n`. -/
+Zero bits leave only `0n`, and an `x` the width already holds is itself,
+decided from its bit length for the reason `asUintN`'s is. -/
 def asIntN (bits : Nat) (x : Int) : Int :=
-  let m := asUintN bits x
   if bits == 0 then 0
-  else if m ≥ 2 ^ (bits - 1) then m - 2 ^ bits else m
+  else if bits > x.natAbs.log2 + 1 then x
+  else
+    let m := x.emod (2 ^ bits)
+    if m ≥ 2 ^ (bits - 1) then m - 2 ^ bits else m
 
 /-! ## Strings -/
 

@@ -313,6 +313,7 @@ attribute [tarski_eval]
   plainDateTimeProtoRef PlainDateTimeFn.ref PlainDateTimeFn.all
   plainYearMonthProtoRef PlainYearMonthFn.ref PlainYearMonthFn.all
   plainMonthDayProtoRef PlainMonthDayFn.ref PlainMonthDayFn.all
+  bigintProtoRef BigIntFn.ref BigIntFn.all bigintCellRef
   arrayKeysRef arrayValuesRef arrayEntriesRef objectFromEntriesRef objectGroupByRef
   stringIteratorProtoRef stringIteratorNextRef stringProtoIteratorRef
   symbolCellRef jsonCellRef aggregateErrorCellRef wellKnownSymbolCellBase

@@ -127,3 +127,78 @@ private def letVar (name : String) (value : Expr) : Stmt :=
   == "uncaught: TypeError: Cannot convert a BigInt value to a number"
 #guard outcome (expr (.call (.ident "isNaN") [big 1]))
   == "uncaught: TypeError: Cannot convert a BigInt value to a number"
+
+/-! ## The `BigInt` function -/
+
+private def call (f : Expr) (args : List Expr) : Expr := .call f args
+private def bigInt (args : List Expr) : Expr := call (.ident "BigInt") args
+private def static (m : String) (args : List Expr) : Expr :=
+  call (.member (.ident "BigInt") m) args
+private def send (o : Expr) (m : String) (args : List Expr := []) : Expr :=
+  call (.member o m) args
+
+#guard outcome (expr (.unary .typeof (.ident "BigInt"))) == "function"
+#guard outcome (expr (bigInt [.numLit 42])) == "42n"
+#guard outcome (expr (bigInt [.numLit 1e21])) == "1000000000000000000000n"
+#guard outcome (expr (bigInt [.strLit " 0x1F "])) == "31n"
+#guard outcome (expr (bigInt [.strLit ""])) == "0n"
+#guard outcome (expr (bigInt [.boolLit true])) == "1n"
+#guard outcome (expr (bigInt [big 7])) == "7n"
+#guard outcome (expr (bigInt [.numLit 1.5]))
+  == "uncaught: RangeError: The number 1.5 cannot be converted to a BigInt because it is not an integer"
+#guard (outcome (expr (bigInt [.ident "NaN"]))).startsWith "uncaught: RangeError"
+#guard outcome (expr (bigInt [.strLit "1n"])) == "uncaught: SyntaxError: Cannot convert 1n to a BigInt"
+#guard (outcome (expr (bigInt []))).startsWith "uncaught: TypeError"
+#guard (outcome (expr (bigInt [.nullLit]))).startsWith "uncaught: TypeError"
+-- It has a `[[Construct]]`, and all that does is refuse.
+#guard outcome (expr (.new (.ident "BigInt") [.numLit 1]))
+  == "uncaught: TypeError: BigInt is not a constructor"
+
+#guard outcome (expr (static "asIntN" [.numLit 8, big 255])) == "-1n"
+#guard outcome (expr (static "asUintN" [.numLit 8, big (-1)])) == "255n"
+#guard outcome (expr (static "asUintN" [.numLit 64, big (-1)])) == "18446744073709551615n"
+-- The width is ToIndex, read before the value is converted.
+#guard outcome (expr (static "asIntN" [.numLit (-1), big 0])) == "uncaught: RangeError: Invalid index"
+#guard (outcome (expr (static "asIntN" [.numLit 8, .numLit 1]))).startsWith "uncaught: TypeError"
+
+/-! ## `BigInt.prototype` and the wrapper object -/
+
+#guard outcome (expr (send (big 255) "toString")) == "255"
+#guard outcome (expr (send (big 255) "toString" [.numLit 16])) == "ff"
+#guard outcome (expr (send (big (-255)) "toString" [.numLit 2])) == "-11111111"
+#guard outcome (expr (send (big 1) "toString" [.numLit 1]))
+  == "uncaught: RangeError: toString() radix must be between 2 and 36"
+#guard outcome (expr (send (big 5) "valueOf")) == "5n"
+#guard outcome (expr (send (big 5) "toLocaleString")) == "5"
+#guard outcome (expr (send (.member (.ident "BigInt") "prototype") "valueOf"))
+  == "uncaught: TypeError: BigInt.prototype.valueOf requires that 'this' be a BigInt"
+
+private def wrapped (i : Int) : Expr := call (.ident "Object") [big i]
+
+#guard outcome (expr (.unary .typeof (wrapped 1))) == "object"
+#guard outcome (expr (send (wrapped 5) "valueOf")) == "5n"
+-- A wrapper converts through `valueOf`, so it is arithmetic's operand.
+#guard outcome (expr (.binary .add (wrapped 1) (big 1))) == "2n"
+#guard outcome (expr (.binary .looseEq (wrapped 1) (big 1))) == "true"
+#guard outcome (expr (call (.member (.member (.member (.ident "Object") "prototype") "toString")
+    "call") [big 1])) == "[object BigInt]"
+
+/-! ## Where a BigInt meets the rest of the library -/
+
+-- `Number` is the one conversion to a Number, and it rounds.
+#guard outcome (expr (call (.ident "Number") [big 42])) == "42"
+#guard outcome (expr (call (.ident "Number") [big (2 ^ 53 + 1)])) == "9007199254740992"
+#guard outcome (expr (call (.ident "String") [big 42])) == "42"
+#guard outcome (expr (call (.ident "Boolean") [big 0])) == "false"
+#guard outcome (expr (call (.member (.ident "Number") "isInteger") [big 1])) == "false"
+#guard outcome (expr (send (.arrayLit [big 1, big 2]) "includes" [big 2])) == "true"
+#guard outcome (expr (.template ["", ""] [big 7])) == "7"
+#guard outcome (expr (call (.member (.ident "JSON") "stringify") [big 1]))
+  == "uncaught: TypeError: Do not know how to serialize a BigInt"
+#guard outcome (expr (call (.member (.ident "JSON") "stringify") [wrapped 1]))
+  == "uncaught: TypeError: Do not know how to serialize a BigInt"
+-- A program may give BigInts a JSON form: `toJSON` is looked up on the primitive.
+#guard outcome [
+    .exprStmt (.assign (.member (.member (.ident "BigInt") "prototype") "toJSON")
+      (.funcExpr none [] [.returnStmt (some (send .this "toString"))])),
+    .exprStmt (call (.member (.ident "JSON") "stringify") [.arrayLit [big 12]])] == "[\"12\"]"

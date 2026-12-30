@@ -316,6 +316,11 @@ new refusal is written against a list rather than invented.
 | a string that is not the ISO 8601 form the operation reads | `RangeError` | `Invalid ISO 8601 string: {s}`                              |
 | a duration with years, months, or weeks where no `relativeTo` says how long they are | `RangeError` | `A duration with years, months, or weeks needs a relativeTo` |
 | a BigInt where a Number is wanted: unary `+`, ToNumber in a built-in | `TypeError` | `Cannot convert a BigInt value to a number`               |
+| `new BigInt(…)`                                     | `TypeError`      | `BigInt is not a constructor`                                 |
+| ToIndex of a value below 0 or above 2^53 - 1        | `RangeError`     | `Invalid index`                                               |
+| a `BigInt.prototype` member off a receiver that is no BigInt | `TypeError` | `BigInt.prototype.{member} requires that 'this' be a BigInt` |
+| ToBigInt of `undefined`, `null`, a Number, or a Symbol (`TypeError`), or of a String that is not a BigInt (`SyntaxError`) | either | `Cannot convert {v} to a BigInt` |
+| `BigInt(x)` with a Number that is not an integer    | `RangeError`     | `The number {x} cannot be converted to a BigInt because it is not an integer` |
 | an arithmetic, shift, or bitwise operator on a BigInt and a non-BigInt | `TypeError` | `Cannot mix BigInt and other types, use explicit conversions` |
 | `>>>` on two BigInts                                | `TypeError`      | `BigInts have no unsigned right shift, use >> instead`        |
 | a BigInt divided by, or its remainder by, `0n`      | `RangeError`     | `Division by zero`                                            |
@@ -743,6 +748,8 @@ def NativeFn.constructs : NativeFn → Bool
   -- 27.1.3.1: `Iterator` has a `[[Construct]]`, which is what lets a
   -- class extend it; a direct `new` is `constructNative`'s `TypeError`.
   | .iteratorCtor => true
+  -- 21.2.1: `BigInt` has a `[[Construct]]` that refuses, as `Symbol`'s does.
+  | .bigint .ctor => true
   | .temporal (.plainTime .ctor) | .temporal (.duration .ctor)
   | .temporal (.plainDate .ctor) | .temporal (.plainDateTime .ctor)
   | .temporal (.plainYearMonth .ctor) | .temporal (.plainMonthDay .ctor) => true
@@ -769,6 +776,17 @@ def thisNumberValue (who : String) (v : Value) : EvalM Float := do
     | .number x => pure x
     | _ => throwJsError .typeError s!"Number.prototype.{who} requires that 'this' be a Number"
   | _ => throwJsError .typeError s!"Number.prototype.{who} requires that 'this' be a Number"
+
+/-- ThisBigIntValue (21.2.3.4.1): the BigInt itself or the
+`[[BigIntData]]` of a wrapper around one. -/
+def thisBigIntValue (who : String) (v : Value) : EvalM Int := do
+  match v with
+  | .prim (.bigint i) => pure i
+  | .obj r =>
+    match (← readObj r).kind with
+    | .bigint i => pure i
+    | _ => throwJsError .typeError s!"BigInt.prototype.{who} requires that 'this' be a BigInt"
+  | _ => throwJsError .typeError s!"BigInt.prototype.{who} requires that 'this' be a BigInt"
 
 /-- thisSymbolValue (20.4.3): the receiver's symbol, which is the symbol
 itself or the `[[SymbolData]]` of a wrapper around one. -/
@@ -1475,7 +1493,7 @@ def toObjectValue (v : Value) : EvalM Ref :=
   | .prim (.bool b) => allocObj { proto := some booleanProtoRef, kind := .boolean b }
   | .sym s => allocObj { proto := some symbolProtoRef, kind := .symbol s }
   | .prim (.str s) => allocObj (Obj.stringWrapper (some stringProtoRef) s)
-  | .prim _ => throwJsError .typeError "Cannot convert a primitive to an object"
+  | .prim (.bigint i) => allocObj { proto := some bigintProtoRef, kind := .bigint i }
 
 /-- ArrayCreate (10.4.2.2), with the `RangeError` its step 1 raises.
 `newArrayOfLength` has no such check — `Array(n)` makes its own, through
@@ -3241,7 +3259,7 @@ def getProp (base : Value) (key : Key) : EvalM Value :=
   | .prim (.num _) => getFrom numberProtoRef key base
   | .prim (.bool _) => getFrom booleanProtoRef key base
   | .sym _ => getFrom symbolProtoRef key base
-  | .prim _ => pure undefValue
+  | .prim (.bigint _) => getFrom bigintProtoRef key base
   | .obj r => getFrom r key base
   partial_fixpoint
 
@@ -3741,10 +3759,15 @@ def mathUnary (f : Float → Float) (args : List Value) : EvalM Value := do
   partial_fixpoint
 
 /-- `Number`'s argument. A *missing* `value` is `+0`, while a `value` that
-is present and `undefined` is NaN, so the two cannot share one default. -/
+is present and `undefined` is NaN, so the two cannot share one default.
+The conversion is ToNumeric, not ToNumber (21.1.1.1 step 1): `Number(1n)`
+is the one place a BigInt becomes the Number nearest it. -/
 def numberArg : List Value → EvalM Float
   | [] => pure 0.0
-  | v :: _ => toNumberValue v
+  | v :: _ => do
+    match ← toNumericValue v with
+    | .bigint i => pure (floatOfInt i)
+    | p => pure (toNumberPrim p)
   partial_fixpoint
 
 /-- What `new` does to a native that differs from calling it. Only the two
@@ -3760,6 +3783,8 @@ def constructNative (n : NativeFn) (newTarget : Value) (args : List Value) : Eva
   match n with
   -- 20.4.1: `Symbol` has a `[[Construct]]`, and all it does is refuse.
   | .symbolCtor => throwJsError .typeError "Symbol is not a constructor"
+  -- 21.2.1.1 step 1: a NewTarget is the refusal.
+  | .bigint _ => throwJsError .typeError "BigInt is not a constructor"
   | .temporal g => constructTemporal g newTarget args
   -- 27.1.3.1.1: abstract. NewTarget being `Iterator` itself is the one
   -- `new` that refuses; a subclass's instance is an ordinary object.
@@ -4380,6 +4405,7 @@ def callNative (f : NativeFn) (thisArg : Value) (args : List Value) : EvalM Valu
   | .jsonParse | .jsonStringify => callJsonNative f thisArg args
   | .string g => callStringNative g thisArg args
   | .temporal g => callTemporalNative g thisArg args
+  | .bigint g => callBigIntNative g thisArg args
   -- The rest of the `Array` surface is a group of its own too, for the
   -- reason the paragraph above gives: thirty more arms of this size
   -- would put the whole match past the depth at which Lean generates a
@@ -6066,19 +6092,20 @@ def serializeJsonValue (st : JsonState) (stack : List Ref) (indent : String) (va
   partial_fixpoint
 
 /-- SerializeJSONProperty step 2: `toJSON` looked up on the value with
-`GetV` and called with the key. Only an object has one to look up; a
-BigInt's is unreachable, `serializeJsonValue` refusing every BigInt. -/
+`GetV` and called with the key. An object has one to look up, and so
+does a BigInt, on `BigInt.prototype`: the one primitive the step names,
+so that a program can give BigInts a JSON form. -/
 def jsonToJson (value : Value) (key : String) : EvalM Value := do
   match value with
-  | .obj _ => do
+  | .obj _ | .prim (.bigint _) => do
     let toJson ← getProp value "toJSON"
     if ← isCallable toJson then callFunction toJson value [.prim (.str key)]
     else pure value
   | _ => pure value
   partial_fixpoint
 
-/-- SerializeJSONProperty steps 4–6: a Number, a String, or a Boolean
-wrapper is unwrapped. -/
+/-- SerializeJSONProperty step 4: a Number, a String, a Boolean, or a
+BigInt wrapper is unwrapped. -/
 def jsonUnwrap (value : Value) : EvalM Value := do
   match value with
   | .obj r =>
@@ -6086,6 +6113,7 @@ def jsonUnwrap (value : Value) : EvalM Value := do
     | .number _ => do pure (Value.prim (.num (← toNumberValue value)))
     | .string _ => do pure (Value.prim (.str (← toStringValue value)))
     | .boolean b => pure (.prim (.bool b))
+    | .bigint i => pure (.prim (.bigint i))
     | _ => pure value
   | _ => pure value
   partial_fixpoint
@@ -9611,6 +9639,72 @@ def callPlainMonthDayNative (f : PlainMonthDayFn) (thisArg : Value) (args : List
   -- What is left is the accessors, each a function of the month and day.
   | getter => do
     pure (temporalFieldValue getter.name (← thisPlainMonthDay getter.name thisArg) {})
+  partial_fixpoint
+
+/-- ToBigInt (7.1.13) on a primitive ToPrimitive has answered. A Number
+is refused here — only `BigInt(n)` converts one, and it does so before
+asking — and a String that is not a BigInt is a `SyntaxError`. -/
+def toBigIntPrim (v : Value) : EvalM Int :=
+  match v with
+  | .prim (.bigint i) => pure i
+  | .prim (.bool b) => pure (if b then 1 else 0)
+  | .prim (.str s) =>
+    match BigInt.ofString? s.toStringLossy with
+    | some i => pure i
+    | none => throwJsError .syntaxError s!"Cannot convert {s.toStringLossy} to a BigInt"
+  | other => throwJsError .typeError s!"Cannot convert {formatValue other} to a BigInt"
+
+/-- ToIndex (7.1.22): ToIntegerOrInfinity, which must land in
+`[0, 2^53 - 1]`. -/
+def toIndexValue (v : Value) : EvalM Nat := do
+  match ← toIntegerOrInfinityValue v with
+  | some i =>
+    if 0 ≤ i && i ≤ 9007199254740991 then pure i.toNat
+    else throwJsError .rangeError "Invalid index"
+  | none => throwJsError .rangeError "Invalid index"
+  partial_fixpoint
+
+/-- ToBigInt on a value: ToPrimitive with the number hint first. -/
+def toBigIntValue (v : Value) : EvalM Int := do
+  toBigIntPrim (← toPrimitive .number v)
+  partial_fixpoint
+
+/-- `BigInt`'s members. The function called is 21.2.1.1 from step 2:
+ToPrimitive, then NumberToBigInt for a Number — an integral one — and
+ToBigInt for anything else. -/
+def callBigIntNative (f : BigIntFn) (thisArg : Value) (args : List Value) : EvalM Value :=
+  match f with
+  | .ctor => do
+    match ← toPrimitive .number (argAt args 0) with
+    | .prim (.num x) =>
+      match BigInt.ofNumber? x with
+      | some i => pure (.prim (.bigint i))
+      | none =>
+        throwJsError .rangeError
+          s!"The number {formatValue (.prim (.num x))} cannot be converted to a BigInt because it is not an integer"
+    | prim => do pure (.prim (.bigint (← toBigIntPrim prim)))
+  | .asIntN => do
+    -- ToIndex of the width first, then ToBigInt of the value.
+    let bits ← toIndexValue (argAt args 0)
+    let i ← toBigIntValue (argAt args 1)
+    pure (.prim (.bigint (BigInt.asIntN bits i)))
+  | .asUintN => do
+    let bits ← toIndexValue (argAt args 0)
+    let i ← toBigIntValue (argAt args 1)
+    pure (.prim (.bigint (BigInt.asUintN bits i)))
+  | .«toString» => do
+    let i ← thisBigIntValue "toString" thisArg
+    match argAt args 0 with
+    | .prim .undef => pure (.prim (.str (JsString.ofString (BigInt.toRadixString i))))
+    | r =>
+      match radix? (← toNumberValue r) with
+      | none => throwJsError .rangeError "toString() radix must be between 2 and 36"
+      | some n => pure (.prim (.str (JsString.ofString (BigInt.toRadixString i n))))
+  | .valueOf => do pure (.prim (.bigint (← thisBigIntValue "valueOf" thisArg)))
+  -- Intl is outside the model, so this is `toString` in base ten.
+  | .toLocaleString => do
+    let i ← thisBigIntValue "toLocaleString" thisArg
+    pure (.prim (.str (JsString.ofString (BigInt.toRadixString i))))
   partial_fixpoint
 
 /-- A `Temporal` member called. One arm per class, each its own

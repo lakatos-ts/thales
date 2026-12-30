@@ -94,8 +94,9 @@ the literal against the constants so the two cannot drift apart.
 | 311–352   | `Temporal.PlainDateTime`, its prototype, its members     |
 | 353–377   | `Temporal.PlainYearMonth`, its prototype, its members    |
 | 378–390   | `Temporal.PlainMonthDay`, its prototype, its members     |
+| 391–397   | `BigInt`, its prototype, `asIntN`, `asUintN`, and the prototype's `toString`, `valueOf`, `toLocaleString` |
 
-Three hundred and ninety-one objects, then, and forty-two cells. The
+Three hundred and ninety-eight objects, then, and forty-three cells. The
 first twenty-four global bindings are cells 0–23: the seven `Error`
 constructors, then `Object`, `Array`, `String`, `print`, `$262`,
 `Number`, `Boolean`, `Math`, `NaN`, `Infinity`, `parseFloat`,
@@ -109,7 +110,7 @@ immutable and empty and are never read. Cells 37–38 are the global
 references, are only ever appended, and cell 39 is `Iterator` for the
 same reason. Cell 40 is a fourteenth symbol identity, `Symbol.dispose`'s,
 apart from the other thirteen because it came after them. Cell 41 is
-`Temporal`.
+`Temporal` and cell 42 `BigInt`.
 
 `Temporal` is a namespace object like `Math`: ordinary, not callable,
 tagged `"Temporal"`. Each class under it is a constructor, a prototype
@@ -1273,6 +1274,23 @@ def TemporalFn.ref : TemporalFn → Ref
 /-- The cell `Temporal` is bound in, appended. -/
 def temporalCellRef : CellRef := 41
 
+/-- `BigInt.prototype`, appended (#168). -/
+def bigintProtoRef : Ref := 392
+
+/-- Each `BigInt` member's object: the function at 391 and the rest at
+393–397 in `BigIntFn.all`'s order. A match rather than an index, so that
+every reference is a literal to `simp`. -/
+def BigIntFn.ref : BigIntFn → Ref
+  | .ctor => 391
+  | .asIntN => 393
+  | .asUintN => 394
+  | .«toString» => 395
+  | .valueOf => 396
+  | .toLocaleString => 397
+
+/-- The cell `BigInt` is bound in, appended. -/
+def bigintCellRef : CellRef := 42
+
 /-- The scope a script's own declarations are instantiated on top of:
 `ErrorKind.all.map (fun k => (k.name, k.cellRef))`, written out so that
 `simp` sees a literal list. There is no global *object* (#41), so a
@@ -1305,7 +1323,8 @@ def globalEnv : Env :=
     ("isNaN", 37),
     ("isFinite", 38),
     ("Iterator", 39),
-    ("Temporal", 41) ]
+    ("Temporal", 41),
+    ("BigInt", 42) ]
 
 /-- The heap a script starts from: the realm, laid out at the references
 above. -/
@@ -1366,7 +1385,9 @@ def Heap.initial : Heap where
        -- 40: the fourteenth well-known symbol's identity, appended.
        { mutable := false, value := none },          -- Symbol.dispose
        -- 41: `Temporal`, appended.
-       { mutable := true, value := some (.obj 227) } ] -- Temporal
+       { mutable := true, value := some (.obj 227) }, -- Temporal
+       -- 42: `BigInt`, appended.
+       { mutable := true, value := some (.obj 391) } ] -- BigInt
   objects :=
     #[ -- 0: Error.prototype. `toString` is on it because the binary's
        -- uncaught-error report runs that algorithm anyway. It is an
@@ -2880,6 +2901,31 @@ def Heap.initial : Heap where
        -- 389: Temporal.PlainMonthDay.prototype.valueOf
        Obj.builtin (.temporal (.plainMonthDay .valueOf)) "valueOf" 0,
        -- 390: Temporal.PlainMonthDay.prototype.toPlainDate
-       Obj.builtin (.temporal (.plainMonthDay .toPlainDate)) "toPlainDate" 1 ]
+       Obj.builtin (.temporal (.plainMonthDay .toPlainDate)) "toPlainDate" 1,
+       -- 391: BigInt. A function with a `[[Construct]]` that only refuses,
+       -- as `Symbol` is.
+       Obj.builtinWith (.bigint .ctor) "BigInt" 1
+         [ ("prototype", Property.constant (.obj 392)),
+           ("asIntN", Property.method (.obj 393)),
+           ("asUintN", Property.method (.obj 394)) ],
+       -- 392: BigInt.prototype, an ordinary object with no `[[BigIntData]]`.
+       { proto := some objectProtoRef,
+         properties :=
+           [ ("constructor", Property.method (.obj 391)),
+             ("toString", Property.method (.obj 395)),
+             ("valueOf", Property.method (.obj 396)),
+             ("toLocaleString", Property.method (.obj 397)),
+             (WellKnownSymbol.toStringTag.key,
+               Property.attribute (.prim (.str "BigInt"))) ] },
+       -- 393: BigInt.asIntN
+       Obj.builtin (.bigint .asIntN) "asIntN" 2,
+       -- 394: BigInt.asUintN
+       Obj.builtin (.bigint .asUintN) "asUintN" 2,
+       -- 395: BigInt.prototype.toString
+       Obj.builtin (.bigint .«toString») "toString" 0,
+       -- 396: BigInt.prototype.valueOf
+       Obj.builtin (.bigint .valueOf) "valueOf" 0,
+       -- 397: BigInt.prototype.toLocaleString
+       Obj.builtin (.bigint .toLocaleString) "toLocaleString" 0 ]
 
 end Tarski

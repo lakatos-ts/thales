@@ -54,6 +54,10 @@ private def pairs : List (Int × Int) := sample.flatMap fun x => sample.map fun 
 #guard asIntN 8 127 == 127 && asIntN 8 128 == -128 && asIntN 8 255 == -1 && asIntN 8 (-129) == 127
 #guard asUintN 0 5 == 0 && asIntN 0 5 == 0 && asIntN 1 1 == -1
 #guard asUintN 64 (-1) == 18446744073709551615
+-- A width far past the value's own never builds `2^bits`.
+#guard asUintN 9007199254740991 5 == 5 && asIntN 9007199254740991 (-5) == -5
+#guard asIntN 3 4 == -4 && asIntN 4 4 == 4 && asIntN 3 (-4) == -4 && asIntN 3 (-5) == 3
+#guard asUintN 2 4 == 0 && asUintN 3 4 == 4
 #guard asIntN 64 9223372036854775808 == -9223372036854775808
 
 /-! ## Strings -/
