@@ -209,6 +209,7 @@ partial def exprTerm : Tarski.Expr → RenderM Term
     ctorApp "assignPattern" #[← patternTerm pattern, ← exprTerm value]
   | .spread argument => do ctorApp "spread" #[← exprTerm argument]
   | .hole => ctorApp "hole" #[]
+  | .unsupported kind => ctorApp "unsupported" #[strTerm kind]
 
 partial def exprsTerm (es : List Tarski.Expr) : RenderM Term := do
   let xs ← es.toArray.mapM exprTerm

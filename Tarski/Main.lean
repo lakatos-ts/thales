@@ -31,8 +31,9 @@ Exit codes:
 * `2` — the input is not a script this binary can be handed: bad usage,
   an unreadable file, text that is not JSON, or a document outside the
   schema. The reason is on stderr.
-* `3` — the script contains a node the evaluator does not know.
-  `unsupported:` and the node kind are on stderr.
+* `3` — the script contains a node the evaluator does not know, or
+  evaluated a literal it has no value for (a regular expression or a
+  BigInt). `unsupported:` and the node kind are on stderr.
 
 What the host's `print` was given is on stdout, one line per call, ahead
 of the completion value and ahead of any report on stderr. The lines are
@@ -51,8 +52,12 @@ def printLog (h : Heap) : IO Unit :=
   h.printedLines.forM IO.println
 
 /-- Run one decoded program and report it. `printCompletion` is the one
-difference between `run` (`true`) and `exec` (`false`). -/
-def report (printCompletion : Bool) (program : Program) : IO UInt32 :=
+difference between `run` (`true`) and `exec` (`false`). `unsupported` is
+how the caller reports a node kind it refuses, used for a literal the
+decoder deferred and the run then needed: the same line and exit code
+the caller gives a node the decoder refuses outright. -/
+def report (printCompletion : Bool) (unsupported : String → IO UInt32) (program : Program) :
+    IO UInt32 :=
   match runScript program with
   | some (.ok none, h) => do
     printLog h
@@ -67,6 +72,11 @@ def report (printCompletion : Bool) (program : Program) : IO UInt32 :=
     printLog h
     IO.eprintln s!"Uncaught {describeThrown h v}"
     pure 1
+  | some (.error (.unsupported kind), h) => do
+    -- The run evaluated a literal the decoder deferred: the same answer
+    -- the decoder gives for a node it refuses outright.
+    printLog h
+    unsupported kind
   | some (.error _, h) => do
     printLog h
     -- A `return` outside any function, a `break` or `continue` outside
@@ -95,13 +105,15 @@ def execute (printCompletion : Bool) (path : String) : IO UInt32 := do
     return 2
   | .ok json =>
     match decodeProgram json with
-    | .error e@(.unsupported _) =>
-      IO.eprintln e.message
-      return 3
+    | .error (.unsupported kind) => unsupported kind
     | .error e@(.malformed _) =>
       IO.eprintln s!"tarski: {path}: {e.message}"
       return 2
-    | .ok program => report printCompletion program
+    | .ok program => report printCompletion unsupported program
+where
+  unsupported (kind : String) : IO UInt32 := do
+    IO.eprintln (DecodeError.unsupported kind).message
+    return 3
 
 /-- `tarski run`: the completion value is a line of output. -/
 def run (path : String) : IO UInt32 := execute true path
@@ -185,15 +197,16 @@ def runTs (file : String) : IO UInt32 := do
         -- The document is lemma's own output, so this is a seam bug.
         IO.eprintln s!"tarski: lemma's document for {file} has no program"
         return 2
-    match decodeProgram programJson with
-    | .error (.unsupported kind) =>
+    let unsupported (kind : String) : IO UInt32 := do
       IO.eprintln s!"tarski: {file}: unsupported syntax: {kind}"
       return 2
+    match decodeProgram programJson with
+    | .error (.unsupported kind) => unsupported kind
     | .error e@(.malformed _) =>
       -- The document is lemma's own output, so this is a seam bug.
       IO.eprintln s!"tarski: lemma's program for {file} does not decode: {e.message}"
       return 2
-    | .ok program => report false program
+    | .ok program => report false unsupported program
 
 def main (args : List String) : IO UInt32 := do
   match args with

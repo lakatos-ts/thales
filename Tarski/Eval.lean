@@ -963,6 +963,7 @@ def mentionsArgumentsExpr : Expr → Bool
     mentionsArgumentsPattern p || mentionsArgumentsExpr value
   | .spread argument => mentionsArgumentsExpr argument
   | .hole => false
+  | .unsupported _ => false
   | .template _ exprs => mentionsArgumentsExprs exprs
   | .taggedTemplate tag _ _ exprs =>
     mentionsArgumentsExpr tag || mentionsArgumentsExprs exprs
@@ -1955,6 +1956,17 @@ def evalExpr (env : Env) : Expr → EvalM Value
   -- only in a list that iterates it and a hole only in an array literal.
   | .spread _ => throwJsError .syntaxError "Unexpected token '...'"
   | .hole => throwJsError .syntaxError "Unexpected token ','"
+  -- A literal with no value in the model. Not a throw: no `catch` may
+  -- take it, or a test that expects *some* error would pass on it.
+  -- A regular expression may sit in a top-level `const` that nothing
+  -- then uses (test262's `temporalHelpers.js` has one), so it evaluates to
+  -- an opaque object and the refusal waits for a read or a write of it.
+  | .unsupported kind =>
+    if kind == "RegularExpressionLiteral" then do
+      let r ← newObject
+      modifyObj r (fun o => { o with kind := .opaque kind })
+      pure (.obj r)
+    else throwCompletion (.unsupported kind)
 
   | .funcExpr name params body =>
     match name with
@@ -2843,6 +2855,7 @@ rather than on syntax may never join a simp set, so the step is a
 definition of its own and `getFrom` is free to be in one. -/
 def getFrom (r : Ref) (key : Key) (receiver : Value) : EvalM Value := do
   let o ← readObj r
+  if let .opaque kind := o.kind then throwCompletion (.unsupported kind)
   match o.ownProperty key with
   | some { slot := .accessor a, .. } =>
     match a.getter with
@@ -2900,7 +2913,9 @@ Inside the fixpoint block because a setter anywhere on the chain is user
 code, and so is ArraySetLength's coercion. -/
 def setProp (base : Value) (key : Key) (v : Value) : EvalM Unit :=
   match base with
-  | .obj r => do setFound (← findProperty r key) base key v
+  | .obj r => do
+    if let .opaque kind := (← readObj r).kind then throwCompletion (.unsupported kind)
+    setFound (← findProperty r key) base key v
   | .prim _ =>
     throwJsError .typeError
       s!"Cannot set properties of {formatValue base} (setting '{key}')"
