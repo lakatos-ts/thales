@@ -264,6 +264,8 @@ new refusal is written against a list rather than invented.
 | `Iterator.prototype.reduce` of an empty iterator with no initial value | `TypeError` | `Reduce of empty iterator with no initial value` |
 | `take` or `drop` with a limit that is NaN, negative, or finite and past 2^53 - 1 | `RangeError` | `Iterator limit must be a non-negative number` |
 | `includes` with a `skippedElements` that is not `undefined`, an integral Number, or an infinity (`TypeError`), or that is negative or finite and past 2^53 - 1 (`RangeError`) | either | `skippedElements must be a non-negative integer or Infinity` |
+| `chunks` or `windows` with a size that is not an integral Number (`TypeError`) or is outside `[1, 2^32 - 1]` (`RangeError`) | either | `{chunkSize\|windowSize} must be an integer between 1 and 2**32 - 1` |
+| `windows` with an `undersized` that is not `undefined`, `"only-full"`, or `"allow-partial"` | `TypeError` | `undersized must be "only-full" or "allow-partial"` |
 | a `flatMap` mapper answering a primitive            | `TypeError`      | `Iterator.prototype.flatMap mapper result is not an object`   |
 | an Iterator Helper's `next` or `return` while it is running | `TypeError` | `Generator is already running`                          |
 | an object pattern destructuring `undefined` or `null` | `TypeError`   | `Cannot destructure '{v}' as it is {undefined\|null}.`        |
@@ -3971,7 +3973,8 @@ def callNative (f : NativeFn) (thisArg : Value) (args : List Value) : EvalM Valu
   -- The lazy helpers and the two methods of the object they answer are
   -- one more group, with the same standing.
   | .iteratorMap | .iteratorFilter | .iteratorTake | .iteratorDrop | .iteratorFlatMap
-  | .iteratorHelperNext | .iteratorHelperReturn | .iteratorConcat =>
+  | .iteratorHelperNext | .iteratorHelperReturn | .iteratorConcat
+  | .iteratorChunks | .iteratorWindows =>
     callIteratorLazyNative f thisArg args
   | .print => do
     -- The host's output binding. There is no IO in `EvalM`, so the line
@@ -4965,6 +4968,61 @@ def concatStep : List (Value × Value) → Option IteratorRecord →
     else throwJsError .typeError "Result of the Symbol.iterator method is not an object"
   partial_fixpoint
 
+/-- `chunks`'s and `windows`'s size, which is **not coerced**: a Number
+— a `TypeError` otherwise, and for one that is not integral — in
+`[1, 2^32 - 1]`, a `RangeError` otherwise. -/
+def chunkSizeOf : Value → Except ErrorKind Nat
+  | .prim (.num x) =>
+    if !Number.FloatOps.tsIsInteger x then .error .typeError
+    else
+      match Number.FloatOps.integerOrInfinity? x with
+      | some n => if n < 1 || n > 4294967295 then .error .rangeError else .ok n.toNat
+      | none => .error .typeError
+  | _ => .error .typeError
+
+/-- `windows`'s `undersized` option, likewise not coerced: `undefined`
+and `"only-full"` are `false`, `"allow-partial"` is `true`, and anything
+else is `none`, the `TypeError`. -/
+def undersizedOf (v : Value) : Option Bool :=
+  if v == undefValue || v == .prim (.str (JsString.ofString "only-full")) then some false
+  else if v == .prim (.str (JsString.ofString "allow-partial")) then some true
+  else none
+
+/-- `chunks`'s body from one yield to the next: fill a buffer (kept
+newest first) to `size` and answer it as a fresh array. An iterator that
+runs out answers what the buffer holds, if anything, as the short last
+chunk, and the helper is then `finished`. -/
+def chunksFill (ir : IteratorRecord) (size : Nat) (buffer : List Value) :
+    EvalM (Option (Value × HelperState)) := do
+  match ← iteratorStep ir with
+  | none =>
+    if buffer.isEmpty then pure none
+    else do pure (some (← newArray buffer.reverse, .chunks ir size true))
+  | some v =>
+    if buffer.length + 1 == size then do
+      pure (some (← newArray (v :: buffer).reverse, .chunks ir size false))
+    else chunksFill ir size (v :: buffer)
+  partial_fixpoint
+
+/-- `windows`'s body from one yield to the next: a full buffer drops its
+oldest value, the next value is appended, and a buffer that is then full
+is answered as a fresh array. An iterator that runs out before the
+buffer ever filled answers it as the one short window when
+`allowPartial`, and nothing otherwise. -/
+def windowsFill (ir : IteratorRecord) (size : Nat) (allowPartial : Bool)
+    (buffer : List Value) : EvalM (Option (Value × HelperState)) := do
+  match ← iteratorStep ir with
+  | none =>
+    if allowPartial && !buffer.isEmpty && buffer.length < size then do
+      pure (some (← newArray buffer, .windows ir size allowPartial buffer true))
+    else pure none
+  | some v =>
+    let slid := (if buffer.length == size then buffer.drop 1 else buffer) ++ [v]
+    if slid.length == size then do
+      pure (some (← newArray slid, .windows ir size allowPartial slid false))
+    else windowsFill ir size allowPartial slid
+  partial_fixpoint
+
 /-- One helper body run from where it is suspended to its next yield:
 the value yielded and the state to suspend in, or `none` at the end. A
 throw is the body's own; `iteratorHelperNext` completes the helper on
@@ -4996,6 +5054,9 @@ def helperStep : HelperState → EvalM (Option (Value × HelperState))
     else pure none
   | .flatMap ir fn k inner => flatMapStep ir fn k inner
   | .concat remaining inner => concatStep remaining inner
+  | .chunks _ _ true | .windows _ _ _ _ true => pure none
+  | .chunks ir size false => chunksFill ir size []
+  | .windows ir size allowPartial buffer false => windowsFill ir size allowPartial buffer
   partial_fixpoint
 
 /-- What `return` at a yield does to a helper's iterators: the yield
@@ -5004,8 +5065,12 @@ IfAbruptCloseIterator closes what it holds. `flatMap` closes the inner
 iterator first; if that throws, the outer one is closed with the throw
 and the throw escapes, and otherwise the outer one is closed normally. -/
 def helperClose : HelperState → EvalM Unit
-  | .map ir _ _ | .filter ir _ _ | .take ir _ | .drop ir _ | .flatMap ir _ _ none =>
+  | .map ir _ _ | .filter ir _ _ | .take ir _ | .drop ir _ | .flatMap ir _ _ none
+  | .chunks ir _ false | .windows ir _ _ _ false =>
     iteratorClose ir none
+  -- The short last array was answered after the iterator ran out, and an
+  -- iterator that ran out is never closed.
+  | .chunks _ _ true | .windows _ _ _ _ true => pure ()
   | .flatMap ir _ _ (some inner) => do
     match ← attempt (iteratorClose inner none) with
     | .error c => do
@@ -5021,7 +5086,8 @@ def helperClose : HelperState → EvalM Unit
 iterables as it goes — so its `return` before the first `next` closes
 nothing. -/
 def HelperState.underlying? : HelperState → Option IteratorRecord
-  | .map ir _ _ | .filter ir _ _ | .take ir _ | .drop ir _ | .flatMap ir _ _ _ => some ir
+  | .map ir _ _ | .filter ir _ _ | .take ir _ | .drop ir _ | .flatMap ir _ _ _
+  | .chunks ir _ _ | .windows ir _ _ _ _ => some ir
   | .concat _ _ => none
 
 /-- A fresh Iterator Helper suspended at its start. -/
@@ -5031,8 +5097,9 @@ def newIteratorHelper (state : HelperState) : EvalM Value := do
   pure (.obj r)
 
 /-- The lazy helpers of `Iterator.prototype` (27.1.4) — `map`, `filter`,
-`take`, `drop`, `flatMap` — `Iterator.concat` (27.1.3.1), and
-`%IteratorHelperPrototype%`'s `next` and `return` (27.1.2.1).
+`take`, `drop`, `flatMap` — `Iterator.concat` (27.1.3.1), the proposals
+`chunks` and `windows`, and `%IteratorHelperPrototype%`'s `next` and
+`return` (27.1.2.1).
 
 A helper method validates, reads `next`, and allocates: nothing is
 stepped until the helper's own `next`. That `next` is GeneratorResume
@@ -5047,7 +5114,7 @@ underlying iterator, when it has one (27.1.2.1.2 step 4); at a yield it runs
 `helperClose`; completed, it answers a finished result.
 
 The arm for anything else is unreachable: `callNative` routes exactly
-the eight constructors below here. -/
+the ten constructors below here. -/
 def callIteratorLazyNative (f : NativeFn) (thisArg : Value) (args : List Value) :
     EvalM Value :=
   match f with
@@ -5073,6 +5140,32 @@ def callIteratorLazyNative (f : NativeFn) (thisArg : Value) (args : List Value) 
     newIteratorHelper (.drop ir limit)
   | .iteratorConcat => do
     newIteratorHelper (.concat (← concatIterables args) none)
+  | .iteratorChunks => do
+    requireIteratorReceiver "Iterator.prototype.chunks" thisArg
+    match chunkSizeOf (args.headD undefValue) with
+    | .error kind => do
+      let _ ← closeReceiverAndThrow thisArg kind
+        "chunkSize must be an integer between 1 and 2**32 - 1"
+      pure undefValue
+    | .ok size => do
+      let ir ← getIteratorDirect thisArg
+      newIteratorHelper (.chunks ir size false)
+  | .iteratorWindows => do
+    requireIteratorReceiver "Iterator.prototype.windows" thisArg
+    match chunkSizeOf (args.headD undefValue) with
+    | .error kind => do
+      let _ ← closeReceiverAndThrow thisArg kind
+        "windowSize must be an integer between 1 and 2**32 - 1"
+      pure undefValue
+    | .ok size => do
+      match undersizedOf (args[1]?.getD undefValue) with
+      | none => do
+        let _ ← closeReceiverAndThrow thisArg .typeError
+          "undersized must be \"only-full\" or \"allow-partial\""
+        pure undefValue
+      | some allowPartial => do
+        let ir ← getIteratorDirect thisArg
+        newIteratorHelper (.windows ir size allowPartial [] false)
   | .iteratorHelperNext | .iteratorHelperReturn => do
     let method := match f with
       | .iteratorHelperNext => "next"

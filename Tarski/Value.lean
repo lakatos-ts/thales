@@ -628,6 +628,11 @@ inductive NativeFn where
   /-- `Iterator.prototype.join`, a proposal: `Array.prototype.join` over
   an iterator. -/
   | iteratorJoin
+  /-- `Iterator.prototype.chunks`, a proposal: the values `n` at a time. -/
+  | iteratorChunks
+  /-- `Iterator.prototype.windows`, a proposal: every run of `n`
+  consecutive values. -/
+  | iteratorWindows
   /-- `%ArrayIteratorPrototype%.next` (23.1.5.2.1). -/
   | arrayIteratorNext
   /-- `Array.prototype.keys` (23.1.3.19). -/
@@ -805,6 +810,15 @@ inductive HelperState where
   was read from, and the inner iterator being drained, when one is open.
   It has no underlying iterator: what it holds is opened as it goes. -/
   | concat (remaining : List (Value × Value)) (inner : Option IteratorRecord)
+  /-- `chunks`: the chunk size. The buffer is empty at every yield, so it
+  is not here. `finished` is set by the short last chunk: the iterator
+  had run out when that chunk was answered. -/
+  | chunks (underlying : IteratorRecord) (size : Nat) (finished : Bool)
+  /-- `windows`: the window size, whether a short window is answered for
+  an iterator that never fills one, and the window last answered, which
+  the next one slides from. `finished` is `chunks`'s. -/
+  | windows (underlying : IteratorRecord) (size : Nat) (allowPartial : Bool)
+      (buffer : List Value) (finished : Bool)
 deriving Repr, DecidableEq, Inhabited
 
 /-- `[[ArrayLikeIterationKind]]` (23.1.5.1): which of the three things an
