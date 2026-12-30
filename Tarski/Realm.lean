@@ -82,8 +82,9 @@ the literal against the constants so the two cannot drift apart.
 | 219       | `Iterator.concat`                                         |
 | 220–221   | `Iterator.prototype.includes`, `join`, two proposals       |
 | 222–223   | `Iterator.prototype.chunks`, `windows`, two more           |
+| 224–225   | `Iterator.zip`, `Iterator.zipKeyed`                        |
 
-Two hundred and twenty-four objects, then, and forty cells. The
+Two hundred and twenty-six objects, then, and forty cells. The
 first twenty-four global bindings are cells 0–23: the seven `Error`
 constructors, then `Object`, `Array`, `String`, `print`, `$262`,
 `Number`, `Boolean`, `Math`, `NaN`, `Infinity`, `parseFloat`,
@@ -1015,6 +1016,12 @@ def iteratorChunksRef : Ref := 222
 /-- `Iterator.prototype.windows`, a proposal. -/
 def iteratorWindowsRef : Ref := 223
 
+/-- `Iterator.zip` (27.1.3). -/
+def iteratorZipRef : Ref := 224
+
+/-- `Iterator.zipKeyed` (27.1.3). -/
+def iteratorZipKeyedRef : Ref := 225
+
 /-- The cell `Iterator` is bound in, after the global predicates'
 because cells are only ever appended. -/
 def iteratorCellRef : CellRef := 39
@@ -1894,7 +1901,9 @@ def Heap.initial : Heap where
        Obj.builtinWith .iteratorCtor "Iterator" 0
          [ ("prototype", Property.constant (.obj 144)),
            ("from", Property.method (.obj 199)),
-           ("concat", Property.method (.obj 219)) ],
+           ("concat", Property.method (.obj 219)),
+           ("zip", Property.method (.obj 224)),
+           ("zipKeyed", Property.method (.obj 225)) ],
        -- 199: Iterator.from
        Obj.builtin .iteratorFrom "from" 1,
        -- 200: get Iterator.prototype.constructor
@@ -1955,6 +1964,10 @@ def Heap.initial : Heap where
        -- 222: Iterator.prototype.chunks
        Obj.builtin .iteratorChunks "chunks" 1,
        -- 223: Iterator.prototype.windows
-       Obj.builtin .iteratorWindows "windows" 1 ]
+       Obj.builtin .iteratorWindows "windows" 1,
+       -- 224: Iterator.zip
+       Obj.builtin .iteratorZip "zip" 1,
+       -- 225: Iterator.zipKeyed
+       Obj.builtin .iteratorZipKeyed "zipKeyed" 1 ]
 
 end Tarski

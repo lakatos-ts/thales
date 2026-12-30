@@ -16,7 +16,7 @@ open Tarski
 /-! ## The shape -/
 
 #guard Heap.initial.cells.size == 40
-#guard Heap.initial.objects.size == 224
+#guard Heap.initial.objects.size == 226
 
 /-! ## Each kind's prototype
 
@@ -889,6 +889,9 @@ is, answering `Iterator`. `%WrapForValidIteratorPrototype%` inherits from
       && o.getOwnProperty "from" == some (Property.method (.obj iteratorFromRef))
       && o.getOwnProperty "concat" == some (Property.method (.obj iteratorConcatRef))
       && iteratorConcatRef == 219
+      && o.getOwnProperty "zip" == some (Property.method (.obj iteratorZipRef))
+      && o.getOwnProperty "zipKeyed" == some (Property.method (.obj iteratorZipKeyedRef))
+      && iteratorZipRef == 224 && iteratorZipKeyedRef == 225
       && o.getOwnProperty "name" == some (Property.attribute (.prim (.str "Iterator")))
       && o.getOwnProperty "length" == some (Property.attribute (Value.ofNat 0))
   | none => false
@@ -918,7 +921,9 @@ is, answering `Iterator`. `%WrapForValidIteratorPrototype%` inherits from
          (iteratorIncludesRef, .iteratorIncludes, "includes", 1),
          (iteratorJoinRef, .iteratorJoin, "join", 1),
          (iteratorChunksRef, .iteratorChunks, "chunks", 1),
-         (iteratorWindowsRef, .iteratorWindows, "windows", 1) ].all fun p =>
+         (iteratorWindowsRef, .iteratorWindows, "windows", 1),
+         (iteratorZipRef, .iteratorZip, "zip", 1),
+         (iteratorZipKeyedRef, .iteratorZipKeyed, "zipKeyed", 1) ].all fun p =>
   match Heap.initial.readObj p.1 with
   | some o =>
     (match o.callable with
