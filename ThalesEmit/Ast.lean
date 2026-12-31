@@ -147,6 +147,13 @@ mutual
 
 partial def exprTerm : Tarski.Expr → RenderM Term
   | .numLit value => do ctorApp "numLit" #[← floatTerm value]
+  -- A literal is never negative (`-1n` is a negation), but the
+  -- constructor holds an `Int`, and the arm is total.
+  | .bigintLit value => do
+    if value < 0 then
+      let n := natTerm value.natAbs
+      ctorApp "bigintLit" #[← `((-$n))]
+    else ctorApp "bigintLit" #[natTerm value.toNat]
   | .strLit value => do ctorApp "strLit" #[← jsStringTerm value]
   | .boolLit value => do ctorApp "boolLit" #[← boolTerm value]
   | .undefLit => ctorApp "undefLit" #[]

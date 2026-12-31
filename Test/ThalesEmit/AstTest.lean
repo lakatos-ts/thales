@@ -34,6 +34,10 @@ the one spelling the JS source, the bridge's JSON, the decoder, and a Lean
 literal already share. -/
 
 #guard rendersSyntax (exprTerm (.numLit 0.1)) `(.numLit 0.1)
+-- A BigInt literal prints as the integer it is, at any size.
+#guard rendersSyntax (exprTerm (.bigintLit 42)) `(.bigintLit 42)
+#guard rendersSyntax (exprTerm (.bigintLit (2 ^ 64))) `(.bigintLit 18446744073709551616)
+#guard rendersSyntax (exprTerm (.bigintLit (-3))) `(.bigintLit (-3))
 #guard rendersSyntax (exprTerm (.numLit 5)) `(.numLit 5)
 #guard rendersSyntax (exprTerm (.numLit 1e21)) `(.numLit 1e+21)
 #guard rendersSyntax (exprTerm (.numLit 1e-7)) `(.numLit 1e-7)
