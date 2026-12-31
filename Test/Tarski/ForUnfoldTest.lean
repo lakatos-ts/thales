@@ -41,7 +41,8 @@ attribute [local simp] evalExpr evalStmt evalStmts evalDeclarators evalNamed
   evalForLoop copyBindings Env.rebind UpdateOp.step
   allocCell getCell readCell writeCell initCell putIdent
   Env.lookup Heap.alloc Heap.read Heap.write
-  applyBinary applyUnary applyStrict BinaryOp.coerces applyCoercing toPrimitive toNumberValue applyCoercing_prim toNumberValue_prim
+  applyBinary applyUnary applyStrict BinaryOp.coerces applyCoercing toPrimitive toNumberValue applyCoercing_prim isBigIntPrim toNumericValue toNumericValue_prim toNumericPrim
+  UpdateOp.stepNumeric toNumberValue_prim
   toNumberPrim toBooleanPrim isStrPrim toStringPrim strictEqValue
   evalBlock evalLoop attempt liftCompletion loopContinues
   DeclKind.isMutable Heap.initial globalEnv runScript runProgram evalProgram

@@ -1,5 +1,6 @@
 import Js.Val
 import Js.Temporal
+import Js.BigInt
 import Tarski.Ast
 
 /-! The value domain, the heap, environments, and completions.

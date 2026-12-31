@@ -67,7 +67,7 @@ attribute [local simp] evalExpr evalNamed evalStmt evalStmts evalForIn bindForIn
   Obj.ownProperty Obj.getOwnProperty Obj.ownKeys Obj.stringKeys Obj.isArray
   Obj.arrayLength? Key.str? Key.sym? Key.arrayIndex?
   propGet arrayIndex? digitsToNat
-  applyBinary BinaryOp.coerces applyCoercing toPrimitive toNumberValue applyCoercing_prim toNumberValue_prim
+  applyBinary BinaryOp.coerces applyCoercing toPrimitive toNumberValue applyCoercing_prim isBigIntPrim toNumberValue_prim
   toNumberPrim toBooleanPrim isStrPrim toStringPrim
   attempt liftCompletion loopContinues undefValue
   ExceptT.run_bind Except.map throwJsError throwCompletion

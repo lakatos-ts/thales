@@ -180,6 +180,7 @@ attribute [tarski_eval]
 -- the evaluator only dispatches onto it.
 attribute [tarski_eval]
   applyBinary applyUnary applyStrict applyCoercing BinaryOp.coerces BinaryOp.numericOnly
+  isBigIntPrim toNumericPrim UpdateOp.stepNumeric liftRefusal
   looselyEqual looseEqValue looseEqPrim looseEqNum isNullish
   toPrimitive toNumberPrim toBooleanPrim LogicalOp.takesRight toStringPrim isStrPrim
   PrimHint.name
@@ -202,12 +203,20 @@ keeps the `*UnfoldTest` files — each of which coerces once per
 iteration — near where they were. -/
 
 @[tarski_eval] theorem applyCoercing_prim (op : BinaryOp) (a b : Js.JsVal) :
-    applyCoercing op (.prim a) (.prim b) = pure (applyBinary op a b) := by
+    applyCoercing op (.prim a) (.prim b)
+      = if isBigIntPrim a || isBigIntPrim b then liftRefusal (bigintBinary op a b)
+        else pure (applyBinary op a b) := by
   cases op <;> (rw [applyCoercing]; simp [toPrimitive]) <;> simp
 
 @[tarski_eval] theorem toNumberValue_prim (p : Js.JsVal) :
-    toNumberValue (.prim p) = pure (toNumberPrim p) := by
+    toNumberValue (.prim p)
+      = if isBigIntPrim p then throwJsError .typeError "Cannot convert a BigInt value to a number"
+        else pure (toNumberPrim p) := by
   rw [toNumberValue]; simp [toPrimitive]
+
+@[tarski_eval] theorem toNumericValue_prim (p : Js.JsVal) :
+    toNumericValue (.prim p) = pure (toNumericPrim p) := by
+  rw [toNumericValue]; simp [toPrimitive]
 
 @[tarski_eval] theorem toStringValue_prim (p : Js.JsVal) :
     toStringValue (.prim p) = pure (toStringPrim p) := by
