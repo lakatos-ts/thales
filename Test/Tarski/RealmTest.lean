@@ -15,8 +15,8 @@ open Tarski
 
 /-! ## The shape -/
 
-#guard Heap.initial.cells.size == 42
-#guard Heap.initial.objects.size == 391
+#guard Heap.initial.cells.size == 43
+#guard Heap.initial.objects.size == 398
 
 /-! ## Each kind's prototype
 
@@ -68,7 +68,7 @@ constructor object. -/
         | some c => c.value == some (.obj k.ctorRef)
         | none => false)
 
-#guard globalEnv.length == 28
+#guard globalEnv.length == 29
 
 /-! ## `Error.prototype.toString` -/
 
@@ -1310,3 +1310,45 @@ private def isTemporalClass (ctor proto : Ref) (tag : String) : Bool :=
             enumerable := false, configurable := true }
 #guard (Heap.initial.readObj durationProtoRef).bind (·.getOwnProperty "total")
   == some (Property.method (.obj (DurationFn.ref .total)))
+
+/-! ## `BigInt` (#168)
+
+`BigInt` is a function bound in a writable cell appended after
+`Temporal`'s. Its prototype is an ordinary object: it has no
+`[[BigIntData]]`, so `BigInt.prototype.valueOf()` throws. -/
+
+#guard Env.lookup globalEnv "BigInt" == some bigintCellRef
+#guard (Heap.initial.read bigintCellRef).bind (·.value) == some (.obj (BigIntFn.ref .ctor))
+#guard (Heap.initial.read bigintCellRef).map (·.mutable) == some true
+#guard BigIntFn.ref .ctor == 391 && bigintProtoRef == 392
+#guard (BigIntFn.all.drop 1).map BigIntFn.ref == (List.range 5).map (· + 393)
+
+#guard BigIntFn.all.all fun f =>
+  match Heap.initial.readObj f.ref with
+  | some o =>
+    (match o.callable with
+     | some (.native (.bigint g)) => g == f
+     | _ => false)
+      && o.getOwnProperty "name" == some (Property.attribute (.prim (.str f.name)))
+      && o.getOwnProperty "length" == some (Property.attribute (Value.ofNat f.length))
+  | none => false
+
+#guard match Heap.initial.readObj (BigIntFn.ref .ctor) with
+  | some o =>
+    o.getOwnProperty "prototype" == some (Property.constant (.obj bigintProtoRef))
+      && o.getOwnProperty "asIntN" == some (Property.method (.obj (BigIntFn.ref .asIntN)))
+      && o.getOwnProperty "asUintN" == some (Property.method (.obj (BigIntFn.ref .asUintN)))
+  | none => false
+
+#guard match Heap.initial.readObj bigintProtoRef with
+  | some o =>
+    o.proto == some objectProtoRef
+      && o.kind == .ordinary
+      && o.getOwnProperty "constructor" == some (Property.method (.obj (BigIntFn.ref .ctor)))
+      && o.getOwnProperty "toString" == some (Property.method (.obj (BigIntFn.ref .«toString»)))
+      && o.getOwnProperty "valueOf" == some (Property.method (.obj (BigIntFn.ref .valueOf)))
+      && o.getOwnProperty "toLocaleString"
+        == some (Property.method (.obj (BigIntFn.ref .toLocaleString)))
+      && o.getOwnProperty WellKnownSymbol.toStringTag.key
+        == some (Property.attribute (.prim (.str "BigInt")))
+  | none => false

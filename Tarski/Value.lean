@@ -1075,6 +1075,45 @@ def PlainMonthDayFn.length : PlainMonthDayFn → Nat
   | .valueOf => 0
   | .toPlainDate => 1
 
+/-- `BigInt`'s members: the function, its two statics, and its
+prototype's three methods, in the order the realm lays them out. -/
+inductive BigIntFn where
+  /-- `BigInt`. -/
+  | ctor
+  /-- `BigInt.asIntN`. -/
+  | asIntN
+  /-- `BigInt.asUintN`. -/
+  | asUintN
+  /-- `BigInt.prototype.toString`. -/
+  | «toString»
+  /-- `BigInt.prototype.valueOf`. -/
+  | valueOf
+  /-- `BigInt.prototype.toLocaleString`. -/
+  | toLocaleString
+deriving Repr, DecidableEq, Inhabited
+
+/-- Every member, in realm order. -/
+def BigIntFn.all : List BigIntFn :=
+  [ .ctor, .asIntN, .asUintN, .«toString», .valueOf, .toLocaleString ]
+
+/-- A member's `name` property. -/
+def BigIntFn.name : BigIntFn → String
+  | .ctor => "BigInt"
+  | .asIntN => "asIntN"
+  | .asUintN => "asUintN"
+  | .«toString» => "toString"
+  | .valueOf => "valueOf"
+  | .toLocaleString => "toLocaleString"
+
+/-- A member's `length` property. -/
+def BigIntFn.length : BigIntFn → Nat
+  | .ctor => 1
+  | .asIntN => 2
+  | .asUintN => 2
+  | .«toString» => 0
+  | .valueOf => 0
+  | .toLocaleString => 0
+
 /-- A `Temporal` member: its class and which member of it. -/
 inductive TemporalFn where
   | plainTime (f : PlainTimeFn)
@@ -1497,6 +1536,8 @@ inductive NativeFn where
   /-- A member of the `Temporal` namespace's classes. One constructor over
   `TemporalFn`, as `string` is over `StringFn`. -/
   | temporal (f : TemporalFn)
+  /-- A member of the `BigInt` surface, one constructor over `BigIntFn`. -/
+  | bigint (f : BigIntFn)
 deriving Repr, DecidableEq, Inhabited
 
 /-- A bound function exotic object's three internal slots plus the one
@@ -1677,6 +1718,8 @@ inductive ObjKind where
   | opaque (kind : String)
   /-- A `Temporal` instance and the record it holds. -/
   | temporal (slot : TemporalSlot)
+  /-- A BigInt object's `[[BigIntData]]`: what `Object(1n)` makes. -/
+  | bigint (value : Int)
 deriving Repr, DecidableEq, Inhabited
 
 /-- An accessor property's two functions. Named `getter` and `setter`
