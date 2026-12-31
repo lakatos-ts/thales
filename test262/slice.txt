@@ -170,11 +170,17 @@ test/language/global-code
 test/built-ins/Iterator
 
 # `Temporal` (#161), a class at a time. Intl is outside the model, so the
-# only calendar is `iso8601`; tests that need a time zone, a BigInt, or a
-# Proxy stay failing or unsupported.
+# only calendar is `iso8601`; tests that need a time zone or a Proxy stay
+# failing or unsupported.
 test/built-ins/Temporal/PlainTime
 test/built-ins/Temporal/Duration
 test/built-ins/Temporal/PlainDate
 test/built-ins/Temporal/PlainDateTime
 test/built-ins/Temporal/PlainYearMonth
 test/built-ins/Temporal/PlainMonthDay
+
+# BigInt (#168). The operators' own tests are under `language/expressions`,
+# above. The typed arrays, `DataView`, and `Atomics` members that take a
+# BigInt are outside the model.
+test/built-ins/BigInt
+test/language/literals/bigint

@@ -3,16 +3,16 @@ import Tarski.Format
 
 /-! Literals the model has no value for: `Expr.unsupported`.
 
-A regular expression literal and a BigInt literal decode rather than
-refuse the document, so a program that only mentions one still runs.
-test262's `temporalHelpers.js` is why: it holds a regular expression in a
-top-level `const` and BigInt literals in helpers most tests never call.
+A regular expression literal decodes rather than refuses the document, so
+a program that only mentions one still runs. test262's
+`temporalHelpers.js` is why: it holds a regular expression in a top-level
+`const`.
 
-What must hold is that the deferral never turns into a verdict. A BigInt
-literal ends the run as unsupported when it is evaluated; a regular
+What must hold is that the deferral never turns into a verdict. A regular
 expression evaluates to an opaque object, and the run ends as unsupported
-at the first read or write of one of its properties. Neither is a throw,
-so no `catch` takes it. -/
+at the first read or write of one of its properties. That is not a throw,
+so no `catch` takes it. `Expr.unsupported` itself, evaluated under any
+other kind, ends the run the same way. -/
 
 open Tarski
 
@@ -27,7 +27,8 @@ private def outcome (p : Program) : String :=
   | some (.ok (some v), _) => formatValue v
 
 private def regex : Expr := .unsupported "RegularExpressionLiteral"
-private def bigint : Expr := .unsupported "BigIntLiteral"
+/-- A placeholder of a kind nothing gives a value to. -/
+private def other : Expr := .unsupported "SomeLiteral"
 
 private def constVar (name : String) (value : Expr) : Stmt :=
   .varDecl .const [{ target := name, init := some value }]
@@ -38,19 +39,18 @@ private def tryCatch (body : Stmt) : Stmt :=
 
 /-! ## A literal nothing evaluates is harmless -/
 
--- `function f() { return 2n; } 1;` — the literal is in a body never called.
-#guard outcome [.funcDecl "f" [] [.returnStmt (some bigint)], .exprStmt (.numLit 1.0)] == "1"
+-- The placeholder is in a body never called.
+#guard outcome [.funcDecl "f" [] [.returnStmt (some other)], .exprStmt (.numLit 1.0)] == "1"
 
--- `false ? 2n : 1;`
-#guard outcome [.exprStmt (.cond (.boolLit false) bigint (.numLit 1.0))] == "1"
+-- In the branch not taken.
+#guard outcome [.exprStmt (.cond (.boolLit false) other (.numLit 1.0))] == "1"
 
-/-! ## A BigInt literal ends the run when evaluated -/
+/-! ## A placeholder with no value ends the run when evaluated -/
 
--- `2n;`
-#guard outcome [.exprStmt bigint] == "unsupported: BigIntLiteral"
+#guard outcome [.exprStmt other] == "unsupported: SomeLiteral"
 
--- `try { 2n; } catch (e) { "caught"; }` — not a throw, so not caught.
-#guard outcome [tryCatch (.exprStmt bigint)] == "unsupported: BigIntLiteral"
+-- Not a throw, so not caught.
+#guard outcome [tryCatch (.exprStmt other)] == "unsupported: SomeLiteral"
 
 /-! ## A regular expression is an object until it is used -/
 
