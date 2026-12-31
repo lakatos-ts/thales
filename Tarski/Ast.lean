@@ -399,13 +399,12 @@ inductive Expr where
   `SyntaxError` `spread` is. -/
   | hole
   /-- A literal the evaluator has no value for — the bridge's
-  `Unsupported` placeholder for a `RegularExpressionLiteral` or a
-  `BigIntLiteral`, carrying that kind. The decoder lets it through in
-  expression position. Evaluating a BigInt literal ends the run with
-  `Completion.unsupported`; a regular expression evaluates to an opaque
-  object (`ObjKind.opaque`) and it is the first read or write of one of
-  its properties that ends the run. Either way a program that only
-  *mentions* one still runs. -/
+  `Unsupported` placeholder for a `RegularExpressionLiteral`, carrying
+  that kind. The decoder lets it through in expression position. A
+  regular expression evaluates to an opaque object (`ObjKind.opaque`) and
+  it is the first read or write of one of its properties that ends the
+  run, so a program that only *mentions* one still runs. Any other kind
+  ends the run with `Completion.unsupported` when it is evaluated. -/
   | unsupported (kind : String)
 
 /-- ESTree `Property.key`. A `name` is what an `Identifier` key, a string

@@ -339,6 +339,14 @@ jobs:
           out=$(.lake/build/bin/tarski run Test/Tarski/fixtures/temporal.json)
           test "$out" = "true" || { echo "expected true, got $out"; exit 1; }
 
+      # BigInt (#168) through the bridge: literals in every base, the
+      # operators and their refusals, the exact relations with Number, and
+      # the `BigInt` global with its wrapper object.
+      - name: Run the bigint script
+        run: |
+          out=$(.lake/build/bin/tarski run Test/Tarski/fixtures/bigint.json)
+          test "$out" = "true" || { echo "expected true, got $out"; exit 1; }
+
   test262-slice:
     name: test262 slice ${{ matrix.shard }}/3
     needs: changes

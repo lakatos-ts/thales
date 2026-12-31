@@ -9,18 +9,17 @@ Strict in both directions: a node kind outside the slice is
 things to a caller — the first says "tarski does not evaluate this
 program yet", the second says "whatever produced this JSON is broken".
 
-Two `unsupported` kinds are **deferred** rather than refused
-(`deferredKinds`): a regular expression literal and a BigInt literal in
-expression position decode to `Expr.unsupported`, and the run is
-unsupported only if it evaluates a BigInt literal or reads or writes a
-property of a regular expression (which evaluates to an opaque object). test262's `temporalHelpers.js`
-spells both in helpers most of its tests never call, and refusing the
-document would refuse every one of them.
+One `unsupported` kind is **deferred** rather than refused
+(`deferredKinds`): a regular expression literal in expression position
+decodes to `Expr.unsupported`, which evaluates to an opaque object, and
+the run is unsupported only if it reads or writes a property of one.
+test262's `temporalHelpers.js` holds one in a top-level `const` most of
+its tests never touch, and refusing the document would refuse every one
+of them.
 
-A bridge that carries a BigInt literal's value sends a `BigIntLiteral`
-node instead of the placeholder (#168), and that decodes to
-`Expr.bigintLit`. The placeholder is what the bridge before it sends, so
-its deferral stays until no pinned release can produce it.
+A BigInt literal is not a placeholder at all: the bridge sends a
+`BigIntLiteral` node carrying the value (#168), and that decodes to
+`Expr.bigintLit`.
 
 `Lean.Data.Json` is imported here and nowhere else in the evaluator, so
 `Tarski.Eval`'s import footprint stays `Js` plus its own AST.
@@ -94,7 +93,7 @@ abbrev DecodeM := StateT Nat (Except DecodeError)
 `Expr.unsupported` instead of refusing the document. Each is a literal:
 it binds nothing, hoists nothing, and has no early errors this decoder
 would have to check, so the only thing the evaluator lacks is its value. -/
-def deferredKinds : List String := ["RegularExpressionLiteral", "BigIntLiteral"]
+def deferredKinds : List String := ["RegularExpressionLiteral"]
 
 private def bad {α : Type} (msg : String) : DecodeM α :=
   throw (.malformed msg)

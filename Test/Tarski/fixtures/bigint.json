@@ -1,0 +1,1959 @@
+{
+  "type": "Program",
+  "sourceType": "script",
+  "body": [
+    {
+      "type": "ExpressionStatement",
+      "expression": {
+        "type": "Literal",
+        "value": "use strict",
+        "raw": "\"use strict\""
+      },
+      "directive": "use strict"
+    },
+    {
+      "type": "VariableDeclaration",
+      "kind": "var",
+      "declarations": [
+        {
+          "type": "VariableDeclarator",
+          "id": {
+            "type": "Identifier",
+            "name": "failed"
+          },
+          "init": {
+            "type": "ArrayExpression",
+            "elements": []
+          }
+        }
+      ]
+    },
+    {
+      "type": "FunctionDeclaration",
+      "id": {
+        "type": "Identifier",
+        "name": "check"
+      },
+      "params": [
+        {
+          "type": "Identifier",
+          "name": "name"
+        },
+        {
+          "type": "Identifier",
+          "name": "actual"
+        },
+        {
+          "type": "Identifier",
+          "name": "expected"
+        }
+      ],
+      "body": {
+        "type": "BlockStatement",
+        "body": [
+          {
+            "type": "IfStatement",
+            "test": {
+              "type": "UnaryExpression",
+              "operator": "!",
+              "argument": {
+                "type": "LogicalExpression",
+                "operator": "&&",
+                "left": {
+                  "type": "BinaryExpression",
+                  "operator": "===",
+                  "left": {
+                    "type": "UnaryExpression",
+                    "operator": "typeof",
+                    "argument": {
+                      "type": "Identifier",
+                      "name": "actual"
+                    },
+                    "prefix": true
+                  },
+                  "right": {
+                    "type": "UnaryExpression",
+                    "operator": "typeof",
+                    "argument": {
+                      "type": "Identifier",
+                      "name": "expected"
+                    },
+                    "prefix": true
+                  }
+                },
+                "right": {
+                  "type": "BinaryExpression",
+                  "operator": "===",
+                  "left": {
+                    "type": "Identifier",
+                    "name": "actual"
+                  },
+                  "right": {
+                    "type": "Identifier",
+                    "name": "expected"
+                  }
+                }
+              },
+              "prefix": true
+            },
+            "consequent": {
+              "type": "ExpressionStatement",
+              "expression": {
+                "type": "CallExpression",
+                "callee": {
+                  "type": "MemberExpression",
+                  "object": {
+                    "type": "Identifier",
+                    "name": "failed"
+                  },
+                  "property": {
+                    "type": "Identifier",
+                    "name": "push"
+                  },
+                  "computed": false
+                },
+                "arguments": [
+                  {
+                    "type": "Identifier",
+                    "name": "name"
+                  }
+                ]
+              }
+            },
+            "alternate": null
+          }
+        ]
+      },
+      "async": false,
+      "generator": false
+    },
+    {
+      "type": "FunctionDeclaration",
+      "id": {
+        "type": "Identifier",
+        "name": "thrown"
+      },
+      "params": [
+        {
+          "type": "Identifier",
+          "name": "f"
+        }
+      ],
+      "body": {
+        "type": "BlockStatement",
+        "body": [
+          {
+            "type": "TryStatement",
+            "block": {
+              "type": "BlockStatement",
+              "body": [
+                {
+                  "type": "ExpressionStatement",
+                  "expression": {
+                    "type": "CallExpression",
+                    "callee": {
+                      "type": "Identifier",
+                      "name": "f"
+                    },
+                    "arguments": []
+                  }
+                }
+              ]
+            },
+            "handler": {
+              "type": "CatchClause",
+              "param": {
+                "type": "Identifier",
+                "name": "e"
+              },
+              "body": {
+                "type": "BlockStatement",
+                "body": [
+                  {
+                    "type": "ReturnStatement",
+                    "argument": {
+                      "type": "MemberExpression",
+                      "object": {
+                        "type": "Identifier",
+                        "name": "e"
+                      },
+                      "property": {
+                        "type": "Identifier",
+                        "name": "name"
+                      },
+                      "computed": false
+                    }
+                  }
+                ]
+              }
+            },
+            "finalizer": null
+          },
+          {
+            "type": "ReturnStatement",
+            "argument": {
+              "type": "Literal",
+              "value": "none",
+              "raw": "\"none\""
+            }
+          }
+        ]
+      },
+      "async": false,
+      "generator": false
+    },
+    {
+      "type": "ExpressionStatement",
+      "expression": {
+        "type": "CallExpression",
+        "callee": {
+          "type": "Identifier",
+          "name": "check"
+        },
+        "arguments": [
+          {
+            "type": "Literal",
+            "value": "bases",
+            "raw": "\"bases\""
+          },
+          {
+            "type": "BinaryExpression",
+            "operator": "-",
+            "left": {
+              "type": "BinaryExpression",
+              "operator": "+",
+              "left": {
+                "type": "BigIntLiteral",
+                "value": "31",
+                "raw": "0x1Fn"
+              },
+              "right": {
+                "type": "BinaryExpression",
+                "operator": "*",
+                "left": {
+                  "type": "BigIntLiteral",
+                  "value": "1000",
+                  "raw": "1_000n"
+                },
+                "right": {
+                  "type": "BigIntLiteral",
+                  "value": "2",
+                  "raw": "0b10n"
+                }
+              }
+            },
+            "right": {
+              "type": "BigIntLiteral",
+              "value": "7",
+              "raw": "0o7n"
+            }
+          },
+          {
+            "type": "BigIntLiteral",
+            "value": "2024",
+            "raw": "2024n"
+          }
+        ]
+      }
+    },
+    {
+      "type": "ExpressionStatement",
+      "expression": {
+        "type": "CallExpression",
+        "callee": {
+          "type": "Identifier",
+          "name": "check"
+        },
+        "arguments": [
+          {
+            "type": "Literal",
+            "value": "typeof",
+            "raw": "\"typeof\""
+          },
+          {
+            "type": "UnaryExpression",
+            "operator": "typeof",
+            "argument": {
+              "type": "BigIntLiteral",
+              "value": "1",
+              "raw": "1n"
+            },
+            "prefix": true
+          },
+          {
+            "type": "Literal",
+            "value": "bigint",
+            "raw": "\"bigint\""
+          }
+        ]
+      }
+    },
+    {
+      "type": "ExpressionStatement",
+      "expression": {
+        "type": "CallExpression",
+        "callee": {
+          "type": "Identifier",
+          "name": "check"
+        },
+        "arguments": [
+          {
+            "type": "Literal",
+            "value": "past 2^53",
+            "raw": "\"past 2^53\""
+          },
+          {
+            "type": "BinaryExpression",
+            "operator": "-",
+            "left": {
+              "type": "BigIntLiteral",
+              "value": "9007199254740993",
+              "raw": "9007199254740993n"
+            },
+            "right": {
+              "type": "BigIntLiteral",
+              "value": "9007199254740992",
+              "raw": "9007199254740992n"
+            }
+          },
+          {
+            "type": "BigIntLiteral",
+            "value": "1",
+            "raw": "1n"
+          }
+        ]
+      }
+    },
+    {
+      "type": "ExpressionStatement",
+      "expression": {
+        "type": "CallExpression",
+        "callee": {
+          "type": "Identifier",
+          "name": "check"
+        },
+        "arguments": [
+          {
+            "type": "Literal",
+            "value": "exponent",
+            "raw": "\"exponent\""
+          },
+          {
+            "type": "BinaryExpression",
+            "operator": "**",
+            "left": {
+              "type": "BigIntLiteral",
+              "value": "2",
+              "raw": "2n"
+            },
+            "right": {
+              "type": "BigIntLiteral",
+              "value": "64",
+              "raw": "64n"
+            }
+          },
+          {
+            "type": "BigIntLiteral",
+            "value": "18446744073709551616",
+            "raw": "18446744073709551616n"
+          }
+        ]
+      }
+    },
+    {
+      "type": "ExpressionStatement",
+      "expression": {
+        "type": "CallExpression",
+        "callee": {
+          "type": "Identifier",
+          "name": "check"
+        },
+        "arguments": [
+          {
+            "type": "Literal",
+            "value": "divide truncates",
+            "raw": "\"divide truncates\""
+          },
+          {
+            "type": "BinaryExpression",
+            "operator": "/",
+            "left": {
+              "type": "BigIntLiteral",
+              "value": "7",
+              "raw": "7n"
+            },
+            "right": {
+              "type": "UnaryExpression",
+              "operator": "-",
+              "argument": {
+                "type": "BigIntLiteral",
+                "value": "2",
+                "raw": "2n"
+              },
+              "prefix": true
+            }
+          },
+          {
+            "type": "UnaryExpression",
+            "operator": "-",
+            "argument": {
+              "type": "BigIntLiteral",
+              "value": "3",
+              "raw": "3n"
+            },
+            "prefix": true
+          }
+        ]
+      }
+    },
+    {
+      "type": "ExpressionStatement",
+      "expression": {
+        "type": "CallExpression",
+        "callee": {
+          "type": "Identifier",
+          "name": "check"
+        },
+        "arguments": [
+          {
+            "type": "Literal",
+            "value": "remainder takes the dividend's sign",
+            "raw": "\"remainder takes the dividend's sign\""
+          },
+          {
+            "type": "BinaryExpression",
+            "operator": "%",
+            "left": {
+              "type": "UnaryExpression",
+              "operator": "-",
+              "argument": {
+                "type": "BigIntLiteral",
+                "value": "7",
+                "raw": "7n"
+              },
+              "prefix": true
+            },
+            "right": {
+              "type": "BigIntLiteral",
+              "value": "3",
+              "raw": "3n"
+            }
+          },
+          {
+            "type": "UnaryExpression",
+            "operator": "-",
+            "argument": {
+              "type": "BigIntLiteral",
+              "value": "1",
+              "raw": "1n"
+            },
+            "prefix": true
+          }
+        ]
+      }
+    },
+    {
+      "type": "ExpressionStatement",
+      "expression": {
+        "type": "CallExpression",
+        "callee": {
+          "type": "Identifier",
+          "name": "check"
+        },
+        "arguments": [
+          {
+            "type": "Literal",
+            "value": "and",
+            "raw": "\"and\""
+          },
+          {
+            "type": "BinaryExpression",
+            "operator": "&",
+            "left": {
+              "type": "BigIntLiteral",
+              "value": "5",
+              "raw": "5n"
+            },
+            "right": {
+              "type": "BigIntLiteral",
+              "value": "3",
+              "raw": "3n"
+            }
+          },
+          {
+            "type": "BigIntLiteral",
+            "value": "1",
+            "raw": "1n"
+          }
+        ]
+      }
+    },
+    {
+      "type": "ExpressionStatement",
+      "expression": {
+        "type": "CallExpression",
+        "callee": {
+          "type": "Identifier",
+          "name": "check"
+        },
+        "arguments": [
+          {
+            "type": "Literal",
+            "value": "or",
+            "raw": "\"or\""
+          },
+          {
+            "type": "BinaryExpression",
+            "operator": "|",
+            "left": {
+              "type": "BigIntLiteral",
+              "value": "5",
+              "raw": "5n"
+            },
+            "right": {
+              "type": "BigIntLiteral",
+              "value": "3",
+              "raw": "3n"
+            }
+          },
+          {
+            "type": "BigIntLiteral",
+            "value": "7",
+            "raw": "7n"
+          }
+        ]
+      }
+    },
+    {
+      "type": "ExpressionStatement",
+      "expression": {
+        "type": "CallExpression",
+        "callee": {
+          "type": "Identifier",
+          "name": "check"
+        },
+        "arguments": [
+          {
+            "type": "Literal",
+            "value": "xor",
+            "raw": "\"xor\""
+          },
+          {
+            "type": "BinaryExpression",
+            "operator": "^",
+            "left": {
+              "type": "BigIntLiteral",
+              "value": "5",
+              "raw": "5n"
+            },
+            "right": {
+              "type": "UnaryExpression",
+              "operator": "-",
+              "argument": {
+                "type": "BigIntLiteral",
+                "value": "3",
+                "raw": "3n"
+              },
+              "prefix": true
+            }
+          },
+          {
+            "type": "UnaryExpression",
+            "operator": "-",
+            "argument": {
+              "type": "BigIntLiteral",
+              "value": "8",
+              "raw": "8n"
+            },
+            "prefix": true
+          }
+        ]
+      }
+    },
+    {
+      "type": "ExpressionStatement",
+      "expression": {
+        "type": "CallExpression",
+        "callee": {
+          "type": "Identifier",
+          "name": "check"
+        },
+        "arguments": [
+          {
+            "type": "Literal",
+            "value": "not",
+            "raw": "\"not\""
+          },
+          {
+            "type": "UnaryExpression",
+            "operator": "~",
+            "argument": {
+              "type": "BigIntLiteral",
+              "value": "5",
+              "raw": "5n"
+            },
+            "prefix": true
+          },
+          {
+            "type": "UnaryExpression",
+            "operator": "-",
+            "argument": {
+              "type": "BigIntLiteral",
+              "value": "6",
+              "raw": "6n"
+            },
+            "prefix": true
+          }
+        ]
+      }
+    },
+    {
+      "type": "ExpressionStatement",
+      "expression": {
+        "type": "CallExpression",
+        "callee": {
+          "type": "Identifier",
+          "name": "check"
+        },
+        "arguments": [
+          {
+            "type": "Literal",
+            "value": "left shift",
+            "raw": "\"left shift\""
+          },
+          {
+            "type": "BinaryExpression",
+            "operator": "<<",
+            "left": {
+              "type": "BigIntLiteral",
+              "value": "1",
+              "raw": "1n"
+            },
+            "right": {
+              "type": "BigIntLiteral",
+              "value": "70",
+              "raw": "70n"
+            }
+          },
+          {
+            "type": "BigIntLiteral",
+            "value": "1180591620717411303424",
+            "raw": "1180591620717411303424n"
+          }
+        ]
+      }
+    },
+    {
+      "type": "ExpressionStatement",
+      "expression": {
+        "type": "CallExpression",
+        "callee": {
+          "type": "Identifier",
+          "name": "check"
+        },
+        "arguments": [
+          {
+            "type": "Literal",
+            "value": "right shift floors",
+            "raw": "\"right shift floors\""
+          },
+          {
+            "type": "BinaryExpression",
+            "operator": ">>",
+            "left": {
+              "type": "UnaryExpression",
+              "operator": "-",
+              "argument": {
+                "type": "BigIntLiteral",
+                "value": "9",
+                "raw": "9n"
+              },
+              "prefix": true
+            },
+            "right": {
+              "type": "BigIntLiteral",
+              "value": "1",
+              "raw": "1n"
+            }
+          },
+          {
+            "type": "UnaryExpression",
+            "operator": "-",
+            "argument": {
+              "type": "BigIntLiteral",
+              "value": "5",
+              "raw": "5n"
+            },
+            "prefix": true
+          }
+        ]
+      }
+    },
+    {
+      "type": "ExpressionStatement",
+      "expression": {
+        "type": "CallExpression",
+        "callee": {
+          "type": "Identifier",
+          "name": "check"
+        },
+        "arguments": [
+          {
+            "type": "Literal",
+            "value": "less than a Number",
+            "raw": "\"less than a Number\""
+          },
+          {
+            "type": "BinaryExpression",
+            "operator": "<",
+            "left": {
+              "type": "BigIntLiteral",
+              "value": "1",
+              "raw": "1n"
+            },
+            "right": {
+              "type": "Literal",
+              "value": 1.5,
+              "raw": "1.5"
+            }
+          },
+          {
+            "type": "Literal",
+            "value": true,
+            "raw": "true"
+          }
+        ]
+      }
+    },
+    {
+      "type": "ExpressionStatement",
+      "expression": {
+        "type": "CallExpression",
+        "callee": {
+          "type": "Identifier",
+          "name": "check"
+        },
+        "arguments": [
+          {
+            "type": "Literal",
+            "value": "exact past 2^53",
+            "raw": "\"exact past 2^53\""
+          },
+          {
+            "type": "BinaryExpression",
+            "operator": ">",
+            "left": {
+              "type": "BigIntLiteral",
+              "value": "9007199254740993",
+              "raw": "9007199254740993n"
+            },
+            "right": {
+              "type": "Literal",
+              "value": 9007199254740992,
+              "raw": "9007199254740992"
+            }
+          },
+          {
+            "type": "Literal",
+            "value": true,
+            "raw": "true"
+          }
+        ]
+      }
+    },
+    {
+      "type": "ExpressionStatement",
+      "expression": {
+        "type": "CallExpression",
+        "callee": {
+          "type": "Identifier",
+          "name": "check"
+        },
+        "arguments": [
+          {
+            "type": "Literal",
+            "value": "loosely equal to a Number",
+            "raw": "\"loosely equal to a Number\""
+          },
+          {
+            "type": "BinaryExpression",
+            "operator": "==",
+            "left": {
+              "type": "BigIntLiteral",
+              "value": "2",
+              "raw": "2n"
+            },
+            "right": {
+              "type": "Literal",
+              "value": 2,
+              "raw": "2"
+            }
+          },
+          {
+            "type": "Literal",
+            "value": true,
+            "raw": "true"
+          }
+        ]
+      }
+    },
+    {
+      "type": "ExpressionStatement",
+      "expression": {
+        "type": "CallExpression",
+        "callee": {
+          "type": "Identifier",
+          "name": "check"
+        },
+        "arguments": [
+          {
+            "type": "Literal",
+            "value": "never strictly equal to one",
+            "raw": "\"never strictly equal to one\""
+          },
+          {
+            "type": "BinaryExpression",
+            "operator": "===",
+            "left": {
+              "type": "BigIntLiteral",
+              "value": "2",
+              "raw": "2n"
+            },
+            "right": {
+              "type": "Literal",
+              "value": 2,
+              "raw": "2"
+            }
+          },
+          {
+            "type": "Literal",
+            "value": false,
+            "raw": "false"
+          }
+        ]
+      }
+    },
+    {
+      "type": "ExpressionStatement",
+      "expression": {
+        "type": "CallExpression",
+        "callee": {
+          "type": "Identifier",
+          "name": "check"
+        },
+        "arguments": [
+          {
+            "type": "Literal",
+            "value": "loosely equal to a String",
+            "raw": "\"loosely equal to a String\""
+          },
+          {
+            "type": "BinaryExpression",
+            "operator": "==",
+            "left": {
+              "type": "BigIntLiteral",
+              "value": "31",
+              "raw": "31n"
+            },
+            "right": {
+              "type": "Literal",
+              "value": "0x1F",
+              "raw": "\"0x1F\""
+            }
+          },
+          {
+            "type": "Literal",
+            "value": true,
+            "raw": "true"
+          }
+        ]
+      }
+    },
+    {
+      "type": "VariableDeclaration",
+      "kind": "var",
+      "declarations": [
+        {
+          "type": "VariableDeclarator",
+          "id": {
+            "type": "Identifier",
+            "name": "i"
+          },
+          "init": {
+            "type": "BigIntLiteral",
+            "value": "0",
+            "raw": "0n"
+          }
+        }
+      ]
+    },
+    {
+      "type": "ExpressionStatement",
+      "expression": {
+        "type": "UpdateExpression",
+        "operator": "++",
+        "argument": {
+          "type": "Identifier",
+          "name": "i"
+        },
+        "prefix": false
+      }
+    },
+    {
+      "type": "ExpressionStatement",
+      "expression": {
+        "type": "AssignmentExpression",
+        "operator": "+=",
+        "left": {
+          "type": "Identifier",
+          "name": "i"
+        },
+        "right": {
+          "type": "BigIntLiteral",
+          "value": "41",
+          "raw": "41n"
+        }
+      }
+    },
+    {
+      "type": "ExpressionStatement",
+      "expression": {
+        "type": "CallExpression",
+        "callee": {
+          "type": "Identifier",
+          "name": "check"
+        },
+        "arguments": [
+          {
+            "type": "Literal",
+            "value": "update and compound assignment",
+            "raw": "\"update and compound assignment\""
+          },
+          {
+            "type": "Identifier",
+            "name": "i"
+          },
+          {
+            "type": "BigIntLiteral",
+            "value": "42",
+            "raw": "42n"
+          }
+        ]
+      }
+    },
+    {
+      "type": "ExpressionStatement",
+      "expression": {
+        "type": "CallExpression",
+        "callee": {
+          "type": "Identifier",
+          "name": "check"
+        },
+        "arguments": [
+          {
+            "type": "Literal",
+            "value": "template",
+            "raw": "\"template\""
+          },
+          {
+            "type": "TemplateLiteral",
+            "quasis": [
+              {
+                "type": "TemplateElement",
+                "value": {
+                  "cooked": "",
+                  "raw": ""
+                },
+                "tail": false
+              },
+              {
+                "type": "TemplateElement",
+                "value": {
+                  "cooked": "",
+                  "raw": ""
+                },
+                "tail": true
+              }
+            ],
+            "expressions": [
+              {
+                "type": "Identifier",
+                "name": "i"
+              }
+            ]
+          },
+          {
+            "type": "Literal",
+            "value": "42",
+            "raw": "\"42\""
+          }
+        ]
+      }
+    },
+    {
+      "type": "ExpressionStatement",
+      "expression": {
+        "type": "CallExpression",
+        "callee": {
+          "type": "Identifier",
+          "name": "check"
+        },
+        "arguments": [
+          {
+            "type": "Literal",
+            "value": "String",
+            "raw": "\"String\""
+          },
+          {
+            "type": "CallExpression",
+            "callee": {
+              "type": "Identifier",
+              "name": "String"
+            },
+            "arguments": [
+              {
+                "type": "Identifier",
+                "name": "i"
+              }
+            ]
+          },
+          {
+            "type": "Literal",
+            "value": "42",
+            "raw": "\"42\""
+          }
+        ]
+      }
+    },
+    {
+      "type": "ExpressionStatement",
+      "expression": {
+        "type": "CallExpression",
+        "callee": {
+          "type": "Identifier",
+          "name": "check"
+        },
+        "arguments": [
+          {
+            "type": "Literal",
+            "value": "Number",
+            "raw": "\"Number\""
+          },
+          {
+            "type": "CallExpression",
+            "callee": {
+              "type": "Identifier",
+              "name": "Number"
+            },
+            "arguments": [
+              {
+                "type": "Identifier",
+                "name": "i"
+              }
+            ]
+          },
+          {
+            "type": "Literal",
+            "value": 42,
+            "raw": "42"
+          }
+        ]
+      }
+    },
+    {
+      "type": "ExpressionStatement",
+      "expression": {
+        "type": "CallExpression",
+        "callee": {
+          "type": "Identifier",
+          "name": "check"
+        },
+        "arguments": [
+          {
+            "type": "Literal",
+            "value": "radix",
+            "raw": "\"radix\""
+          },
+          {
+            "type": "CallExpression",
+            "callee": {
+              "type": "MemberExpression",
+              "object": {
+                "type": "BigIntLiteral",
+                "value": "255",
+                "raw": "255n"
+              },
+              "property": {
+                "type": "Identifier",
+                "name": "toString"
+              },
+              "computed": false
+            },
+            "arguments": [
+              {
+                "type": "Literal",
+                "value": 16,
+                "raw": "16"
+              }
+            ]
+          },
+          {
+            "type": "Literal",
+            "value": "ff",
+            "raw": "\"ff\""
+          }
+        ]
+      }
+    },
+    {
+      "type": "ExpressionStatement",
+      "expression": {
+        "type": "CallExpression",
+        "callee": {
+          "type": "Identifier",
+          "name": "check"
+        },
+        "arguments": [
+          {
+            "type": "Literal",
+            "value": "BigInt of a Number",
+            "raw": "\"BigInt of a Number\""
+          },
+          {
+            "type": "CallExpression",
+            "callee": {
+              "type": "Identifier",
+              "name": "BigInt"
+            },
+            "arguments": [
+              {
+                "type": "Literal",
+                "value": 1e+21,
+                "raw": "1e21"
+              }
+            ]
+          },
+          {
+            "type": "BigIntLiteral",
+            "value": "1000000000000000000000",
+            "raw": "1000000000000000000000n"
+          }
+        ]
+      }
+    },
+    {
+      "type": "ExpressionStatement",
+      "expression": {
+        "type": "CallExpression",
+        "callee": {
+          "type": "Identifier",
+          "name": "check"
+        },
+        "arguments": [
+          {
+            "type": "Literal",
+            "value": "BigInt of a String",
+            "raw": "\"BigInt of a String\""
+          },
+          {
+            "type": "CallExpression",
+            "callee": {
+              "type": "Identifier",
+              "name": "BigInt"
+            },
+            "arguments": [
+              {
+                "type": "Literal",
+                "value": "0x10",
+                "raw": "\"0x10\""
+              }
+            ]
+          },
+          {
+            "type": "BigIntLiteral",
+            "value": "16",
+            "raw": "16n"
+          }
+        ]
+      }
+    },
+    {
+      "type": "ExpressionStatement",
+      "expression": {
+        "type": "CallExpression",
+        "callee": {
+          "type": "Identifier",
+          "name": "check"
+        },
+        "arguments": [
+          {
+            "type": "Literal",
+            "value": "asIntN",
+            "raw": "\"asIntN\""
+          },
+          {
+            "type": "CallExpression",
+            "callee": {
+              "type": "MemberExpression",
+              "object": {
+                "type": "Identifier",
+                "name": "BigInt"
+              },
+              "property": {
+                "type": "Identifier",
+                "name": "asIntN"
+              },
+              "computed": false
+            },
+            "arguments": [
+              {
+                "type": "Literal",
+                "value": 8,
+                "raw": "8"
+              },
+              {
+                "type": "BigIntLiteral",
+                "value": "255",
+                "raw": "255n"
+              }
+            ]
+          },
+          {
+            "type": "UnaryExpression",
+            "operator": "-",
+            "argument": {
+              "type": "BigIntLiteral",
+              "value": "1",
+              "raw": "1n"
+            },
+            "prefix": true
+          }
+        ]
+      }
+    },
+    {
+      "type": "ExpressionStatement",
+      "expression": {
+        "type": "CallExpression",
+        "callee": {
+          "type": "Identifier",
+          "name": "check"
+        },
+        "arguments": [
+          {
+            "type": "Literal",
+            "value": "asUintN",
+            "raw": "\"asUintN\""
+          },
+          {
+            "type": "CallExpression",
+            "callee": {
+              "type": "MemberExpression",
+              "object": {
+                "type": "Identifier",
+                "name": "BigInt"
+              },
+              "property": {
+                "type": "Identifier",
+                "name": "asUintN"
+              },
+              "computed": false
+            },
+            "arguments": [
+              {
+                "type": "Literal",
+                "value": 8,
+                "raw": "8"
+              },
+              {
+                "type": "UnaryExpression",
+                "operator": "-",
+                "argument": {
+                  "type": "BigIntLiteral",
+                  "value": "1",
+                  "raw": "1n"
+                },
+                "prefix": true
+              }
+            ]
+          },
+          {
+            "type": "BigIntLiteral",
+            "value": "255",
+            "raw": "255n"
+          }
+        ]
+      }
+    },
+    {
+      "type": "ExpressionStatement",
+      "expression": {
+        "type": "CallExpression",
+        "callee": {
+          "type": "Identifier",
+          "name": "check"
+        },
+        "arguments": [
+          {
+            "type": "Literal",
+            "value": "property key",
+            "raw": "\"property key\""
+          },
+          {
+            "type": "MemberExpression",
+            "object": {
+              "type": "ObjectExpression",
+              "properties": [
+                {
+                  "type": "Property",
+                  "key": {
+                    "type": "Literal",
+                    "value": "1",
+                    "raw": "1n"
+                  },
+                  "value": {
+                    "type": "Literal",
+                    "value": "one",
+                    "raw": "\"one\""
+                  },
+                  "kind": "init",
+                  "computed": false,
+                  "shorthand": false,
+                  "method": false
+                }
+              ]
+            },
+            "property": {
+              "type": "Literal",
+              "value": 1,
+              "raw": "1"
+            },
+            "computed": true
+          },
+          {
+            "type": "Literal",
+            "value": "one",
+            "raw": "\"one\""
+          }
+        ]
+      }
+    },
+    {
+      "type": "ExpressionStatement",
+      "expression": {
+        "type": "CallExpression",
+        "callee": {
+          "type": "Identifier",
+          "name": "check"
+        },
+        "arguments": [
+          {
+            "type": "Literal",
+            "value": "wrapper",
+            "raw": "\"wrapper\""
+          },
+          {
+            "type": "UnaryExpression",
+            "operator": "typeof",
+            "argument": {
+              "type": "CallExpression",
+              "callee": {
+                "type": "Identifier",
+                "name": "Object"
+              },
+              "arguments": [
+                {
+                  "type": "BigIntLiteral",
+                  "value": "1",
+                  "raw": "1n"
+                }
+              ]
+            },
+            "prefix": true
+          },
+          {
+            "type": "Literal",
+            "value": "object",
+            "raw": "\"object\""
+          }
+        ]
+      }
+    },
+    {
+      "type": "ExpressionStatement",
+      "expression": {
+        "type": "CallExpression",
+        "callee": {
+          "type": "Identifier",
+          "name": "check"
+        },
+        "arguments": [
+          {
+            "type": "Literal",
+            "value": "wrapper in arithmetic",
+            "raw": "\"wrapper in arithmetic\""
+          },
+          {
+            "type": "BinaryExpression",
+            "operator": "+",
+            "left": {
+              "type": "CallExpression",
+              "callee": {
+                "type": "Identifier",
+                "name": "Object"
+              },
+              "arguments": [
+                {
+                  "type": "BigIntLiteral",
+                  "value": "1",
+                  "raw": "1n"
+                }
+              ]
+            },
+            "right": {
+              "type": "BigIntLiteral",
+              "value": "1",
+              "raw": "1n"
+            }
+          },
+          {
+            "type": "BigIntLiteral",
+            "value": "2",
+            "raw": "2n"
+          }
+        ]
+      }
+    },
+    {
+      "type": "ExpressionStatement",
+      "expression": {
+        "type": "CallExpression",
+        "callee": {
+          "type": "Identifier",
+          "name": "check"
+        },
+        "arguments": [
+          {
+            "type": "Literal",
+            "value": "mixing",
+            "raw": "\"mixing\""
+          },
+          {
+            "type": "CallExpression",
+            "callee": {
+              "type": "Identifier",
+              "name": "thrown"
+            },
+            "arguments": [
+              {
+                "type": "ArrowFunctionExpression",
+                "id": null,
+                "params": [],
+                "body": {
+                  "type": "BinaryExpression",
+                  "operator": "+",
+                  "left": {
+                    "type": "BigIntLiteral",
+                    "value": "1",
+                    "raw": "1n"
+                  },
+                  "right": {
+                    "type": "Literal",
+                    "value": 1,
+                    "raw": "1"
+                  }
+                },
+                "expression": true,
+                "async": false,
+                "generator": false
+              }
+            ]
+          },
+          {
+            "type": "Literal",
+            "value": "TypeError",
+            "raw": "\"TypeError\""
+          }
+        ]
+      }
+    },
+    {
+      "type": "ExpressionStatement",
+      "expression": {
+        "type": "CallExpression",
+        "callee": {
+          "type": "Identifier",
+          "name": "check"
+        },
+        "arguments": [
+          {
+            "type": "Literal",
+            "value": "unary plus",
+            "raw": "\"unary plus\""
+          },
+          {
+            "type": "CallExpression",
+            "callee": {
+              "type": "Identifier",
+              "name": "thrown"
+            },
+            "arguments": [
+              {
+                "type": "ArrowFunctionExpression",
+                "id": null,
+                "params": [],
+                "body": {
+                  "type": "UnaryExpression",
+                  "operator": "+",
+                  "argument": {
+                    "type": "BigIntLiteral",
+                    "value": "1",
+                    "raw": "1n"
+                  },
+                  "prefix": true
+                },
+                "expression": true,
+                "async": false,
+                "generator": false
+              }
+            ]
+          },
+          {
+            "type": "Literal",
+            "value": "TypeError",
+            "raw": "\"TypeError\""
+          }
+        ]
+      }
+    },
+    {
+      "type": "ExpressionStatement",
+      "expression": {
+        "type": "CallExpression",
+        "callee": {
+          "type": "Identifier",
+          "name": "check"
+        },
+        "arguments": [
+          {
+            "type": "Literal",
+            "value": "unsigned shift",
+            "raw": "\"unsigned shift\""
+          },
+          {
+            "type": "CallExpression",
+            "callee": {
+              "type": "Identifier",
+              "name": "thrown"
+            },
+            "arguments": [
+              {
+                "type": "ArrowFunctionExpression",
+                "id": null,
+                "params": [],
+                "body": {
+                  "type": "BinaryExpression",
+                  "operator": ">>>",
+                  "left": {
+                    "type": "BigIntLiteral",
+                    "value": "1",
+                    "raw": "1n"
+                  },
+                  "right": {
+                    "type": "BigIntLiteral",
+                    "value": "0",
+                    "raw": "0n"
+                  }
+                },
+                "expression": true,
+                "async": false,
+                "generator": false
+              }
+            ]
+          },
+          {
+            "type": "Literal",
+            "value": "TypeError",
+            "raw": "\"TypeError\""
+          }
+        ]
+      }
+    },
+    {
+      "type": "ExpressionStatement",
+      "expression": {
+        "type": "CallExpression",
+        "callee": {
+          "type": "Identifier",
+          "name": "check"
+        },
+        "arguments": [
+          {
+            "type": "Literal",
+            "value": "division by zero",
+            "raw": "\"division by zero\""
+          },
+          {
+            "type": "CallExpression",
+            "callee": {
+              "type": "Identifier",
+              "name": "thrown"
+            },
+            "arguments": [
+              {
+                "type": "ArrowFunctionExpression",
+                "id": null,
+                "params": [],
+                "body": {
+                  "type": "BinaryExpression",
+                  "operator": "/",
+                  "left": {
+                    "type": "BigIntLiteral",
+                    "value": "1",
+                    "raw": "1n"
+                  },
+                  "right": {
+                    "type": "BigIntLiteral",
+                    "value": "0",
+                    "raw": "0n"
+                  }
+                },
+                "expression": true,
+                "async": false,
+                "generator": false
+              }
+            ]
+          },
+          {
+            "type": "Literal",
+            "value": "RangeError",
+            "raw": "\"RangeError\""
+          }
+        ]
+      }
+    },
+    {
+      "type": "ExpressionStatement",
+      "expression": {
+        "type": "CallExpression",
+        "callee": {
+          "type": "Identifier",
+          "name": "check"
+        },
+        "arguments": [
+          {
+            "type": "Literal",
+            "value": "negative exponent",
+            "raw": "\"negative exponent\""
+          },
+          {
+            "type": "CallExpression",
+            "callee": {
+              "type": "Identifier",
+              "name": "thrown"
+            },
+            "arguments": [
+              {
+                "type": "ArrowFunctionExpression",
+                "id": null,
+                "params": [],
+                "body": {
+                  "type": "BinaryExpression",
+                  "operator": "**",
+                  "left": {
+                    "type": "BigIntLiteral",
+                    "value": "2",
+                    "raw": "2n"
+                  },
+                  "right": {
+                    "type": "UnaryExpression",
+                    "operator": "-",
+                    "argument": {
+                      "type": "BigIntLiteral",
+                      "value": "1",
+                      "raw": "1n"
+                    },
+                    "prefix": true
+                  }
+                },
+                "expression": true,
+                "async": false,
+                "generator": false
+              }
+            ]
+          },
+          {
+            "type": "Literal",
+            "value": "RangeError",
+            "raw": "\"RangeError\""
+          }
+        ]
+      }
+    },
+    {
+      "type": "ExpressionStatement",
+      "expression": {
+        "type": "CallExpression",
+        "callee": {
+          "type": "Identifier",
+          "name": "check"
+        },
+        "arguments": [
+          {
+            "type": "Literal",
+            "value": "new",
+            "raw": "\"new\""
+          },
+          {
+            "type": "CallExpression",
+            "callee": {
+              "type": "Identifier",
+              "name": "thrown"
+            },
+            "arguments": [
+              {
+                "type": "ArrowFunctionExpression",
+                "id": null,
+                "params": [],
+                "body": {
+                  "type": "NewExpression",
+                  "callee": {
+                    "type": "Identifier",
+                    "name": "BigInt"
+                  },
+                  "arguments": [
+                    {
+                      "type": "Literal",
+                      "value": 1,
+                      "raw": "1"
+                    }
+                  ]
+                },
+                "expression": true,
+                "async": false,
+                "generator": false
+              }
+            ]
+          },
+          {
+            "type": "Literal",
+            "value": "TypeError",
+            "raw": "\"TypeError\""
+          }
+        ]
+      }
+    },
+    {
+      "type": "ExpressionStatement",
+      "expression": {
+        "type": "CallExpression",
+        "callee": {
+          "type": "Identifier",
+          "name": "check"
+        },
+        "arguments": [
+          {
+            "type": "Literal",
+            "value": "non-integral Number",
+            "raw": "\"non-integral Number\""
+          },
+          {
+            "type": "CallExpression",
+            "callee": {
+              "type": "Identifier",
+              "name": "thrown"
+            },
+            "arguments": [
+              {
+                "type": "ArrowFunctionExpression",
+                "id": null,
+                "params": [],
+                "body": {
+                  "type": "CallExpression",
+                  "callee": {
+                    "type": "Identifier",
+                    "name": "BigInt"
+                  },
+                  "arguments": [
+                    {
+                      "type": "Literal",
+                      "value": 1.5,
+                      "raw": "1.5"
+                    }
+                  ]
+                },
+                "expression": true,
+                "async": false,
+                "generator": false
+              }
+            ]
+          },
+          {
+            "type": "Literal",
+            "value": "RangeError",
+            "raw": "\"RangeError\""
+          }
+        ]
+      }
+    },
+    {
+      "type": "ExpressionStatement",
+      "expression": {
+        "type": "CallExpression",
+        "callee": {
+          "type": "Identifier",
+          "name": "check"
+        },
+        "arguments": [
+          {
+            "type": "Literal",
+            "value": "non-numeric String",
+            "raw": "\"non-numeric String\""
+          },
+          {
+            "type": "CallExpression",
+            "callee": {
+              "type": "Identifier",
+              "name": "thrown"
+            },
+            "arguments": [
+              {
+                "type": "ArrowFunctionExpression",
+                "id": null,
+                "params": [],
+                "body": {
+                  "type": "CallExpression",
+                  "callee": {
+                    "type": "Identifier",
+                    "name": "BigInt"
+                  },
+                  "arguments": [
+                    {
+                      "type": "Literal",
+                      "value": "x",
+                      "raw": "\"x\""
+                    }
+                  ]
+                },
+                "expression": true,
+                "async": false,
+                "generator": false
+              }
+            ]
+          },
+          {
+            "type": "Literal",
+            "value": "SyntaxError",
+            "raw": "\"SyntaxError\""
+          }
+        ]
+      }
+    },
+    {
+      "type": "ExpressionStatement",
+      "expression": {
+        "type": "CallExpression",
+        "callee": {
+          "type": "Identifier",
+          "name": "check"
+        },
+        "arguments": [
+          {
+            "type": "Literal",
+            "value": "JSON",
+            "raw": "\"JSON\""
+          },
+          {
+            "type": "CallExpression",
+            "callee": {
+              "type": "Identifier",
+              "name": "thrown"
+            },
+            "arguments": [
+              {
+                "type": "ArrowFunctionExpression",
+                "id": null,
+                "params": [],
+                "body": {
+                  "type": "CallExpression",
+                  "callee": {
+                    "type": "MemberExpression",
+                    "object": {
+                      "type": "Identifier",
+                      "name": "JSON"
+                    },
+                    "property": {
+                      "type": "Identifier",
+                      "name": "stringify"
+                    },
+                    "computed": false
+                  },
+                  "arguments": [
+                    {
+                      "type": "BigIntLiteral",
+                      "value": "1",
+                      "raw": "1n"
+                    }
+                  ]
+                },
+                "expression": true,
+                "async": false,
+                "generator": false
+              }
+            ]
+          },
+          {
+            "type": "Literal",
+            "value": "TypeError",
+            "raw": "\"TypeError\""
+          }
+        ]
+      }
+    },
+    {
+      "type": "ExpressionStatement",
+      "expression": {
+        "type": "ConditionalExpression",
+        "test": {
+          "type": "BinaryExpression",
+          "operator": "===",
+          "left": {
+            "type": "MemberExpression",
+            "object": {
+              "type": "Identifier",
+              "name": "failed"
+            },
+            "property": {
+              "type": "Identifier",
+              "name": "length"
+            },
+            "computed": false
+          },
+          "right": {
+            "type": "Literal",
+            "value": 0,
+            "raw": "0"
+          }
+        },
+        "consequent": {
+          "type": "Literal",
+          "value": true,
+          "raw": "true"
+        },
+        "alternate": {
+          "type": "MemberExpression",
+          "object": {
+            "type": "Identifier",
+            "name": "failed"
+          },
+          "property": {
+            "type": "Literal",
+            "value": 0,
+            "raw": "0"
+          },
+          "computed": true
+        }
+      }
+    }
+  ]
+}

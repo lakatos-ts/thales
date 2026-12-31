@@ -208,9 +208,9 @@ private def classSlice : Program :=
     r#"{"type":"ExpressionStatement","expression":{"type":"Unsupported","kind":"SpreadElement"}}"#)
   == "unsupported: SpreadElement"
 
--- A regular expression literal and a BigInt literal are deferred: in
--- expression position each decodes, and the refusal waits for the run.
-#guard ["RegularExpressionLiteral", "BigIntLiteral"].all fun kind =>
+-- A regular expression literal is deferred: in expression position it
+-- decodes, and the refusal waits for the run.
+#guard ["RegularExpressionLiteral"].all fun kind =>
   decode (script
     ("{\"type\":\"ExpressionStatement\",\"expression\":{\"type\":\"Unsupported\",\"kind\":\"" ++ kind ++ "\"}}"))
   == toString (repr ([.exprStmt (.unsupported kind)] : Program))
@@ -230,7 +230,12 @@ private def classSlice : Program :=
       ++ digits ++ "\",\"raw\":\"1n\"}}"))).startsWith "malformed"
 
 -- Only in expression position: the same kind as a statement is refused.
-#guard decode (script r#"{"type":"Unsupported","kind":"BigIntLiteral"}"#)
+#guard decode (script r#"{"type":"Unsupported","kind":"RegularExpressionLiteral"}"#)
+  == "unsupported: RegularExpressionLiteral"
+-- The placeholder an older bridge sent for a BigInt literal is deferred
+-- no longer: it is an unsupported document like any other.
+#guard decode (script
+    r#"{"type":"ExpressionStatement","expression":{"type":"Unsupported","kind":"BigIntLiteral"}}"#)
   == "unsupported: BigIntLiteral"
 
 -- A placeholder in statement position, not just expression position.
