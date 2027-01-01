@@ -753,6 +753,7 @@ def NativeFn.constructs : NativeFn → Bool
   | .temporal (.plainTime .ctor) | .temporal (.duration .ctor)
   | .temporal (.plainDate .ctor) | .temporal (.plainDateTime .ctor)
   | .temporal (.plainYearMonth .ctor) | .temporal (.plainMonthDay .ctor) => true
+  | .temporal (.instant .ctor) | .temporal (.zonedDateTime .ctor) => true
   | _ => false
 
 /-- `Number.prototype.toString`'s radix: ToIntegerOrInfinity of the
@@ -2037,7 +2038,7 @@ def toTemporalCalendarIdentifier (v : Value) : EvalM Unit := do
   match v with
   | .obj r =>
     match (← readObj r).kind with
-    | .temporal (.duration _) | .temporal (.plainTime _) => refuse
+    | .temporal (.duration _) | .temporal (.plainTime _) | .temporal (.instant _) => refuse
     | .temporal _ => pure ()
     | _ => refuse
   | .prim (.str s) =>
@@ -8710,7 +8711,7 @@ def requirePartialTemporalObject (v : Value) : EvalM Unit := do
   match v with
   | .obj r =>
     match (← readObj r).kind with
-    | .temporal (.duration _) => pure ()
+    | .temporal (.duration _) | .temporal (.instant _) => pure ()
     | .temporal _ => refuse
     | _ => pure ()
     match ← getProp v "calendar" with
@@ -9717,6 +9718,10 @@ def callTemporalNative (f : TemporalFn) (thisArg : Value) (args : List Value) : 
   | .plainDateTime g => callPlainDateTimeNative g thisArg args
   | .plainYearMonth g => callPlainYearMonthNative g thisArg args
   | .plainMonthDay g => callPlainMonthDayNative g thisArg args
+  -- In the realm and not yet implemented (#176).
+  | .instant _ => throwCompletion (.unsupported "Temporal.Instant")
+  | .zonedDateTime _ => throwCompletion (.unsupported "Temporal.ZonedDateTime")
+  | .now _ => throwCompletion (.unsupported "Temporal.Now")
   partial_fixpoint
 
 /-- A `Temporal` constructor's `[[Construct]]`. The arguments are
@@ -9806,6 +9811,9 @@ def constructTemporal (f : TemporalFn) (newTarget : Value) (args : List Value) :
       let r ← allocFromConstructor newTarget plainMonthDayProtoRef
       modifyObj r (fun o => { o with kind := .temporal (.plainMonthDay date) })
       pure (.obj r)
+  -- In the realm and not yet implemented (#176).
+  | .instant .ctor => throwCompletion (.unsupported "Temporal.Instant")
+  | .zonedDateTime .ctor => throwCompletion (.unsupported "Temporal.ZonedDateTime")
   | _ => throwJsError .typeError "not a constructor"
   partial_fixpoint
 

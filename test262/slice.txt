@@ -179,6 +179,12 @@ test/built-ins/Temporal/PlainDateTime
 test/built-ins/Temporal/PlainYearMonth
 test/built-ins/Temporal/PlainMonthDay
 
+# `Temporal.Instant`, `Temporal.ZonedDateTime`, and `Temporal.Now` (#176),
+# a class at a time, after the namespace's `toStringTag`. A time zone is
+# `UTC` or a fixed offset: there is no time zone database. The namespace's
+# three top-level tests are single files, and a slice is a directory.
+test/built-ins/Temporal/toStringTag
+
 # BigInt (#168). The operators' own tests are under `language/expressions`,
 # above. The typed arrays, `DataView`, and `Atomics` members that take a
 # BigInt are outside the model.
