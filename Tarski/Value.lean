@@ -2206,10 +2206,26 @@ structure Cell where
   value : Option Value := none
 deriving Repr, Inhabited
 
-/-- The mutable state of a run: variable bindings and objects. -/
+/-- The host's clock as a run sees it: what `Temporal.Now` reads, and
+the only thing in a run that is not the program's doing. It is one
+reading for the whole run, so a run is a function of its program and
+this, and time does not pass inside one. The default is the epoch in
+`UTC`, which is what a proof and a test run under; the `tarski` binary
+puts the host's time in. There is no time zone database, so the system
+time zone is `UTC` or a fixed offset like any other. -/
+structure Clock where
+  /-- HostSystemUTCEpochNanoseconds. -/
+  epochNs : Int := 0
+  /-- SystemTimeZoneIdentifier, as the zone it names. -/
+  timeZone : Js.Temporal.TimeZone := .utc
+deriving Repr, DecidableEq, Inhabited
+
+/-- The state of a run: variable bindings and objects, which the program
+changes, and the host's clock, which it only reads. -/
 structure Heap where
   cells : Array Cell := #[]
   objects : Array Obj := #[]
+  clock : Clock := {}
 deriving Repr, Inhabited
 
 /-- An abrupt completion — the evaluator's error channel. Each of the

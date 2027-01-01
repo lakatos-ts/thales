@@ -2,6 +2,7 @@ import Tarski.Decode
 import Tarski.Eval
 import Tarski.Format
 import Tarski.Lemma
+import Std.Time.Zoned
 
 /-! The `tarski` binary: `tarski <file.ts>`, `tarski run <file.json>`, and
 `tarski exec <file.json>`.
@@ -35,6 +36,10 @@ Exit codes:
   evaluated a literal it has no value for (a regular expression or a
   BigInt). `unsupported:` and the node kind are on stderr.
 
+The run's clock (`Clock`, what `Temporal.Now` reads) is the host's time
+when the run starts, in `UTC`: one reading, so time does not pass during
+a run.
+
 What the host's `print` was given is on stdout, one line per call, ahead
 of the completion value and ahead of any report on stderr. The lines are
 accumulated in the heap during the run (see `%PrintLog%` in
@@ -57,8 +62,10 @@ how the caller reports a node kind it refuses, used for a literal the
 decoder deferred and the run then needed: the same line and exit code
 the caller gives a node the decoder refuses outright. -/
 def report (printCompletion : Bool) (unsupported : String → IO UInt32) (program : Program) :
-    IO UInt32 :=
-  match runScript program with
+    IO UInt32 := do
+  -- The one reading of the host's clock the run gets, in `UTC`.
+  let now ← Std.Time.Timestamp.now
+  match runScriptAt { epochNs := now.toNanosecondsSinceUnixEpoch.val } program with
   | some (.ok none, h) => do
     printLog h
     pure 0
