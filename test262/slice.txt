@@ -185,6 +185,7 @@ test/built-ins/Temporal/PlainMonthDay
 # three top-level tests are single files, and a slice is a directory.
 test/built-ins/Temporal/toStringTag
 test/built-ins/Temporal/Instant
+test/built-ins/Temporal/ZonedDateTime
 
 # BigInt (#168). The operators' own tests are under `language/expressions`,
 # above. The typed arrays, `DataView`, and `Atomics` members that take a

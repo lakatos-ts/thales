@@ -135,12 +135,17 @@ def timeWith (t : IsoTime) (u : TimeUnit) (v : Int) : IsoTime :=
   | _ => t
 
 /-- What PrepareCalendarFields has read so far: the date fields, the time
-fields (0 where absent), and whether any property was there at all. -/
+fields (0 where absent), the offset and the time zone a zoned date-time
+is read with, and whether any property was there at all. -/
 structure PreparedFields where
   date : CalendarFields := {}
   time : IsoTime := {}
   /-- The time fields that were there, for a `with` that keeps the rest. -/
   timeFields : List (TimeUnit × Int) := []
+  /-- The `offset` property, a |UTCOffset| string, when it was there. -/
+  offset : Option String := none
+  /-- The `timeZone` property, when it was there. -/
+  timeZone : Option TimeZone := none
   any : Bool := false
 deriving Repr, DecidableEq, Inhabited
 

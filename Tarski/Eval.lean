@@ -165,10 +165,12 @@ simp set for `callStringNative`'s reason. Intl is outside the model, so
 the one calendar is `iso8601` and no slot records it. For the same
 reason there is no time zone database: a time zone is `UTC` or a fixed
 offset (`Js/Temporal/TimeZone.lean`), and a string naming any other is
-the `RangeError` an unavailable identifier is. `Temporal.Instant` is
-here; `Temporal.ZonedDateTime` and `Temporal.Now` are in the realm and
-end the run as unsupported until they land, as do a `relativeTo` that
-names a time zone and `toZonedDateTime` (#176).
+the `RangeError` an unavailable identifier is. A wall-clock time then
+has exactly one exact time, so `disambiguation` is read and validated
+and changes nothing, and no zone has a transition. `Temporal.Instant` is
+here, and `Temporal.ZonedDateTime` but for its arithmetic; that
+arithmetic, `Temporal.Now`, a `relativeTo` that names a time zone, and
+`toZonedDateTime` end the run as unsupported until they land (#176).
 
 A date-time, a year-month, and a month-day share their accessors with a
 date and a time, so `temporalFieldValue` answers them by the accessor's
@@ -336,6 +338,7 @@ new refusal is written against a list rather than invented.
 | a calendar that is neither a string nor a `Temporal` date (`TypeError`), or a string naming no calendar (`RangeError`) | either | `Cannot convert {v} to a calendar`, `Invalid calendar: {s}` |
 | a time zone that is neither a string nor a `Temporal.ZonedDateTime` (`TypeError`), or a string naming no zone there is (`RangeError`) | either | `Cannot convert {v} to a time zone`, `Invalid time zone: {s}` |
 | an exact time outside the representable instants    | `RangeError`     | `Invalid epoch nanoseconds`                                   |
+| an `offset` that is not the time zone's, unless the `offset` option says to use, ignore, or overrule it | `RangeError` | `The offset does not match the time zone` |
 | days or a calendar unit added to a `Temporal.Instant` | `RangeError`   | `An instant takes only hours and smaller units`               |
 
 The last two `SyntaxError`s are unreachable through the decoder, which
@@ -2037,6 +2040,32 @@ def createInstantChecked (epochNs : Int) : EvalM Value :=
 already found valid. -/
 def createZonedDateTime (epochNs : Int) (timeZone : Temporal.TimeZone) : EvalM Value :=
   createTemporal zonedDateTimeProtoRef (.zonedDateTime epochNs timeZone)
+
+/-- RequireInternalSlot for `[[InitializedTemporalZonedDateTime]]`: the
+epoch nanoseconds and the time zone. -/
+def thisZonedDateTime (who : String) (v : Value) : EvalM (Int × Temporal.TimeZone) := do
+  let refuse : EvalM (Int × Temporal.TimeZone) := throwJsError .typeError
+    s!"Temporal.ZonedDateTime.prototype.{who} called on incompatible receiver {formatValue v}"
+  match v with
+  | .obj r =>
+    match (← readObj r).kind with
+    | .temporal (.zonedDateTime ns timeZone) => pure (ns, timeZone)
+    | _ => refuse
+  | _ => refuse
+
+/-- A `Temporal.ZonedDateTime` at the exact time a conversion found, or
+the `RangeError` where there is none: outside the representable
+instants. -/
+def createZonedDateTimeChecked (epochNs : Option Int) (timeZone : Temporal.TimeZone) :
+    EvalM Value :=
+  match epochNs with
+  | some ns => createZonedDateTime ns timeZone
+  | none => throwJsError .rangeError "Invalid epoch nanoseconds"
+
+/-- InterpretISODateTimeOffset's refusal as the error it is. -/
+def throwZonedError {α : Type} : Temporal.ZonedError → EvalM α
+  | .range => throwJsError .rangeError "Invalid epoch nanoseconds"
+  | .offset => throwJsError .rangeError "The offset does not match the time zone"
 
 /-- ToTemporalTimeZoneIdentifier: a `Temporal.ZonedDateTime`'s zone, or a
 string naming one. There is no time zone database, so a name other than
@@ -9116,8 +9145,7 @@ def temporalStringField (name : String) (v : Value) : EvalM String := do
   partial_fixpoint
 
 /-- One property of PrepareCalendarFields' walk, converted as its row of
-the fields table says and recorded. A `timeZone` needs a time zone
-database, so it ends the run as unsupported (#161). -/
+the fields table says and recorded. -/
 def prepareTemporalField (name : String) (v : Value) (acc : PreparedFields) :
     EvalM PreparedFields :=
   match name with
@@ -9137,9 +9165,9 @@ def prepareTemporalField (name : String) (v : Value) (acc : PreparedFields) :
     else throwJsError .rangeError s!"Invalid value for field {name}"
   | "offset" => do
     let offset ← temporalStringField name v
-    if Temporal.isUtcOffsetString offset then pure acc
+    if Temporal.isUtcOffsetString offset then pure { acc with offset := some offset }
     else throwJsError .rangeError s!"Invalid value for field {name}"
-  | "timeZone" => throwCompletion (.unsupported "Temporal time zones")
+  | "timeZone" => do pure { acc with timeZone := some (← toTemporalTimeZone v) }
   | _ => do
     let n ← toIntegerWithTruncation v
     pure ((Temporal.TimeUnit.ofName? name).elim acc (acc.withTime · n))
@@ -9209,6 +9237,7 @@ def temporalRelativeToOption (options : Value) : EvalM (Option Temporal.IsoDate)
     | _ => do
       temporalCalendarOf (.obj r)
       let fields ← prepareTemporalFields (.obj r) relativeToFieldNames {}
+      if fields.timeZone.isSome then throwCompletion (.unsupported "Temporal time zones")
       match fields.date.toDate .constrain with
       | .ok d => pure (some d)
       | .error e => throwFieldError e
@@ -9883,6 +9912,247 @@ def callInstantNative (f : InstantFn) (thisArg : Value) (args : List Value) : Ev
     createZonedDateTime ns (← toTemporalTimeZone (argAt args 0))
   partial_fixpoint
 
+/-- PrepareCalendarFields' walk with required fields: as
+`prepareTemporalFields`, and a required property that is absent is the
+`TypeError` at the point it is read, before any property after it. -/
+def prepareRequiredTemporalFields (obj : Value) (required : List String) :
+    List String → PreparedFields → EvalM PreparedFields
+  | [], acc => pure acc
+  | name :: rest, acc => do
+    match ← getProp obj name with
+    | .prim .undef =>
+      if required.contains name then
+        throwJsError .typeError "A required Temporal field is missing"
+      else prepareRequiredTemporalFields obj required rest acc
+    | v => do
+      let acc ← prepareTemporalField name v { acc with any := true }
+      prepareRequiredTemporalFields obj required rest acc
+  partial_fixpoint
+
+/-- GetTemporalDisambiguationOption, for its read and its validation. A
+wall-clock time has exactly one exact time in every zone there is, so no
+answer depends on which of the four it names. -/
+def temporalDisambiguationOption (options : Value) : EvalM Unit := do
+  match ← temporalStringOption options "disambiguation" with
+  | none => pure ()
+  | some name =>
+    if ["compatible", "earlier", "later", "reject"].contains name then pure ()
+    else throwJsError .rangeError "Invalid value for option disambiguation"
+  partial_fixpoint
+
+/-- GetTemporalOffsetOption. -/
+def temporalOffsetOption (options : Value) (fallback : Temporal.OffsetOption) :
+    EvalM Temporal.OffsetOption := do
+  match ← temporalStringOption options "offset" with
+  | none => pure fallback
+  | some name =>
+    match Temporal.OffsetOption.ofName? name with
+    | some choice => pure choice
+    | none => throwJsError .rangeError "Invalid value for option offset"
+  partial_fixpoint
+
+/-- GetTemporalShowOffsetOption: `false` is ~never~. -/
+def temporalShowOffsetOption (options : Value) : EvalM Bool := do
+  match ← temporalStringOption options "offset" with
+  | none => pure true
+  | some name =>
+    if name == "auto" then pure true
+    else if name == "never" then pure false
+    else throwJsError .rangeError "Invalid value for option offset"
+  partial_fixpoint
+
+/-- GetTemporalShowTimeZoneNameOption. -/
+def temporalShowTimeZoneOption (options : Value) : EvalM Temporal.ShowTimeZone := do
+  match ← temporalStringOption options "timeZoneName" with
+  | none => pure .auto
+  | some name =>
+    if name == "auto" then pure .auto
+    else if name == "never" then pure .never
+    else if name == "critical" then pure .critical
+    else throwJsError .rangeError "Invalid value for option timeZoneName"
+  partial_fixpoint
+
+/-- ToTemporalZonedDateTime, as the exact time and the zone. A property
+bag must name a `timeZone`; a string must carry a time zone annotation,
+and its offset, when it states one only to the minute, also matches a
+zone offset that rounds to it. The options are read after the item is
+understood, and not at all when it is the wrong type. -/
+def toTemporalZonedDateTime (item : Value) (options : Value) :
+    EvalM (Int × Temporal.TimeZone) := do
+  -- The last steps, once the item has said what date, time, and offset it means.
+  let interpret (date : Temporal.IsoDate) (time : Option Temporal.IsoTime)
+      (offset : Option String) (z matchMinutes : Bool) (timeZone : Temporal.TimeZone)
+      (offsetOption : Temporal.OffsetOption) : EvalM (Int × Temporal.TimeZone) :=
+    let behaviour : Temporal.OffsetBehaviour :=
+      if z then .exact else if offset.isNone then .wall else .option
+    let offsetNs := if behaviour == .option then
+      (offset.bind (Temporal.parseUtcOffset? ·)).getD 0 else 0
+    match Temporal.interpretIsoDateTimeOffset date time behaviour offsetNs timeZone offsetOption
+        matchMinutes with
+    | .ok ns => pure (ns, timeZone)
+    | .error e => throwZonedError e
+  match item with
+  | .obj r =>
+    match (← readObj r).kind with
+    | .temporal (.zonedDateTime ns timeZone) => do
+      let resolved ← temporalOptionsObject options
+      temporalDisambiguationOption resolved
+      let _ ← temporalOffsetOption resolved .reject
+      let _ ← temporalOverflowOption resolved
+      pure (ns, timeZone)
+    | _ => do
+      temporalCalendarOf item
+      let fields ← prepareRequiredTemporalFields item ["timeZone"] relativeToFieldNames {}
+      let resolved ← temporalOptionsObject options
+      temporalDisambiguationOption resolved
+      let offsetOption ← temporalOffsetOption resolved .reject
+      let overflow ← temporalOverflowOption resolved
+      match fields.timeZone, Temporal.interpretDateTimeFields fields.date fields.time overflow with
+      | some timeZone, .ok dt =>
+        interpret dt.date (some dt.time) fields.offset false false timeZone offsetOption
+      | _, .error e => throwFieldError e
+      | none, _ => throwJsError .typeError "A required Temporal field is missing"
+  | .prim (.str s) =>
+    let text := s.toStringLossy
+    let refuse : EvalM (Int × Temporal.TimeZone) :=
+      throwJsError .rangeError s!"Invalid ISO 8601 string: {text}"
+    match Temporal.parseIsoDateTime text.toList [.dateTime true] with
+    | none => refuse
+    | some record => do
+      let annotation := record.timeZone.annotation.getD ""
+      let timeZone ← match Temporal.TimeZone.ofString? annotation with
+        | some timeZone => pure timeZone
+        | none => throwJsError .rangeError s!"Invalid time zone: {annotation}"
+      let calendar := record.calendar.getD "iso8601"
+      if (Temporal.canonicalizeCalendar calendar).isNone then
+        throwJsError .rangeError s!"Invalid calendar: {calendar}"
+      -- An offset with seconds is matched exactly.
+      let matchMinutes := record.timeZone.offset.all fun offset =>
+        (Temporal.parseUtcOffset? offset (subMinutePrecision := false)).isSome
+      let resolved ← temporalOptionsObject options
+      temporalDisambiguationOption resolved
+      let offsetOption ← temporalOffsetOption resolved .reject
+      let _ ← temporalOverflowOption resolved
+      match record.year with
+      | some year =>
+        interpret { year, month := record.month, day := record.day } record.time
+          record.timeZone.offset record.timeZone.z matchMinutes timeZone offsetOption
+      | none => refuse
+  | _ => throwJsError .typeError s!"Cannot convert {formatValue item} to a Temporal.ZonedDateTime"
+  partial_fixpoint
+
+/-- `Temporal.ZonedDateTime.prototype.toString`. -/
+def zonedDateTimeToString (epochNs : Int) (timeZone : Temporal.TimeZone) (arg : Value) :
+    EvalM Value := do
+  let options ← temporalOptionsObject arg
+  let showCalendar ← temporalShowCalendarOption options
+  let digits ← temporalFractionalSecondDigitsOption options
+  let showOffset ← temporalShowOffsetOption options
+  let mode ← temporalRoundingModeOption options .trunc
+  let smallestUnit ← temporalUnitOption options "smallestUnit" false
+  let showTimeZone ← temporalShowTimeZoneOption options
+  if !smallestUnit.validIn .time || smallestUnit == .unit .hour then
+    throwJsError .rangeError "Invalid value for option smallestUnit"
+  else
+    let p := secondsPrecision smallestUnit digits
+    pure (temporalString (Temporal.formatZonedDateTime epochNs timeZone p.precision showCalendar
+      showTimeZone showOffset p.increment p.unit mode))
+  partial_fixpoint
+
+/-- `Temporal.ZonedDateTime`'s members. The constructor's arm is the call
+without `new`; `constructTemporal` is the one with. No zone here has a
+transition, so `getTimeZoneTransition` validates its argument and answers
+`null`. -/
+def callZonedDateTimeNative (f : ZonedDateTimeFn) (thisArg : Value) (args : List Value) :
+    EvalM Value :=
+  match f with
+  | .ctor => throwJsError .typeError "Constructor Temporal.ZonedDateTime requires 'new'"
+  | .«from» => do
+    let (ns, timeZone) ← toTemporalZonedDateTime (argAt args 0) (argAt args 1)
+    createZonedDateTime ns timeZone
+  | .compare => do
+    let (one, _) ← toTemporalZonedDateTime (argAt args 0) undefValue
+    let (two, _) ← toTemporalZonedDateTime (argAt args 1) undefValue
+    pure (Value.ofInt (Temporal.compareEpochNanoseconds one two))
+  | .getTimeZoneId => do
+    pure (temporalString (← thisZonedDateTime "timeZoneId" thisArg).2.id)
+  | .getEpochMilliseconds => do
+    let (ns, _) ← thisZonedDateTime "epochMilliseconds" thisArg
+    pure (Value.ofInt (Temporal.epochMilliseconds ns))
+  | .getEpochNanoseconds => do
+    pure (.prim (.bigint (← thisZonedDateTime "epochNanoseconds" thisArg).1))
+  | .getHoursInDay => do
+    let (ns, timeZone) ← thisZonedDateTime "hoursInDay" thisArg
+    match Temporal.dayLengthNanoseconds? timeZone ns with
+    | some length => pure (Value.ofInt (length / 3600000000000))
+    | none => throwJsError .rangeError "Invalid epoch nanoseconds"
+  | .getOffsetNanoseconds => do
+    pure (Value.ofInt (← thisZonedDateTime "offsetNanoseconds" thisArg).2.offsetNanoseconds)
+  | .getOffset => do
+    let (_, timeZone) ← thisZonedDateTime "offset" thisArg
+    pure (temporalString (Temporal.formatUtcOffsetNanoseconds timeZone.offsetNanoseconds))
+  -- In the realm and not yet implemented (#176).
+  | .«with» | .add | .subtract | .until | .since | .«round» =>
+    throwCompletion (.unsupported "Temporal.ZonedDateTime arithmetic")
+  | .withPlainTime => do
+    let (ns, timeZone) ← thisZonedDateTime "withPlainTime" thisArg
+    let date := (timeZone.isoDateTimeFor ns).date
+    match argAt args 0 with
+    | .prim .undef => createZonedDateTimeChecked (timeZone.startOfDay? date) timeZone
+    | like => do
+      let time ← toTemporalTime like undefValue
+      createZonedDateTimeChecked (timeZone.epochNanosecondsFor? { date, time }) timeZone
+  | .withTimeZone => do
+    let (ns, _) ← thisZonedDateTime "withTimeZone" thisArg
+    createZonedDateTime ns (← toTemporalTimeZone (argAt args 0))
+  | .withCalendar => do
+    let (ns, timeZone) ← thisZonedDateTime "withCalendar" thisArg
+    toTemporalCalendarIdentifier (argAt args 0)
+    createZonedDateTime ns timeZone
+  | .equals => do
+    let (ns, timeZone) ← thisZonedDateTime "equals" thisArg
+    let (other, otherZone) ← toTemporalZonedDateTime (argAt args 0) undefValue
+    pure (.prim (.bool (ns == other && timeZone == otherZone)))
+  | .«toString» => do
+    let (ns, timeZone) ← thisZonedDateTime "toString" thisArg
+    zonedDateTimeToString ns timeZone (argAt args 0)
+  | .toLocaleString => do
+    let (ns, timeZone) ← thisZonedDateTime "toLocaleString" thisArg
+    pure (temporalString (Temporal.formatZonedDateTime ns timeZone .auto .auto .auto true))
+  | .toJSON => do
+    let (ns, timeZone) ← thisZonedDateTime "toJSON" thisArg
+    pure (temporalString (Temporal.formatZonedDateTime ns timeZone .auto .auto .auto true))
+  | .valueOf =>
+    throwJsError .typeError "Cannot convert a Temporal.ZonedDateTime to a primitive value"
+  | .startOfDay => do
+    let (ns, timeZone) ← thisZonedDateTime "startOfDay" thisArg
+    createZonedDateTimeChecked (timeZone.startOfDay? (timeZone.isoDateTimeFor ns).date) timeZone
+  | .getTimeZoneTransition => do
+    let _ ← thisZonedDateTime "getTimeZoneTransition" thisArg
+    let param ← temporalRoundToOptions "direction" (argAt args 0)
+    match ← temporalStringOption param "direction" with
+    | none => throwJsError .rangeError "direction is required"
+    | some name =>
+      if name == "next" || name == "previous" then pure (.prim .null)
+      else throwJsError .rangeError "Invalid value for option direction"
+  | .toInstant => do createInstant (← thisZonedDateTime "toInstant" thisArg).1
+  | .toPlainDate => do
+    let (ns, timeZone) ← thisZonedDateTime "toPlainDate" thisArg
+    createTemporal plainDateProtoRef (.plainDate (timeZone.isoDateTimeFor ns).date)
+  | .toPlainTime => do
+    let (ns, timeZone) ← thisZonedDateTime "toPlainTime" thisArg
+    createPlainTime (timeZone.isoDateTimeFor ns).time
+  | .toPlainDateTime => do
+    let (ns, timeZone) ← thisZonedDateTime "toPlainDateTime" thisArg
+    createTemporal plainDateTimeProtoRef (.plainDateTime (timeZone.isoDateTimeFor ns))
+  -- What is left is the accessors a date-time has, read off the wall-clock
+  -- date and time in the zone.
+  | getter => do
+    let (ns, timeZone) ← thisZonedDateTime getter.name thisArg
+    let dt := timeZone.isoDateTimeFor ns
+    pure (temporalFieldValue getter.name dt.date dt.time)
+  partial_fixpoint
+
 /-- A `Temporal` member called. One arm per class, each its own
 definition, for the reason `callStringNative` is one. -/
 def callTemporalNative (f : TemporalFn) (thisArg : Value) (args : List Value) : EvalM Value :=
@@ -9894,8 +10164,8 @@ def callTemporalNative (f : TemporalFn) (thisArg : Value) (args : List Value) : 
   | .plainYearMonth g => callPlainYearMonthNative g thisArg args
   | .plainMonthDay g => callPlainMonthDayNative g thisArg args
   | .instant g => callInstantNative g thisArg args
+  | .zonedDateTime g => callZonedDateTimeNative g thisArg args
   -- In the realm and not yet implemented (#176).
-  | .zonedDateTime _ => throwCompletion (.unsupported "Temporal.ZonedDateTime")
   | .now _ => throwCompletion (.unsupported "Temporal.Now")
   partial_fixpoint
 
@@ -9994,8 +10264,22 @@ def constructTemporal (f : TemporalFn) (newTarget : Value) (args : List Value) :
       let r ← allocFromConstructor newTarget instantProtoRef
       modifyObj r (fun o => { o with kind := .temporal (.instant ns) })
       pure (.obj r)
-  -- In the realm and not yet implemented (#176).
-  | .zonedDateTime .ctor => throwCompletion (.unsupported "Temporal.ZonedDateTime")
+  | .zonedDateTime .ctor => do
+    let ns ← toBigIntValue (argAt args 0)
+    if !Temporal.isValidEpochNanoseconds ns then
+      throwJsError .rangeError "Invalid epoch nanoseconds"
+    else
+      -- An identifier, not an ISO 8601 string: ParseTimeZoneIdentifier.
+      let timeZone ← match argAt args 1 with
+        | .prim (.str s) =>
+          match Temporal.TimeZone.ofIdentifier? s.toStringLossy with
+          | some timeZone => pure timeZone
+          | none => throwJsError .rangeError s!"Invalid time zone: {s.toStringLossy}"
+        | v => throwJsError .typeError s!"Cannot convert {formatValue v} to a time zone"
+      temporalCtorCalendar (argAt args 2)
+      let r ← allocFromConstructor newTarget zonedDateTimeProtoRef
+      modifyObj r (fun o => { o with kind := .temporal (.zonedDateTime ns timeZone) })
+      pure (.obj r)
   | _ => throwJsError .typeError "not a constructor"
   partial_fixpoint
 

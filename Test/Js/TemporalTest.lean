@@ -461,3 +461,67 @@ private def sameDateTime (a b : Except FieldError IsoDateTime) : Bool :=
 #guard differenceInstant 1500000000 0 1 .second .trunc == { time := -1000000000 }
 #guard differenceInstant (-nsMaxInstant) nsMaxInstant 1 .nanosecond .halfExpand
   == { time := 2 * nsMaxInstant }
+
+/-! ## A wall-clock time in a zone -/
+
+/-- An answer or a refusal, compared. -/
+private instance : BEq (Except ZonedError Int) where
+  beq
+    | .ok a, .ok b => a == b
+    | .error a, .error b => a == b
+    | _, _ => false
+
+private def nov18 : IsoDate := ⟨1976, 11, 18⟩
+private def t1523 : IsoTime := { hour := 15, minute := 23 }
+/-- 1976-11-18T14:23Z. -/
+private def ns1423 : Int := 217175010000000000 - 30000000000
+
+-- No offset stated: the wall-clock time in the zone decides.
+#guard interpretIsoDateTimeOffset nov18 (some t1523) .wall 0 (.offset 60) .reject false
+  == .ok ns1423
+-- A `Z` is the exact time, whatever the zone.
+#guard interpretIsoDateTimeOffset nov18 (some t1523) .exact 0 (.offset 60) .reject false
+  == .ok (ns1423 + 3600000000000)
+-- A stated offset that is the zone's agrees with the wall-clock time.
+#guard interpretIsoDateTimeOffset nov18 (some t1523) .option 3600000000000 (.offset 60) .reject
+  false == .ok ns1423
+-- One that is not is refused, used, ignored, or overruled, as the option says.
+#guard interpretIsoDateTimeOffset nov18 (some t1523) .option 0 (.offset 60) .reject false
+  == .error .offset
+#guard interpretIsoDateTimeOffset nov18 (some t1523) .option 0 (.offset 60) .use false
+  == .ok (ns1423 + 3600000000000)
+#guard interpretIsoDateTimeOffset nov18 (some t1523) .option 0 (.offset 60) .ignore false
+  == .ok ns1423
+#guard interpretIsoDateTimeOffset nov18 (some t1523) .option 0 (.offset 60) .prefer false
+  == .ok ns1423
+-- No time at all is the start of the day in the zone.
+#guard interpretIsoDateTimeOffset nov18 none .wall 0 (.offset 60) .reject false
+  == .ok (ns1423 - (15 * 60 + 23) * 60000000000)
+-- Past the last instant there is no exact time to answer.
+#guard interpretIsoDateTimeOffset ⟨275760, 9, 13⟩ (some { nanosecond := 1 }) .wall 0 .utc .reject
+  false == .error .range
+#guard interpretIsoDateTimeOffset ⟨275760, 9, 13⟩ (some {}) .exact (-1) .utc .reject false
+  == .error .range
+
+-- With an offset to check, the wall-clock date must itself be within 10⁸ days
+-- of the epoch, though the exact time it means is the first instant.
+#guard interpretIsoDateTimeOffset ⟨-271821, 4, 19⟩ (some { hour := 23 }) .option
+  (-3600000000000) (.offset (-60)) .reject true == .error .range
+#guard interpretIsoDateTimeOffset ⟨-271821, 4, 19⟩ (some { hour := 23 }) .option
+  (-3600000000000) (.offset (-60)) .use true == .ok (-nsMaxInstant)
+#guard interpretIsoDateTimeOffset ⟨275760, 9, 13⟩ (some { hour := 1 }) .option
+  3600000000000 (.offset 60) .reject true == .ok nsMaxInstant
+
+#guard formatZonedDateTime ns1423 (.offset 60) .auto .auto .auto true
+  == "1976-11-18T15:23:00+01:00[+01:00]"
+#guard formatZonedDateTime ns1423 .utc .auto .auto .auto true == "1976-11-18T14:23:00+00:00[UTC]"
+#guard formatZonedDateTime ns1423 .utc .minute .always .critical false
+  == "1976-11-18T14:23[!UTC][u-ca=iso8601]"
+#guard formatZonedDateTime ns1423 .utc .auto .never .never true == "1976-11-18T14:23:00+00:00"
+-- The exact time is rounded, not the wall-clock time: they agree when the offset is whole minutes.
+#guard formatZonedDateTime (ns1423 + 1) (.offset (-210)) (.digits 0) .auto .auto true 1 .second .ceil
+  == "1976-11-18T10:53:01-03:30[-03:30]"
+
+-- Every day is 24 hours long, until the days run out.
+#guard dayLengthNanoseconds? (.offset 60) ns1423 == some nsPerDay
+#guard dayLengthNanoseconds? .utc nsMaxInstant == none
