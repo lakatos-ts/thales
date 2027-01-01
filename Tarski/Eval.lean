@@ -163,9 +163,12 @@ the result. An instance is an ordinary object whose kind is
 `callTemporalNative` dispatches to one definition per class, outside the
 simp set for `callStringNative`'s reason. Intl is outside the model, so
 the one calendar is `iso8601` and no slot records it. For the same
-reason there is no time zone database: a `relativeTo` is a plain date,
-and one that names a time zone ends the run as unsupported, as does
-`toZonedDateTime` (#161).
+reason there is no time zone database: a time zone is `UTC` or a fixed
+offset (`Js/Temporal/TimeZone.lean`), and a string naming any other is
+the `RangeError` an unavailable identifier is. `Temporal.Instant` is
+here; `Temporal.ZonedDateTime` and `Temporal.Now` are in the realm and
+end the run as unsupported until they land, as do a `relativeTo` that
+names a time zone and `toZonedDateTime` (#176).
 
 A date-time, a year-month, and a month-day share their accessors with a
 date and a time, so `temporalFieldValue` answers them by the accessor's
@@ -331,6 +334,9 @@ new refusal is written against a list rather than invented.
 | a `month` or `day` that is not positive, a `monthCode` or `offset` that is not well formed | `RangeError` | `Invalid value for field {name}` |
 | a `monthCode` or `offset` that is not a String        | `TypeError`      | `{name} must be a string`                                     |
 | a calendar that is neither a string nor a `Temporal` date (`TypeError`), or a string naming no calendar (`RangeError`) | either | `Cannot convert {v} to a calendar`, `Invalid calendar: {s}` |
+| a time zone that is neither a string nor a `Temporal.ZonedDateTime` (`TypeError`), or a string naming no zone there is (`RangeError`) | either | `Cannot convert {v} to a time zone`, `Invalid time zone: {s}` |
+| an exact time outside the representable instants    | `RangeError`     | `Invalid epoch nanoseconds`                                   |
+| days or a calendar unit added to a `Temporal.Instant` | `RangeError`   | `An instant takes only hours and smaller units`               |
 
 The last two `SyntaxError`s are unreachable through the decoder, which
 never places a spread or a hole outside the lists that iterate them;
@@ -2003,6 +2009,51 @@ def createDuration (d : Temporal.Duration) : EvalM Value :=
 /-- A `Temporal.PlainTime`. -/
 def createPlainTime (t : Temporal.IsoTime) : EvalM Value :=
   createTemporal plainTimeProtoRef (.plainTime t)
+
+/-- RequireInternalSlot for `[[InitializedTemporalInstant]]`: the epoch
+nanoseconds. -/
+def thisInstant (who : String) (v : Value) : EvalM Int := do
+  let refuse : EvalM Int := throwJsError .typeError
+    s!"Temporal.Instant.prototype.{who} called on incompatible receiver {formatValue v}"
+  match v with
+  | .obj r =>
+    match (← readObj r).kind with
+    | .temporal (.instant ns) => pure ns
+    | _ => refuse
+  | _ => refuse
+
+/-- A `Temporal.Instant` from epoch nanoseconds the caller has already
+found valid. -/
+def createInstant (epochNs : Int) : EvalM Value :=
+  createTemporal instantProtoRef (.instant epochNs)
+
+/-- A `Temporal.Instant` from epoch nanoseconds that may be out of range:
+IsValidEpochNanoseconds' `RangeError` otherwise. -/
+def createInstantChecked (epochNs : Int) : EvalM Value :=
+  if Temporal.isValidEpochNanoseconds epochNs then createInstant epochNs
+  else throwJsError .rangeError "Invalid epoch nanoseconds"
+
+/-- A `Temporal.ZonedDateTime` from epoch nanoseconds the caller has
+already found valid. -/
+def createZonedDateTime (epochNs : Int) (timeZone : Temporal.TimeZone) : EvalM Value :=
+  createTemporal zonedDateTimeProtoRef (.zonedDateTime epochNs timeZone)
+
+/-- ToTemporalTimeZoneIdentifier: a `Temporal.ZonedDateTime`'s zone, or a
+string naming one. There is no time zone database, so a name other than
+`UTC` is the `RangeError` an unavailable identifier is. -/
+def toTemporalTimeZone (v : Value) : EvalM Temporal.TimeZone := do
+  let refuse : EvalM Temporal.TimeZone :=
+    throwJsError .typeError s!"Cannot convert {formatValue v} to a time zone"
+  match v with
+  | .obj r =>
+    match (← readObj r).kind with
+    | .temporal (.zonedDateTime _ timeZone) => pure timeZone
+    | _ => refuse
+  | .prim (.str s) =>
+    match Temporal.TimeZone.ofString? s.toStringLossy with
+    | some timeZone => pure timeZone
+    | none => throwJsError .rangeError s!"Invalid time zone: {s.toStringLossy}"
+  | _ => refuse
 
 /-- RequireInternalSlot for `[[InitializedTemporalDate]]`. -/
 def thisPlainDate (who : String) (v : Value) : EvalM Temporal.IsoDate := do
@@ -9708,6 +9759,130 @@ def callBigIntNative (f : BigIntFn) (thisArg : Value) (args : List Value) : Eval
     pure (.prim (.str (JsString.ofString (BigInt.toRadixString i))))
   partial_fixpoint
 
+/-- ToTemporalInstant, as the epoch nanoseconds: an instant or a zoned
+date-time is its own, and anything else is ToPrimitive with hint string,
+which must answer a String that spells an exact time. -/
+def toTemporalInstant (item : Value) : EvalM Int := do
+  let ofPrimitive (v : Value) : EvalM Int :=
+    match v with
+    | .prim (.str s) =>
+      match Temporal.parseInstant? s.toStringLossy with
+      | some ns => pure ns
+      | none => throwJsError .rangeError s!"Invalid ISO 8601 string: {s.toStringLossy}"
+    | _ => throwJsError .typeError s!"Cannot convert {formatValue item} to a Temporal.Instant"
+  match item with
+  | .obj r =>
+    match (← readObj r).kind with
+    | .temporal (.instant ns) => pure ns
+    | .temporal (.zonedDateTime ns _) => pure ns
+    | _ => do ofPrimitive (← toPrimitive .string item)
+  | _ => ofPrimitive item
+  partial_fixpoint
+
+/-- AddDurationToInstant: time units only, days counted as 24 hours. A
+date unit is the `RangeError`. -/
+def instantAdd (epochNs : Int) (subtract : Bool) (arg : Value) : EvalM Value := do
+  let d ← toTemporalDuration arg
+  let d := if subtract then d.negated else d
+  if d.defaultLargestUnit.isDate then
+    throwJsError .rangeError "An instant takes only hours and smaller units"
+  else
+    match d.toInternalWith24HourDays.bind fun i => Temporal.addInstant? epochNs i.time with
+    | some result => createInstant result
+    | none => throwJsError .rangeError "Invalid epoch nanoseconds"
+  partial_fixpoint
+
+/-- DifferenceTemporalInstant. -/
+def instantDifference (since : Bool) (epochNs : Int) (args : List Value) : EvalM Value := do
+  let other ← toTemporalInstant (argAt args 0)
+  let options ← temporalOptionsObject (argAt args 1)
+  let settings ← temporalDifferenceSettings since options .time [] .nanosecond .second
+  let internal := Temporal.differenceInstant epochNs other settings.roundingIncrement
+    settings.smallestUnit settings.roundingMode
+  createDurationChecked
+    ((internal.toDuration settings.largestUnit).map fun d => if since then d.negated else d)
+  partial_fixpoint
+
+/-- `Temporal.Instant.prototype.round`. The increment may be as long as a
+day, whatever the unit, and must divide it. -/
+def instantRound (epochNs : Int) (arg : Value) : EvalM Value := do
+  let roundTo ← temporalRoundToOptions "smallestUnit" arg
+  let increment ← temporalRoundingIncrementOption roundTo
+  let mode ← temporalRoundingModeOption roundTo .halfExpand
+  let smallestUnit ← temporalUnitOption roundTo "smallestUnit" true
+  let refuse : EvalM Value := throwJsError .rangeError "Invalid rounding options"
+  match smallestUnit with
+  | .unit unit =>
+    if unit.isDate
+        || !validRoundingIncrement increment (Temporal.nsPerDay / unit.nanoseconds) true then
+      refuse
+    else createInstant (Temporal.roundInstant epochNs increment unit mode)
+  | _ => refuse
+  partial_fixpoint
+
+/-- `Temporal.Instant.prototype.toString`. The `timeZone` is read with the
+other options and understood only after the unit is validated. -/
+def instantToString (epochNs : Int) (arg : Value) : EvalM Value := do
+  let options ← temporalOptionsObject arg
+  let digits ← temporalFractionalSecondDigitsOption options
+  let mode ← temporalRoundingModeOption options .trunc
+  let smallestUnit ← temporalUnitOption options "smallestUnit" false
+  let timeZoneLike ← getProp options "timeZone"
+  if !smallestUnit.validIn .time || smallestUnit == .unit .hour then
+    throwJsError .rangeError "Invalid value for option smallestUnit"
+  else
+    let timeZone ← match timeZoneLike with
+      | .prim .undef => pure none
+      | v => do pure (some (← toTemporalTimeZone v))
+    let p := secondsPrecision smallestUnit digits
+    pure (temporalString (Temporal.formatInstant
+      (Temporal.roundInstant epochNs p.increment p.unit mode) timeZone p.precision))
+  partial_fixpoint
+
+/-- `Temporal.Instant`'s members. The constructor's arm is the call
+without `new`; `constructTemporal` is the one with. -/
+def callInstantNative (f : InstantFn) (thisArg : Value) (args : List Value) : EvalM Value :=
+  match f with
+  | .ctor => throwJsError .typeError "Constructor Temporal.Instant requires 'new'"
+  | .«from» => do createInstant (← toTemporalInstant (argAt args 0))
+  | .fromEpochMilliseconds => do
+    -- ToNumber, then NumberToBigInt, which refuses what is not integral.
+    let x ← toNumberValue (argAt args 0)
+    match BigInt.ofNumber? x with
+    | some ms => createInstantChecked (ms * 1000000)
+    | none =>
+      throwJsError .rangeError
+        s!"The number {formatValue (.prim (.num x))} cannot be converted to a BigInt because it is not an integer"
+  | .fromEpochNanoseconds => do createInstantChecked (← toBigIntValue (argAt args 0))
+  | .compare => do
+    let one ← toTemporalInstant (argAt args 0)
+    let two ← toTemporalInstant (argAt args 1)
+    pure (Value.ofInt (Temporal.compareEpochNanoseconds one two))
+  | .getEpochMilliseconds => do
+    pure (Value.ofInt (Temporal.epochMilliseconds (← thisInstant "epochMilliseconds" thisArg)))
+  | .getEpochNanoseconds => do
+    pure (.prim (.bigint (← thisInstant "epochNanoseconds" thisArg)))
+  | .add => do instantAdd (← thisInstant "add" thisArg) false (argAt args 0)
+  | .subtract => do instantAdd (← thisInstant "subtract" thisArg) true (argAt args 0)
+  | .until => do instantDifference false (← thisInstant "until" thisArg) args
+  | .since => do instantDifference true (← thisInstant "since" thisArg) args
+  | .«round» => do instantRound (← thisInstant "round" thisArg) (argAt args 0)
+  | .equals => do
+    let ns ← thisInstant "equals" thisArg
+    let other ← toTemporalInstant (argAt args 0)
+    pure (.prim (.bool (ns == other)))
+  | .«toString» => do instantToString (← thisInstant "toString" thisArg) (argAt args 0)
+  | .toLocaleString => do
+    pure (temporalString
+      (Temporal.formatInstant (← thisInstant "toLocaleString" thisArg) none .auto))
+  | .toJSON => do
+    pure (temporalString (Temporal.formatInstant (← thisInstant "toJSON" thisArg) none .auto))
+  | .valueOf => throwJsError .typeError "Cannot convert a Temporal.Instant to a primitive value"
+  | .toZonedDateTimeISO => do
+    let ns ← thisInstant "toZonedDateTimeISO" thisArg
+    createZonedDateTime ns (← toTemporalTimeZone (argAt args 0))
+  partial_fixpoint
+
 /-- A `Temporal` member called. One arm per class, each its own
 definition, for the reason `callStringNative` is one. -/
 def callTemporalNative (f : TemporalFn) (thisArg : Value) (args : List Value) : EvalM Value :=
@@ -9718,8 +9893,8 @@ def callTemporalNative (f : TemporalFn) (thisArg : Value) (args : List Value) : 
   | .plainDateTime g => callPlainDateTimeNative g thisArg args
   | .plainYearMonth g => callPlainYearMonthNative g thisArg args
   | .plainMonthDay g => callPlainMonthDayNative g thisArg args
+  | .instant g => callInstantNative g thisArg args
   -- In the realm and not yet implemented (#176).
-  | .instant _ => throwCompletion (.unsupported "Temporal.Instant")
   | .zonedDateTime _ => throwCompletion (.unsupported "Temporal.ZonedDateTime")
   | .now _ => throwCompletion (.unsupported "Temporal.Now")
   partial_fixpoint
@@ -9811,8 +9986,15 @@ def constructTemporal (f : TemporalFn) (newTarget : Value) (args : List Value) :
       let r ← allocFromConstructor newTarget plainMonthDayProtoRef
       modifyObj r (fun o => { o with kind := .temporal (.plainMonthDay date) })
       pure (.obj r)
+  | .instant .ctor => do
+    let ns ← toBigIntValue (argAt args 0)
+    if !Temporal.isValidEpochNanoseconds ns then
+      throwJsError .rangeError "Invalid epoch nanoseconds"
+    else
+      let r ← allocFromConstructor newTarget instantProtoRef
+      modifyObj r (fun o => { o with kind := .temporal (.instant ns) })
+      pure (.obj r)
   -- In the realm and not yet implemented (#176).
-  | .instant .ctor => throwCompletion (.unsupported "Temporal.Instant")
   | .zonedDateTime .ctor => throwCompletion (.unsupported "Temporal.ZonedDateTime")
   | _ => throwJsError .typeError "not a constructor"
   partial_fixpoint
