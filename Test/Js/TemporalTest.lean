@@ -525,3 +525,52 @@ private def ns1423 : Int := 217175010000000000 - 30000000000
 -- Every day is 24 hours long, until the days run out.
 #guard dayLengthNanoseconds? (.offset 60) ns1423 == some nsPerDay
 #guard dayLengthNanoseconds? .utc nsMaxInstant == none
+
+/-! ## Arithmetic in a zone -/
+
+/-- 1970-01-31T12:00 in `+01:00`. -/
+private def jan31 : Int := (30 * 24 + 11) * 3600000000000
+private def plus1 : TimeZone := .offset 60
+
+-- The date part is added on the wall clock, constrained, and the time part in exact time.
+#guard (addZonedDateTime? jan31 plus1 { date := { months := 1 }, time := 3600000000000 } .constrain
+    ).map plus1.isoDateTimeFor == some { date := ⟨1970, 2, 28⟩, time := { hour := 13 } }
+#guard addZonedDateTime? jan31 plus1 { date := { months := 1 } } .reject == none
+#guard addZonedDateTime? jan31 plus1 { time := 1 } .constrain == some (jan31 + 1)
+#guard addZonedDateTime? nsMaxInstant .utc { time := 1 } .constrain == none
+#guard addZonedDateTime? 0 .utc { date := { days := 100000001 } } .constrain == none
+
+-- Within one wall-clock day a difference is exact time; across days it is
+-- days on the wall clock and the time left over.
+#guard differenceZonedDateTime jan31 (jan31 + 3600000000000) plus1 .year
+  == some { time := 3600000000000 }
+#guard differenceZonedDateTime jan31 (jan31 + 25 * 3600000000000) plus1 .day
+  == some { date := { days := 1 }, time := 3600000000000 }
+#guard differenceZonedDateTime jan31 (jan31 + 23 * 3600000000000) plus1 .day
+  == some { time := 23 * 3600000000000 }
+#guard differenceZonedDateTime (jan31 + 25 * 3600000000000) jan31 plus1 .day
+  == some { date := { days := -1 }, time := -3600000000000 }
+#guard differenceZonedDateTime jan31 (jan31 + 29 * nsPerDay) plus1 .month
+  == some { date := { months := 1, days := 1 } }
+
+#guard differenceZonedDateTimeWithRounding jan31 (jan31 + 36 * 3600000000000) plus1 .day 1 .day
+  .halfExpand == some { date := { days := 2 } }
+#guard differenceZonedDateTimeWithRounding jan31 (jan31 + 36 * 3600000000000) plus1 .hour 1 .hour
+  .trunc == some { time := 36 * 3600000000000 }
+-- A window that ends past the last instant has no exact time to end at.
+#guard differenceZonedDateTimeWithRounding 0 5 .utc .day 100000001 .day .trunc == none
+#guard differenceZonedDateTimeWithRounding 0 5 .utc .day 100000000 .day .expand
+  == some { date := { days := 100000000 } }
+#guard differenceZonedDateTimeWithTotal jan31 (jan31 + 36 * 3600000000000) plus1 .day
+  == some (129600000000000, 86400000000000)
+#guard differenceZonedDateTimeWithTotal jan31 (jan31 + 36 * 3600000000000) plus1 .hour
+  == some (36 * 3600000000000, 3600000000000)
+
+-- To a day: between this day's start and the next's, in the zone.
+#guard (roundZonedDateTime? jan31 plus1 1 .day .halfExpand).map plus1.isoDateTimeFor
+  == some { date := ⟨1970, 2, 1⟩, time := {} }
+#guard (roundZonedDateTime? (jan31 - 1) plus1 1 .day .halfExpand).map plus1.isoDateTimeFor
+  == some { date := ⟨1970, 1, 31⟩, time := {} }
+#guard roundZonedDateTime? (jan31 + 1799000000000) plus1 1 .hour .halfExpand == some jan31
+#guard roundZonedDateTime? jan31 plus1 1 .nanosecond .halfExpand == some jan31
+#guard roundZonedDateTime? nsMaxInstant .utc 1 .day .ceil == none

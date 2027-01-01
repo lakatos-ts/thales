@@ -617,9 +617,7 @@ private def i1976 : Expr := instant 217175010123456789
 /-! ## `Temporal.ZonedDateTime`: construction, accessors, and strings (#176)
 
 A zoned date-time is an exact time and a time zone, and a time zone is
-`UTC` or a fixed offset. Its arithmetic (`with`, `add`, `subtract`,
-`until`, `since`, `round`) is not here yet and ends the run as
-unsupported. -/
+`UTC` or a fixed offset. -/
 
 /-- `new Temporal.ZonedDateTime(<ns>n, "<zone>")`. -/
 private def zoned (ns : Int) (zone : String) : Expr :=
@@ -745,5 +743,63 @@ private def z1976 : Expr := zoned 217175010123456789 "+01:00"
 #guard throws "RangeError" (send z1976 "getTimeZoneTransition" [.strLit "sideways"])
 #guard throws "TypeError" (send z1976 "getTimeZoneTransition")
 
--- Not yet: the run ends as unsupported rather than with an answer.
-#guard outcome (expr (send z1976 "add" [nums [("hours", 1)]])) == "<abrupt>"
+/-! ## `Temporal.ZonedDateTime`: arithmetic (#176)
+
+The date part of a duration is added on the wall clock and the time part
+in exact time. Every day is 24 hours here, so the two never disagree,
+but the range checks are the zoned ones: each step must land on a
+representable instant. -/
+
+/-- 1970-01-31T12:00:00+01:00[+01:00]. -/
+private def zJan31 : Expr := zoned ((30 * 24 + 11) * 3600000000000) "+01:00"
+
+#guard shown zJan31 == "1970-01-31T12:00:00+01:00[+01:00]"
+#guard shown (send zJan31 "add" [nums [("months", 1), ("hours", 1)]])
+  == "1970-02-28T13:00:00+01:00[+01:00]"
+#guard throws "RangeError" (send zJan31 "add" [nums [("months", 1)], strs [("overflow", "reject")]])
+#guard shown (send zJan31 "subtract" [.strLit "P1DT12H"]) == "1970-01-30T00:00:00+01:00[+01:00]"
+#guard throws "RangeError" (send (zoned 8640000000000000000000 "UTC") "add" [nums [("nanoseconds", 1)]])
+
+-- The largest unit of a difference is hours unless asked for.
+#guard shown (send zJan31 "until" [send zJan31 "add" [nums [("days", 2), ("hours", 3)]]])
+  == "PT51H"
+#guard shown (send zJan31 "until"
+    [send zJan31 "add" [nums [("days", 2), ("hours", 3)]], strs [("largestUnit", "day")]])
+  == "P2DT3H"
+#guard shown (send zJan31 "since"
+    [send zJan31 "add" [nums [("months", 1), ("days", 1)]], strs [("largestUnit", "month")]])
+  == "-P1M1D"
+#guard shown (send zJan31 "until" [send zJan31 "add" [nums [("hours", 36)]],
+    strs [("smallestUnit", "day"), ("roundingMode", "halfExpand")]]) == "P2D"
+-- In exact time two zones compare; in days they do not.
+#guard shown (send zJan31 "until" [zoned 0 "UTC"]) == "-PT731H"
+#guard outcome (expr (send zJan31 "until" [zoned 0 "UTC", strs [("largestUnit", "day")]]))
+  == "uncaught: RangeError: A difference in days or larger units needs both date-times in the same time zone"
+#guard shown (send zJan31 "until" [zJan31, strs [("largestUnit", "year")]]) == "PT0S"
+
+#guard shown (send zJan31 "round" [.strLit "day"]) == "1970-02-01T00:00:00+01:00[+01:00]"
+#guard shown (send (send zJan31 "add" [nums [("minutes", 29)]]) "round" [.strLit "hour"])
+  == "1970-01-31T12:00:00+01:00[+01:00]"
+#guard shown (send zJan31 "round" [bag [("smallestUnit", .strLit "hour"),
+    ("roundingIncrement", .numLit 8), ("roundingMode", .strLit "floor")]])
+  == "1970-01-31T08:00:00+01:00[+01:00]"
+#guard throws "RangeError" (send zJan31 "round" [bag [("smallestUnit", .strLit "day"),
+    ("roundingIncrement", .numLit 2)]])
+#guard throws "RangeError" (send zJan31 "round" [.strLit "month"])
+#guard throws "TypeError" (send zJan31 "round")
+
+-- `with` replaces wall-clock fields in the same zone.
+#guard shown (send zJan31 "with" [nums [("month", 2), ("hour", 0)]])
+  == "1970-02-28T00:00:00+01:00[+01:00]"
+#guard throws "RangeError" (send zJan31 "with" [nums [("month", 2)], strs [("overflow", "reject")]])
+-- An offset that is not the zone's is overruled by default, and refused on request.
+#guard shown (send zJan31 "with" [strs [("offset", "+05:00")]])
+  == "1970-01-31T12:00:00+01:00[+01:00]"
+#guard shown (send zJan31 "with" [strs [("offset", "+05:00")], strs [("offset", "use")]])
+  == "1970-01-31T08:00:00+01:00[+01:00]"
+#guard outcome (expr (send zJan31 "with" [strs [("offset", "+05:00")], strs [("offset", "reject")]]))
+  == "uncaught: RangeError: The offset does not match the time zone"
+-- Neither a time zone nor a calendar is a field to replace, and something must be.
+#guard throws "TypeError" (send zJan31 "with" [strs [("timeZone", "UTC")]])
+#guard throws "TypeError" (send zJan31 "with" [nums [("years", 1)]])
+#guard throws "TypeError" (send zJan31 "with" [zJan31])
