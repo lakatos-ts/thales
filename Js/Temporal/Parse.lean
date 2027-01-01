@@ -209,24 +209,30 @@ private def timeSpec (extended : Bool) : P IsoTime := do
 
 private def time : P IsoTime := timeSpec true <|> timeSpec false
 
-/-- UTCOffset, answering nothing: callers want its text. -/
-private def utcOffset (subMinutePrecision : Bool) : P Unit := do
-  let _ ← sign
-  let _ ← twoDigits 0 23
-  let tail (extended : Bool) : P Unit := do
+/-- UTCOffset, as the nanoseconds it spells (ParseDateTimeUTCOffset). -/
+private def utcOffset (subMinutePrecision : Bool) : P Int := do
+  let sign ← sign
+  let hours ← twoDigits 0 23
+  let tail (extended : Bool) : P Int := do
     timeSep extended
-    let _ ← twoDigits 0 59
-    (pure ()) <|> (do
+    let minutes ← twoDigits 0 59
+    (pure (minutes * 60000000000)) <|> (do
       guard subMinutePrecision
       timeSep extended
-      let _ ← twoDigits 0 59
-      let _ ← optional fraction
-      pure ())
-  (pure ()) <|> tail true <|> tail false
+      let seconds ← twoDigits 0 59
+      let f ← optional fraction
+      pure (minutes * 60000000000 + seconds * 1000000000 + fractionNanoseconds (f.getD [])))
+  let rest ← (pure 0) <|> tail true <|> tail false
+  pure (sign * (hours * 3600000000000 + rest))
+
+/-- ParseDateTimeUTCOffset: the nanoseconds a |UTCOffset| spells, with
+sub-minute precision allowed or not. `none` outside the grammar. -/
+def parseUtcOffset? (s : String) (subMinutePrecision : Bool := true) : Option Int :=
+  (utcOffset subMinutePrecision).run s.toList
 
 /-- Whether a string is a |UTCOffset| with sub-minute precision allowed:
 what ToOffsetString accepts. -/
-def isUtcOffsetString (s : String) : Bool := ((utcOffset true).run s.toList).isSome
+def isUtcOffsetString (s : String) : Bool := (parseUtcOffset? s).isSome
 
 /-- DateTimeUTCOffset: the `Z` designator where allowed, or an offset. -/
 private def dateTimeUtcOffset (allowZ : Bool) : P ParsedTimeZone :=
@@ -249,11 +255,15 @@ private def timeZoneIanaName : P Unit := do
   -- A string has finitely many `/`; its length bounds them.
   fun s => more s.length s
 
+/-- Whether a string is a |TimeZoneIANAName|: syntactically a named time
+zone, whether or not any zone has the name. -/
+def isTimeZoneIanaName (s : String) : Bool := (timeZoneIanaName.run s.toList).isSome
+
 /-- TimeZoneAnnotation, as the identifier's text. -/
 private def timeZoneAnnotation : P String := do
   char '['
   let _ ← optional (char '!')
-  let (_, text) ← withText (utcOffset false <|> timeZoneIanaName)
+  let (_, text) ← withText ((do let _ ← utcOffset false) <|> timeZoneIanaName)
   char ']'
   pure text
 
