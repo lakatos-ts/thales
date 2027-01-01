@@ -167,10 +167,10 @@ reason there is no time zone database: a time zone is `UTC` or a fixed
 offset (`Js/Temporal/TimeZone.lean`), and a string naming any other is
 the `RangeError` an unavailable identifier is. A wall-clock time then
 has exactly one exact time, so `disambiguation` is read and validated
-and changes nothing, and no zone has a transition. `Temporal.Instant`
-and `Temporal.ZonedDateTime` are here; `Temporal.Now`, a `relativeTo`
-that names a time zone, and `toZonedDateTime` end the run as unsupported
-until they land (#176).
+and changes nothing, and no zone has a transition. A `relativeTo` is a
+plain date or, when it names a time zone, a zoned date-time
+(`RelativeTo`). `Temporal.Now` is in the realm and ends the run as
+unsupported until it lands (#176).
 
 A date-time, a year-month, and a month-day share their accessors with a
 date and a time, so `temporalFieldValue` answers them by the accessor's
@@ -349,9 +349,6 @@ in for early errors the epic does not
 check: they are raised where the construct is *used* rather than where
 the script is parsed. `Object.prototype.toString`'s tags are not
 messages and are not here.
-
-A `Temporal` operation that would need a time zone raises nothing: it
-ends the run as unsupported (#161), as a deferred literal does.
 
 `Tarski/Monad.lean` holds two more, for the two arms a reference the
 evaluator handed out cannot reach. -/
@@ -2067,6 +2064,27 @@ def createZonedDateTimeChecked (epochNs : Option Int) (timeZone : Temporal.TimeZ
 def throwZonedError {α : Type} : Temporal.ZonedError → EvalM α
   | .range => throwJsError .rangeError "Invalid epoch nanoseconds"
   | .offset => throwJsError .rangeError "The offset does not match the time zone"
+
+/-- The last steps of ToTemporalZonedDateTime and of a zoned
+GetTemporalRelativeToOption, once the item has said what date, time, and
+offset it means: a `Z` is the exact time, no offset leaves the wall clock
+to decide, and a stated offset is checked as `offsetOption` says. -/
+def interpretZonedDateTime (date : Temporal.IsoDate) (time : Option Temporal.IsoTime)
+    (offset : Option String) (z matchMinutes : Bool) (timeZone : Temporal.TimeZone)
+    (offsetOption : Temporal.OffsetOption) : EvalM Int :=
+  let behaviour : Temporal.OffsetBehaviour :=
+    if z then .exact else if offset.isNone then .wall else .option
+  let offsetNs := if behaviour == .option then
+    (offset.bind (Temporal.parseUtcOffset? ·)).getD 0 else 0
+  match Temporal.interpretIsoDateTimeOffset date time behaviour offsetNs timeZone offsetOption
+      matchMinutes with
+  | .ok ns => pure ns
+  | .error e => throwZonedError e
+
+/-- Whether a string's offset, if it states one, is matched to the minute
+(~match-minutes~): it is unless it has seconds of its own. -/
+def offsetMatchesMinutes (offset : Option String) : Bool :=
+  offset.all fun o => (Temporal.parseUtcOffset? o (subMinutePrecision := false)).isSome
 
 /-- ToTemporalTimeZoneIdentifier: a `Temporal.ZonedDateTime`'s zone, or a
 string naming one. There is no time zone database, so a name other than
@@ -8840,6 +8858,9 @@ def toTemporalTime (item : Value) (options : Value) : EvalM Temporal.IsoTime := 
     | .temporal (.plainDateTime dt) => do
       let _ ← temporalOverflowOption (← temporalOptionsObject options)
       pure dt.time
+    | .temporal (.zonedDateTime ns timeZone) => do
+      let _ ← temporalOverflowOption (← temporalOptionsObject options)
+      pure (timeZone.isoDateTimeFor ns).time
     | _ => do
       let fields ← temporalReadFields false item timeFieldNames
       if fields.isEmpty then
@@ -8971,7 +8992,7 @@ def durationAdd (d : Temporal.Duration) (subtract : Bool) (arg : Value) : EvalM 
       ({ time } : Temporal.InternalDuration).toDuration largestUnit
   partial_fixpoint
 
-/-- `Temporal.Duration.prototype.round`, without a `relativeTo`. -/
+/-- `Temporal.Duration.prototype.round`. -/
 def durationRound (d : Temporal.Duration) (arg : Value) : EvalM Value := do
   let roundTo ← temporalRoundToOptions "smallestUnit" arg
   let largestChoice ← temporalUnitOption roundTo "largestUnit" false
@@ -8995,7 +9016,14 @@ def durationRound (d : Temporal.Duration) (arg : Value) : EvalM Value := do
   else if Temporal.TimeUnit.larger largestUnit smallestUnit != largestUnit then refuse
   else if !incrementFits then refuse
   else if increment > 1 && largestUnit != smallestUnit && smallestUnit.isDate then refuse
-  else if let some relativeTo := relativeTo then
+  else if let some (ns, timeZone) := relativeTo.bind (·.zoned?) then
+    createDurationChecked do
+      let target ← Temporal.addZonedDateTime? ns timeZone d.toInternal .constrain
+      let rounded ← Temporal.differenceZonedDateTimeWithRounding ns target timeZone largestUnit
+        increment smallestUnit mode
+      -- Days and larger are the zone's; what is left of the time is in hours.
+      rounded.toDuration (if largestUnit.isDate then .hour else largestUnit)
+  else if let some relativeTo := relativeTo.bind (·.plain?) then
     createDurationChecked do
       let target ← durationTargetFrom d relativeTo
       let rounded ← Temporal.differencePlainDateTimeWithRounding { date := relativeTo, time := {} }
@@ -9025,7 +9053,14 @@ def durationTotal (d : Temporal.Duration) (arg : Value) : EvalM Value := do
   let relativeTo ← temporalRelativeToOption totalOf
   match ← temporalUnitOption totalOf "unit" true with
   | .unit unit =>
-    if let some relativeTo := relativeTo then
+    if let some (ns, timeZone) := relativeTo.bind (·.zoned?) then
+      let total := do
+        let target ← Temporal.addZonedDateTime? ns timeZone d.toInternal .constrain
+        Temporal.differenceZonedDateTimeWithTotal ns target timeZone unit
+      match total with
+      | some (num, den) => pure (.prim (.num (floatOfRat num den)))
+      | none => throwJsError .rangeError "Invalid duration"
+    else if let some relativeTo := relativeTo.bind (·.plain?) then
       let total := do
         let target ← durationTargetFrom d relativeTo
         Temporal.differencePlainDateTimeWithTotal { date := relativeTo, time := {} } target unit
@@ -9075,7 +9110,8 @@ def callDurationNative (f : DurationFn) (thisArg : Value) (args : List Value) :
     let one ← toTemporalDuration (argAt args 0)
     let two ← toTemporalDuration (argAt args 1)
     let options ← temporalOptionsObject (argAt args 2)
-    let relativeTo ← temporalRelativeToOption options
+    let relativeToRecord ← temporalRelativeToOption options
+    let relativeTo : Option Temporal.IsoDate := relativeToRecord.bind (·.plain?)
     let calendarUnits :=
       one.defaultLargestUnit.isCalendar || two.defaultLargestUnit.isCalendar
     -- Years, months, and weeks are measured from `relativeTo`; without
@@ -9085,7 +9121,15 @@ def callDurationNative (f : DurationFn) (thisArg : Value) (args : List Value) :
       | some date => if calendarUnits then Temporal.dateDurationDays d.toInternal.date date
                      else some d.days
       | none => some d.days
+    let dateUnits := one.defaultLargestUnit.isDate || two.defaultLargestUnit.isDate
     if one == two then pure (Value.ofInt 0)
+    else if let some (ns, timeZone) :=
+        (if dateUnits then relativeToRecord.bind (·.zoned?) else none) then
+      -- In a zone a day is the zone's: both are added to the same exact time.
+      match Temporal.addZonedDateTime? ns timeZone one.toInternal .constrain,
+            Temporal.addZonedDateTime? ns timeZone two.toInternal .constrain with
+      | some a, some b => pure (Value.ofInt (Temporal.compareEpochNanoseconds a b))
+      | _, _ => throwJsError .rangeError "Invalid duration"
     else if calendarUnits && relativeTo.isNone then
       throwJsError .rangeError "A duration with years, months, or weeks needs a relativeTo"
     else
@@ -9207,6 +9251,9 @@ def toTemporalDate (item : Value) (options : Value) : EvalM Temporal.IsoDate := 
     | .temporal (.plainDateTime dt) => do
       let _ ← temporalOverflowOption (← temporalOptionsObject options)
       pure dt.date
+    | .temporal (.zonedDateTime ns timeZone) => do
+      let _ ← temporalOverflowOption (← temporalOptionsObject options)
+      pure (timeZone.isoDateTimeFor ns).date
     | _ => do
       temporalCalendarOf item
       let fields ← prepareTemporalFields item dateFieldNames {}
@@ -9223,37 +9270,45 @@ def toTemporalDate (item : Value) (options : Value) : EvalM Temporal.IsoDate := 
   | _ => throwJsError .typeError s!"Cannot convert {formatValue item} to a Temporal.PlainDate"
   partial_fixpoint
 
-/-- GetTemporalRelativeToOption: the date a duration's calendar units are
-measured from, or `none` when the option is absent. A `relativeTo` that
-names a time zone, as a property or as a string's annotation, would be a
-`Temporal.ZonedDateTime`, which needs a time zone database: the run ends
-as unsupported (#161). -/
-def temporalRelativeToOption (options : Value) : EvalM (Option Temporal.IsoDate) := do
+/-- GetTemporalRelativeToOption: what a duration's calendar units are
+measured from, or `none` when the option is absent. A
+`Temporal.ZonedDateTime`, a property bag with a `timeZone`, and a string
+with a time zone annotation are zoned; everything else is a plain date.
+A stated offset must be the zone's. -/
+def temporalRelativeToOption (options : Value) : EvalM (Option RelativeTo) := do
   match ← getProp options "relativeTo" with
   | .prim .undef => pure none
   | .obj r =>
     match (← readObj r).kind with
-    | .temporal (.plainDate d) => pure (some d)
-    | .temporal (.plainDateTime dt) => pure (some dt.date)
+    | .temporal (.zonedDateTime ns timeZone) => pure (some (.zoned ns timeZone))
+    | .temporal (.plainDate d) => pure (some (.plain d))
+    | .temporal (.plainDateTime dt) => pure (some (.plain dt.date))
     | _ => do
       temporalCalendarOf (.obj r)
       let fields ← prepareTemporalFields (.obj r) relativeToFieldNames {}
-      if fields.timeZone.isSome then throwCompletion (.unsupported "Temporal time zones")
-      match fields.date.toDate .constrain with
-      | .ok d => pure (some d)
-      | .error e => throwFieldError e
+      match fields.timeZone with
+      | none =>
+        match fields.date.toDate .constrain with
+        | .ok d => pure (some (.plain d))
+        | .error e => throwFieldError e
+      | some timeZone =>
+        match Temporal.interpretDateTimeFields fields.date fields.time .constrain with
+        | .ok dt => do
+          let ns ← interpretZonedDateTime dt.date (some dt.time) fields.offset false false
+            timeZone .reject
+          pure (some (.zoned ns timeZone))
+        | .error e => throwFieldError e
   | .prim (.str s) =>
-    match Temporal.parseIsoDateTime s.toStringLossy.toList [.dateTime true, .dateTime false] with
-    | some record =>
-      if record.timeZone.annotation.isSome then
-        throwCompletion (.unsupported "Temporal time zones")
-      else
-        match record.year, Temporal.canonicalizeCalendar (record.calendar.getD "iso8601") with
-        | some year, some _ =>
-          let d : Temporal.IsoDate := { year, month := record.month, day := record.day }
-          if d.withinLimits then pure (some d) else throwJsError .rangeError "Invalid date"
-        | _, _ => throwJsError .rangeError s!"Invalid ISO 8601 string: {s.toStringLossy}"
-    | none => throwJsError .rangeError s!"Invalid ISO 8601 string: {s.toStringLossy}"
+    let text := s.toStringLossy
+    match parseRelativeToString text with
+    | .plain date => pure (some (.plain date))
+    | .zoned date time offset z timeZone => do
+      let ns ← interpretZonedDateTime date time offset z (offsetMatchesMinutes offset) timeZone
+        .reject
+      pure (some (.zoned ns timeZone))
+    | .invalid => throwJsError .rangeError s!"Invalid ISO 8601 string: {text}"
+    | .invalidTimeZone annotation => throwJsError .rangeError s!"Invalid time zone: {annotation}"
+    | .invalidDate => throwJsError .rangeError "Invalid date"
   | v => throwJsError .typeError s!"Cannot convert {formatValue v} to a Temporal.PlainDate"
   partial_fixpoint
 
@@ -9299,8 +9354,25 @@ def temporalShowCalendarOption (options : Value) : EvalM Temporal.ShowCalendar :
     else throwJsError .rangeError "Invalid value for option calendarName"
   partial_fixpoint
 
-/-- `Temporal.PlainDate`'s members. `toZonedDateTime` needs a time zone
-database, so it ends the run as unsupported (#161). -/
+/-- `Temporal.PlainDate.prototype.toZonedDateTime`. An object is a time
+zone itself or names one and perhaps a time; without a time the answer
+is the start of the day in the zone. -/
+def plainDateToZonedDateTime (d : Temporal.IsoDate) (item : Value) : EvalM Value := do
+  let timeZoneLike : Value ← match item with
+    | .obj _ => getProp item "timeZone"
+    | _ => (pure undefValue : EvalM Value)
+  let named : Bool := timeZoneLike != undefValue
+  let timeZone : Temporal.TimeZone ← toTemporalTimeZone (if named then timeZoneLike else item)
+  let timeLike : Value ← if named then getProp item "plainTime" else (pure undefValue : EvalM Value)
+  if timeLike == undefValue then createZonedDateTimeChecked (timeZone.startOfDay? d) timeZone
+  else
+    let time : Temporal.IsoTime ← toTemporalTime timeLike undefValue
+    let dt : Temporal.IsoDateTime := { date := d, time }
+    if !dt.withinLimits then throwJsError .rangeError "Invalid date"
+    else createZonedDateTimeChecked (timeZone.epochNanosecondsFor? dt) timeZone
+  partial_fixpoint
+
+/-- `Temporal.PlainDate`'s members. -/
 def callPlainDateNative (f : PlainDateFn) (thisArg : Value) (args : List Value) :
     EvalM Value :=
   match f with
@@ -9350,8 +9422,7 @@ def callPlainDateNative (f : PlainDateFn) (thisArg : Value) (args : List Value) 
     let d ← thisPlainDate "toPlainDateTime" thisArg
     createPlainDateTime { date := d, time := ← toTimeRecordOrMidnight (argAt args 0) }
   | .toZonedDateTime => do
-    let _ ← thisPlainDate "toZonedDateTime" thisArg
-    throwCompletion (.unsupported "Temporal time zones")
+    plainDateToZonedDateTime (← thisPlainDate "toZonedDateTime" thisArg) (argAt args 0)
   | .«toString» => do
     let d ← thisPlainDate "toString" thisArg
     let showCalendar ← temporalShowCalendarOption (← temporalOptionsObject (argAt args 0))
@@ -9385,6 +9456,9 @@ def toTemporalDateTime (item : Value) (options : Value) : EvalM Temporal.IsoDate
     | .temporal (.plainDate d) => do
       let _ ← temporalOverflowOption (← temporalOptionsObject options)
       checked { date := d, time := {} }
+    | .temporal (.zonedDateTime ns timeZone) => do
+      let _ ← temporalOverflowOption (← temporalOptionsObject options)
+      pure (timeZone.isoDateTimeFor ns)
     | _ => do
       temporalCalendarOf item
       let fields ← prepareTemporalFields item dateTimeFieldNames {}
@@ -9464,8 +9538,7 @@ def plainDateTimeToString (dt : Temporal.IsoDateTime) (arg : Value) : EvalM Valu
     else pure (temporalString (result.format "iso8601" p.precision showCalendar))
   partial_fixpoint
 
-/-- `Temporal.PlainDateTime`'s members. `toZonedDateTime` needs a time
-zone database, so it ends the run as unsupported (#161). -/
+/-- `Temporal.PlainDateTime`'s members. -/
 def callPlainDateTimeNative (f : PlainDateTimeFn) (thisArg : Value) (args : List Value) :
     EvalM Value :=
   match f with
@@ -9515,8 +9588,10 @@ def callPlainDateTimeNative (f : PlainDateTimeFn) (thisArg : Value) (args : List
   | .valueOf =>
     throwJsError .typeError "Cannot convert a Temporal.PlainDateTime to a primitive value"
   | .toZonedDateTime => do
-    let _ ← thisPlainDateTime "toZonedDateTime" thisArg
-    throwCompletion (.unsupported "Temporal time zones")
+    let dt ← thisPlainDateTime "toZonedDateTime" thisArg
+    let timeZone ← toTemporalTimeZone (argAt args 0)
+    temporalDisambiguationOption (← temporalOptionsObject (argAt args 1))
+    createZonedDateTimeChecked (timeZone.epochNanosecondsFor? dt) timeZone
   | .toPlainDate => do
     createTemporal plainDateProtoRef (.plainDate (← thisPlainDateTime "toPlainDate" thisArg).date)
   | .toPlainTime => do createPlainTime (← thisPlainDateTime "toPlainTime" thisArg).time
@@ -9980,18 +10055,6 @@ zone offset that rounds to it. The options are read after the item is
 understood, and not at all when it is the wrong type. -/
 def toTemporalZonedDateTime (item : Value) (options : Value) :
     EvalM (Int × Temporal.TimeZone) := do
-  -- The last steps, once the item has said what date, time, and offset it means.
-  let interpret (date : Temporal.IsoDate) (time : Option Temporal.IsoTime)
-      (offset : Option String) (z matchMinutes : Bool) (timeZone : Temporal.TimeZone)
-      (offsetOption : Temporal.OffsetOption) : EvalM (Int × Temporal.TimeZone) :=
-    let behaviour : Temporal.OffsetBehaviour :=
-      if z then .exact else if offset.isNone then .wall else .option
-    let offsetNs := if behaviour == .option then
-      (offset.bind (Temporal.parseUtcOffset? ·)).getD 0 else 0
-    match Temporal.interpretIsoDateTimeOffset date time behaviour offsetNs timeZone offsetOption
-        matchMinutes with
-    | .ok ns => pure (ns, timeZone)
-    | .error e => throwZonedError e
   match item with
   | .obj r =>
     match (← readObj r).kind with
@@ -10009,8 +10072,9 @@ def toTemporalZonedDateTime (item : Value) (options : Value) :
       let offsetOption ← temporalOffsetOption resolved .reject
       let overflow ← temporalOverflowOption resolved
       match fields.timeZone, Temporal.interpretDateTimeFields fields.date fields.time overflow with
-      | some timeZone, .ok dt =>
-        interpret dt.date (some dt.time) fields.offset false false timeZone offsetOption
+      | some timeZone, .ok dt => do
+        pure (← interpretZonedDateTime dt.date (some dt.time) fields.offset false false timeZone
+          offsetOption, timeZone)
       | _, .error e => throwFieldError e
       | none, _ => throwJsError .typeError "A required Temporal field is missing"
   | .prim (.str s) =>
@@ -10027,17 +10091,15 @@ def toTemporalZonedDateTime (item : Value) (options : Value) :
       let calendar := record.calendar.getD "iso8601"
       if (Temporal.canonicalizeCalendar calendar).isNone then
         throwJsError .rangeError s!"Invalid calendar: {calendar}"
-      -- An offset with seconds is matched exactly.
-      let matchMinutes := record.timeZone.offset.all fun offset =>
-        (Temporal.parseUtcOffset? offset (subMinutePrecision := false)).isSome
       let resolved ← temporalOptionsObject options
       temporalDisambiguationOption resolved
       let offsetOption ← temporalOffsetOption resolved .reject
       let _ ← temporalOverflowOption resolved
       match record.year with
-      | some year =>
-        interpret { year, month := record.month, day := record.day } record.time
-          record.timeZone.offset record.timeZone.z matchMinutes timeZone offsetOption
+      | some year => do
+        pure (← interpretZonedDateTime { year, month := record.month, day := record.day }
+          record.time record.timeZone.offset record.timeZone.z
+          (offsetMatchesMinutes record.timeZone.offset) timeZone offsetOption, timeZone)
       | none => refuse
   | _ => throwJsError .typeError s!"Cannot convert {formatValue item} to a Temporal.ZonedDateTime"
   partial_fixpoint
