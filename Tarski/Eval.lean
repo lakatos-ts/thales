@@ -2617,6 +2617,10 @@ prototype rather than anything lexical, which is what makes
 NewTarget passed on is the one this constructor was entered with, so a
 grandchild's `super()` chain still allocates against the grandchild.
 
+The order is the specification's: NewTarget, the parent, the arguments,
+and only then IsConstructor, so a parent that is not a constructor is
+refused after the arguments have run.
+
 Binding the answer to `this` is BindThisValue: the cell is immutable and
 uninitialized, so a second `super()` finds it full and refuses. The
 fields run only after the parent has returned, which is why a parent
@@ -2631,16 +2635,22 @@ def evalSuperCall (env : Env) (args : List Expr) : EvalM Value := do
       -- `class A extends null {}` gives that `%Function.prototype%`
       -- (15.7.14 step 10.b), which is callable and not a constructor, so
       -- the refusal is the same one a missing parent gets.
-      match ← superConstructor r with
+      --
+      -- The parent is fixed here, ahead of the arguments (step 3), and
+      -- refused only after them (step 5): an argument's effects survive
+      -- the refusal, and one that moves the prototype does not change
+      -- what this call reaches.
+      let parent? ← superConstructor r
+      let newTarget ←
+        match Env.lookup env newTargetName with
+        | some ntr => readCell newTargetName ntr
+        | none => pure undefValue
+      let argv ← evalArgs env args
+      match parent? with
       | none =>
         throwJsError .typeError
           "Super constructor null of anonymous class is not a constructor"
       | some parent => do
-        let newTarget ←
-          match Env.lookup env newTargetName with
-          | some ntr => readCell newTargetName ntr
-          | none => pure undefValue
-        let argv ← evalArgs env args
         let result ← construct (.obj parent) newTarget argv
         match Env.lookup env thisName with
         | none => throwJsError .syntaxError "'super' keyword unexpected here"
