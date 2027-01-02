@@ -16,7 +16,7 @@ open Tarski
 /-! ## The shape -/
 
 #guard Heap.initial.cells.size == 43
-#guard Heap.initial.objects.size == 398
+#guard Heap.initial.objects.size == 476
 
 /-! ## Each kind's prototype
 
@@ -1230,6 +1230,10 @@ has a getter and no setter. -/
         == some (Property.method (.obj (PlainYearMonthFn.ref .ctor)))
       && o.getOwnProperty "PlainMonthDay"
         == some (Property.method (.obj (PlainMonthDayFn.ref .ctor)))
+      && o.getOwnProperty "Instant" == some (Property.method (.obj (InstantFn.ref .ctor)))
+      && o.getOwnProperty "ZonedDateTime"
+        == some (Property.method (.obj (ZonedDateTimeFn.ref .ctor)))
+      && o.getOwnProperty "Now" == some (Property.method (.obj nowRef))
       && o.getOwnProperty WellKnownSymbol.toStringTag.key
         == some (Property.attribute (.prim (.str "Temporal")))
   | none => false
@@ -1310,6 +1314,56 @@ private def isTemporalClass (ctor proto : Ref) (tag : String) : Bool :=
             enumerable := false, configurable := true }
 #guard (Heap.initial.readObj durationProtoRef).bind (·.getOwnProperty "total")
   == some (Property.method (.obj (DurationFn.ref .total)))
+
+/-! ## `Temporal.Instant`, `Temporal.ZonedDateTime`, and `Temporal.Now` (#176)
+
+Appended after `BigInt`, and otherwise laid out as the plain classes are.
+`Temporal.Now` is a namespace object, not a class: ordinary, not
+callable, tagged, with a function object per method and no prototype. -/
+
+#guard InstantFn.ref .ctor == 398 && instantProtoRef == 399
+#guard (InstantFn.all.drop 1).map InstantFn.ref == (List.range 17).map (· + 400)
+#guard ZonedDateTimeFn.ref .ctor == 417 && zonedDateTimeProtoRef == 418
+#guard (ZonedDateTimeFn.all.drop 1).map ZonedDateTimeFn.ref == (List.range 50).map (· + 419)
+#guard nowRef == 469
+#guard NowFn.all.map NowFn.ref == (List.range 6).map (· + 470)
+
+#guard InstantFn.all.all fun f => isTemporalMember (.instant f) f.name f.length
+#guard ZonedDateTimeFn.all.all fun f => isTemporalMember (.zonedDateTime f) f.name f.length
+#guard NowFn.all.all fun f => isTemporalMember (.now f) f.name f.length
+
+#guard isTemporalClass (InstantFn.ref .ctor) instantProtoRef "Temporal.Instant"
+#guard isTemporalClass (ZonedDateTimeFn.ref .ctor) zonedDateTimeProtoRef "Temporal.ZonedDateTime"
+
+#guard (Heap.initial.readObj (InstantFn.ref .ctor)).bind (·.getOwnProperty "fromEpochNanoseconds")
+  == some (Property.method (.obj (InstantFn.ref .fromEpochNanoseconds)))
+#guard (Heap.initial.readObj instantProtoRef).bind (·.getOwnProperty "epochNanoseconds")
+  == some { slot := .accessor { getter := some (.obj (InstantFn.ref .getEpochNanoseconds)) },
+            enumerable := false, configurable := true }
+#guard (Heap.initial.readObj instantProtoRef).bind (·.getOwnProperty "toZonedDateTimeISO")
+  == some (Property.method (.obj (InstantFn.ref .toZonedDateTimeISO)))
+-- Every accessor and method of a zoned date-time is on its prototype under its own name.
+#guard (ZonedDateTimeFn.all.drop 3).all fun f =>
+  match (Heap.initial.readObj zonedDateTimeProtoRef).bind
+      (·.getOwnProperty (if f.name.startsWith "get " then (f.name.drop 4).toString else f.name)) with
+  | some p =>
+    if f.name.startsWith "get " then
+      p == { slot := .accessor { getter := some (.obj f.ref) }, enumerable := false,
+             configurable := true }
+    else p == Property.method (.obj f.ref)
+  | none => false
+#guard (Heap.initial.readObj (ZonedDateTimeFn.ref .ctor)).bind (·.getOwnProperty "length")
+  == some (Property.attribute (Value.ofNat 2))
+
+#guard match Heap.initial.readObj nowRef with
+  | some o =>
+    o.proto == some objectProtoRef
+      && o.callable.isNone
+      && (o.getOwnProperty "prototype").isNone
+      && (NowFn.all.all fun f => o.getOwnProperty f.name == some (Property.method (.obj f.ref)))
+      && o.getOwnProperty WellKnownSymbol.toStringTag.key
+        == some (Property.attribute (.prim (.str "Temporal.Now")))
+  | none => false
 
 /-! ## `BigInt` (#168)
 

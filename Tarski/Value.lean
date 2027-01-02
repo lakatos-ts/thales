@@ -1114,6 +1114,360 @@ def BigIntFn.length : BigIntFn → Nat
   | .valueOf => 0
   | .toLocaleString => 0
 
+/-- `Temporal.Instant`'s members: the constructor, its statics, and its
+prototype's accessors and methods, in the order the realm lays them out. -/
+inductive InstantFn where
+  /-- `Temporal.Instant`. -/
+  | ctor
+  /-- `Temporal.Instant.from`. -/
+  | «from»
+  /-- `Temporal.Instant.fromEpochMilliseconds`. -/
+  | fromEpochMilliseconds
+  /-- `Temporal.Instant.fromEpochNanoseconds`. -/
+  | fromEpochNanoseconds
+  /-- `Temporal.Instant.compare`. -/
+  | compare
+  /-- `get Temporal.Instant.prototype.epochMilliseconds`. -/
+  | getEpochMilliseconds
+  /-- `get Temporal.Instant.prototype.epochNanoseconds`. -/
+  | getEpochNanoseconds
+  /-- `Temporal.Instant.prototype.add`. -/
+  | add
+  /-- `Temporal.Instant.prototype.subtract`. -/
+  | subtract
+  /-- `Temporal.Instant.prototype.until`. -/
+  | until
+  /-- `Temporal.Instant.prototype.since`. -/
+  | since
+  /-- `Temporal.Instant.prototype.round`. -/
+  | «round»
+  /-- `Temporal.Instant.prototype.equals`. -/
+  | equals
+  /-- `Temporal.Instant.prototype.toString`. -/
+  | «toString»
+  /-- `Temporal.Instant.prototype.toLocaleString`. -/
+  | toLocaleString
+  /-- `Temporal.Instant.prototype.toJSON`. -/
+  | toJSON
+  /-- `Temporal.Instant.prototype.valueOf`. -/
+  | valueOf
+  /-- `Temporal.Instant.prototype.toZonedDateTimeISO`. -/
+  | toZonedDateTimeISO
+deriving Repr, DecidableEq, Inhabited
+
+/-- Every member, in the realm's order. -/
+def InstantFn.all : List InstantFn :=
+  [ .ctor, .«from», .fromEpochMilliseconds, .fromEpochNanoseconds, .compare,
+    .getEpochMilliseconds, .getEpochNanoseconds, .add, .subtract, .until, .since, .«round»,
+    .equals, .«toString», .toLocaleString, .toJSON, .valueOf, .toZonedDateTimeISO ]
+
+/-- A member's `name` property. -/
+def InstantFn.name : InstantFn → String
+  | .ctor => "Instant"
+  | .«from» => "from"
+  | .fromEpochMilliseconds => "fromEpochMilliseconds"
+  | .fromEpochNanoseconds => "fromEpochNanoseconds"
+  | .compare => "compare"
+  | .getEpochMilliseconds => "get epochMilliseconds"
+  | .getEpochNanoseconds => "get epochNanoseconds"
+  | .add => "add"
+  | .subtract => "subtract"
+  | .until => "until"
+  | .since => "since"
+  | .«round» => "round"
+  | .equals => "equals"
+  | .«toString» => "toString"
+  | .toLocaleString => "toLocaleString"
+  | .toJSON => "toJSON"
+  | .valueOf => "valueOf"
+  | .toZonedDateTimeISO => "toZonedDateTimeISO"
+
+/-- A member's `length` property. -/
+def InstantFn.length : InstantFn → Nat
+  | .ctor => 1
+  | .«from» => 1
+  | .fromEpochMilliseconds => 1
+  | .fromEpochNanoseconds => 1
+  | .compare => 2
+  | .getEpochMilliseconds => 0
+  | .getEpochNanoseconds => 0
+  | .add => 1
+  | .subtract => 1
+  | .until => 1
+  | .since => 1
+  | .«round» => 1
+  | .equals => 1
+  | .«toString» => 0
+  | .toLocaleString => 0
+  | .toJSON => 0
+  | .valueOf => 0
+  | .toZonedDateTimeISO => 1
+
+/-- `Temporal.ZonedDateTime`'s members: the constructor, its statics, and its
+prototype's accessors and methods, in the order the realm lays them out. -/
+inductive ZonedDateTimeFn where
+  /-- `Temporal.ZonedDateTime`. -/
+  | ctor
+  /-- `Temporal.ZonedDateTime.from`. -/
+  | «from»
+  /-- `Temporal.ZonedDateTime.compare`. -/
+  | compare
+  /-- `get Temporal.ZonedDateTime.prototype.calendarId`. -/
+  | getCalendarId
+  /-- `get Temporal.ZonedDateTime.prototype.timeZoneId`. -/
+  | getTimeZoneId
+  /-- `get Temporal.ZonedDateTime.prototype.era`. -/
+  | getEra
+  /-- `get Temporal.ZonedDateTime.prototype.eraYear`. -/
+  | getEraYear
+  /-- `get Temporal.ZonedDateTime.prototype.year`. -/
+  | getYear
+  /-- `get Temporal.ZonedDateTime.prototype.month`. -/
+  | getMonth
+  /-- `get Temporal.ZonedDateTime.prototype.monthCode`. -/
+  | getMonthCode
+  /-- `get Temporal.ZonedDateTime.prototype.day`. -/
+  | getDay
+  /-- `get Temporal.ZonedDateTime.prototype.hour`. -/
+  | getHour
+  /-- `get Temporal.ZonedDateTime.prototype.minute`. -/
+  | getMinute
+  /-- `get Temporal.ZonedDateTime.prototype.second`. -/
+  | getSecond
+  /-- `get Temporal.ZonedDateTime.prototype.millisecond`. -/
+  | getMillisecond
+  /-- `get Temporal.ZonedDateTime.prototype.microsecond`. -/
+  | getMicrosecond
+  /-- `get Temporal.ZonedDateTime.prototype.nanosecond`. -/
+  | getNanosecond
+  /-- `get Temporal.ZonedDateTime.prototype.epochMilliseconds`. -/
+  | getEpochMilliseconds
+  /-- `get Temporal.ZonedDateTime.prototype.epochNanoseconds`. -/
+  | getEpochNanoseconds
+  /-- `get Temporal.ZonedDateTime.prototype.dayOfWeek`. -/
+  | getDayOfWeek
+  /-- `get Temporal.ZonedDateTime.prototype.dayOfYear`. -/
+  | getDayOfYear
+  /-- `get Temporal.ZonedDateTime.prototype.weekOfYear`. -/
+  | getWeekOfYear
+  /-- `get Temporal.ZonedDateTime.prototype.yearOfWeek`. -/
+  | getYearOfWeek
+  /-- `get Temporal.ZonedDateTime.prototype.hoursInDay`. -/
+  | getHoursInDay
+  /-- `get Temporal.ZonedDateTime.prototype.daysInWeek`. -/
+  | getDaysInWeek
+  /-- `get Temporal.ZonedDateTime.prototype.daysInMonth`. -/
+  | getDaysInMonth
+  /-- `get Temporal.ZonedDateTime.prototype.daysInYear`. -/
+  | getDaysInYear
+  /-- `get Temporal.ZonedDateTime.prototype.monthsInYear`. -/
+  | getMonthsInYear
+  /-- `get Temporal.ZonedDateTime.prototype.inLeapYear`. -/
+  | getInLeapYear
+  /-- `get Temporal.ZonedDateTime.prototype.offsetNanoseconds`. -/
+  | getOffsetNanoseconds
+  /-- `get Temporal.ZonedDateTime.prototype.offset`. -/
+  | getOffset
+  /-- `Temporal.ZonedDateTime.prototype.with`. -/
+  | «with»
+  /-- `Temporal.ZonedDateTime.prototype.withPlainTime`. -/
+  | withPlainTime
+  /-- `Temporal.ZonedDateTime.prototype.withTimeZone`. -/
+  | withTimeZone
+  /-- `Temporal.ZonedDateTime.prototype.withCalendar`. -/
+  | withCalendar
+  /-- `Temporal.ZonedDateTime.prototype.add`. -/
+  | add
+  /-- `Temporal.ZonedDateTime.prototype.subtract`. -/
+  | subtract
+  /-- `Temporal.ZonedDateTime.prototype.until`. -/
+  | until
+  /-- `Temporal.ZonedDateTime.prototype.since`. -/
+  | since
+  /-- `Temporal.ZonedDateTime.prototype.round`. -/
+  | «round»
+  /-- `Temporal.ZonedDateTime.prototype.equals`. -/
+  | equals
+  /-- `Temporal.ZonedDateTime.prototype.toString`. -/
+  | «toString»
+  /-- `Temporal.ZonedDateTime.prototype.toLocaleString`. -/
+  | toLocaleString
+  /-- `Temporal.ZonedDateTime.prototype.toJSON`. -/
+  | toJSON
+  /-- `Temporal.ZonedDateTime.prototype.valueOf`. -/
+  | valueOf
+  /-- `Temporal.ZonedDateTime.prototype.startOfDay`. -/
+  | startOfDay
+  /-- `Temporal.ZonedDateTime.prototype.getTimeZoneTransition`. -/
+  | getTimeZoneTransition
+  /-- `Temporal.ZonedDateTime.prototype.toInstant`. -/
+  | toInstant
+  /-- `Temporal.ZonedDateTime.prototype.toPlainDate`. -/
+  | toPlainDate
+  /-- `Temporal.ZonedDateTime.prototype.toPlainTime`. -/
+  | toPlainTime
+  /-- `Temporal.ZonedDateTime.prototype.toPlainDateTime`. -/
+  | toPlainDateTime
+deriving Repr, DecidableEq, Inhabited
+
+/-- Every member, in the realm's order. -/
+def ZonedDateTimeFn.all : List ZonedDateTimeFn :=
+  [ .ctor, .«from», .compare, .getCalendarId, .getTimeZoneId, .getEra, .getEraYear, .getYear,
+    .getMonth, .getMonthCode, .getDay, .getHour, .getMinute, .getSecond, .getMillisecond,
+    .getMicrosecond, .getNanosecond, .getEpochMilliseconds, .getEpochNanoseconds, .getDayOfWeek,
+    .getDayOfYear, .getWeekOfYear, .getYearOfWeek, .getHoursInDay, .getDaysInWeek,
+    .getDaysInMonth, .getDaysInYear, .getMonthsInYear, .getInLeapYear, .getOffsetNanoseconds,
+    .getOffset, .«with», .withPlainTime, .withTimeZone, .withCalendar, .add, .subtract, .until,
+    .since, .«round», .equals, .«toString», .toLocaleString, .toJSON, .valueOf, .startOfDay,
+    .getTimeZoneTransition, .toInstant, .toPlainDate, .toPlainTime, .toPlainDateTime ]
+
+/-- A member's `name` property. -/
+def ZonedDateTimeFn.name : ZonedDateTimeFn → String
+  | .ctor => "ZonedDateTime"
+  | .«from» => "from"
+  | .compare => "compare"
+  | .getCalendarId => "get calendarId"
+  | .getTimeZoneId => "get timeZoneId"
+  | .getEra => "get era"
+  | .getEraYear => "get eraYear"
+  | .getYear => "get year"
+  | .getMonth => "get month"
+  | .getMonthCode => "get monthCode"
+  | .getDay => "get day"
+  | .getHour => "get hour"
+  | .getMinute => "get minute"
+  | .getSecond => "get second"
+  | .getMillisecond => "get millisecond"
+  | .getMicrosecond => "get microsecond"
+  | .getNanosecond => "get nanosecond"
+  | .getEpochMilliseconds => "get epochMilliseconds"
+  | .getEpochNanoseconds => "get epochNanoseconds"
+  | .getDayOfWeek => "get dayOfWeek"
+  | .getDayOfYear => "get dayOfYear"
+  | .getWeekOfYear => "get weekOfYear"
+  | .getYearOfWeek => "get yearOfWeek"
+  | .getHoursInDay => "get hoursInDay"
+  | .getDaysInWeek => "get daysInWeek"
+  | .getDaysInMonth => "get daysInMonth"
+  | .getDaysInYear => "get daysInYear"
+  | .getMonthsInYear => "get monthsInYear"
+  | .getInLeapYear => "get inLeapYear"
+  | .getOffsetNanoseconds => "get offsetNanoseconds"
+  | .getOffset => "get offset"
+  | .«with» => "with"
+  | .withPlainTime => "withPlainTime"
+  | .withTimeZone => "withTimeZone"
+  | .withCalendar => "withCalendar"
+  | .add => "add"
+  | .subtract => "subtract"
+  | .until => "until"
+  | .since => "since"
+  | .«round» => "round"
+  | .equals => "equals"
+  | .«toString» => "toString"
+  | .toLocaleString => "toLocaleString"
+  | .toJSON => "toJSON"
+  | .valueOf => "valueOf"
+  | .startOfDay => "startOfDay"
+  | .getTimeZoneTransition => "getTimeZoneTransition"
+  | .toInstant => "toInstant"
+  | .toPlainDate => "toPlainDate"
+  | .toPlainTime => "toPlainTime"
+  | .toPlainDateTime => "toPlainDateTime"
+
+/-- A member's `length` property. -/
+def ZonedDateTimeFn.length : ZonedDateTimeFn → Nat
+  | .ctor => 2
+  | .«from» => 1
+  | .compare => 2
+  | .getCalendarId => 0
+  | .getTimeZoneId => 0
+  | .getEra => 0
+  | .getEraYear => 0
+  | .getYear => 0
+  | .getMonth => 0
+  | .getMonthCode => 0
+  | .getDay => 0
+  | .getHour => 0
+  | .getMinute => 0
+  | .getSecond => 0
+  | .getMillisecond => 0
+  | .getMicrosecond => 0
+  | .getNanosecond => 0
+  | .getEpochMilliseconds => 0
+  | .getEpochNanoseconds => 0
+  | .getDayOfWeek => 0
+  | .getDayOfYear => 0
+  | .getWeekOfYear => 0
+  | .getYearOfWeek => 0
+  | .getHoursInDay => 0
+  | .getDaysInWeek => 0
+  | .getDaysInMonth => 0
+  | .getDaysInYear => 0
+  | .getMonthsInYear => 0
+  | .getInLeapYear => 0
+  | .getOffsetNanoseconds => 0
+  | .getOffset => 0
+  | .«with» => 1
+  | .withPlainTime => 0
+  | .withTimeZone => 1
+  | .withCalendar => 1
+  | .add => 1
+  | .subtract => 1
+  | .until => 1
+  | .since => 1
+  | .«round» => 1
+  | .equals => 1
+  | .«toString» => 0
+  | .toLocaleString => 0
+  | .toJSON => 0
+  | .valueOf => 0
+  | .startOfDay => 0
+  | .getTimeZoneTransition => 1
+  | .toInstant => 0
+  | .toPlainDate => 0
+  | .toPlainTime => 0
+  | .toPlainDateTime => 0
+
+/-- `Temporal.Now`'s members, in the order the realm lays them out. It is a
+namespace object, so there is no constructor among them. -/
+inductive NowFn where
+  /-- `Temporal.Now.timeZoneId`. -/
+  | timeZoneId
+  /-- `Temporal.Now.instant`. -/
+  | instant
+  /-- `Temporal.Now.plainDateTimeISO`. -/
+  | plainDateTimeISO
+  /-- `Temporal.Now.zonedDateTimeISO`. -/
+  | zonedDateTimeISO
+  /-- `Temporal.Now.plainDateISO`. -/
+  | plainDateISO
+  /-- `Temporal.Now.plainTimeISO`. -/
+  | plainTimeISO
+deriving Repr, DecidableEq, Inhabited
+
+/-- Every member, in the realm's order. -/
+def NowFn.all : List NowFn :=
+  [ .timeZoneId, .instant, .plainDateTimeISO, .zonedDateTimeISO, .plainDateISO, .plainTimeISO ]
+
+/-- A member's `name` property. -/
+def NowFn.name : NowFn → String
+  | .timeZoneId => "timeZoneId"
+  | .instant => "instant"
+  | .plainDateTimeISO => "plainDateTimeISO"
+  | .zonedDateTimeISO => "zonedDateTimeISO"
+  | .plainDateISO => "plainDateISO"
+  | .plainTimeISO => "plainTimeISO"
+
+/-- A member's `length` property. -/
+def NowFn.length : NowFn → Nat
+  | .timeZoneId => 0
+  | .instant => 0
+  | .plainDateTimeISO => 0
+  | .zonedDateTimeISO => 0
+  | .plainDateISO => 0
+  | .plainTimeISO => 0
+
 /-- A `Temporal` member: its class and which member of it. -/
 inductive TemporalFn where
   | plainTime (f : PlainTimeFn)
@@ -1122,12 +1476,17 @@ inductive TemporalFn where
   | plainDateTime (f : PlainDateTimeFn)
   | plainYearMonth (f : PlainYearMonthFn)
   | plainMonthDay (f : PlainMonthDayFn)
+  | instant (f : InstantFn)
+  | zonedDateTime (f : ZonedDateTimeFn)
+  | now (f : NowFn)
 deriving Repr, DecidableEq, Inhabited
 
 /-- What a `Temporal` instance carries in place of the specification's
 `[[InitializedTemporal…]]` slot and its data. A date-bearing slot is an
 ISO date; a year-month's day and a month-day's year are the reference
-values the specification keeps. -/
+values the specification keeps. An instant is its `[[EpochNanoseconds]]`,
+and a zoned date-time is that and a time zone that needs no database
+(#176). -/
 inductive TemporalSlot where
   | plainTime (time : Js.Temporal.IsoTime)
   | duration (duration : Js.Temporal.Duration)
@@ -1135,6 +1494,8 @@ inductive TemporalSlot where
   | plainDateTime (dateTime : Js.Temporal.IsoDateTime)
   | plainYearMonth (date : Js.Temporal.IsoDate)
   | plainMonthDay (date : Js.Temporal.IsoDate)
+  | instant (epochNs : Int)
+  | zonedDateTime (epochNs : Int) (timeZone : Js.Temporal.TimeZone)
 deriving Repr, DecidableEq, Inhabited
 
 /-- A built-in function's body: an identity Lean dispatches on, not a

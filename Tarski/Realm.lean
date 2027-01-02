@@ -95,8 +95,11 @@ the literal against the constants so the two cannot drift apart.
 | 353–377   | `Temporal.PlainYearMonth`, its prototype, its members    |
 | 378–390   | `Temporal.PlainMonthDay`, its prototype, its members     |
 | 391–397   | `BigInt`, its prototype, `asIntN`, `asUintN`, and the prototype's `toString`, `valueOf`, `toLocaleString` |
+| 398–416   | `Temporal.Instant`, its prototype, its members            |
+| 417–468   | `Temporal.ZonedDateTime`, its prototype, its members      |
+| 469–475   | `Temporal.Now`, a namespace object, and its members       |
 
-Three hundred and ninety-eight objects, then, and forty-three cells. The
+Four hundred and seventy-six objects, then, and forty-three cells. The
 first twenty-four global bindings are cells 0–23: the seven `Error`
 constructors, then `Object`, `Array`, `String`, `print`, `$262`,
 `Number`, `Boolean`, `Math`, `NaN`, `Infinity`, `parseFloat`,
@@ -115,8 +118,11 @@ apart from the other thirteen because it came after them. Cell 41 is
 `Temporal` is a namespace object like `Math`: ordinary, not callable,
 tagged `"Temporal"`. Each class under it is a constructor, a prototype
 with no slot of its own, and one function object per static, accessor,
-and method. Intl is outside the model, so the classes that need a time
-zone database or another calendar are not here (#161).
+and method. `Temporal.Instant` and `Temporal.ZonedDateTime` are appended
+after `BigInt`, which their `epochNanoseconds` is, and `Temporal.Now` is
+a namespace object under the namespace object (#176). Intl is outside
+the model, so the one calendar is `iso8601` and a time zone is `UTC` or
+a fixed offset.
 
 `Symbol` is the third primitive (`Tarski/Value.lean`), and the thirteen
 well-known symbols are *values* here: `@@toPrimitive`, `@@toStringTag`,
@@ -1262,6 +1268,104 @@ def PlainMonthDayFn.ref : PlainMonthDayFn → Ref
   | .valueOf => 389
   | .toPlainDate => 390
 
+/-- `Temporal.Instant.prototype`. -/
+def instantProtoRef : Ref := 399
+
+/-- Each `Temporal.Instant` member's object: the constructor at 398, and the
+statics, accessors, and methods at 400–416 in `InstantFn.all`'s order. A
+match rather than an index, so that every reference is a literal to `simp`. -/
+def InstantFn.ref : InstantFn → Ref
+  | .ctor => 398
+  | .«from» => 400
+  | .fromEpochMilliseconds => 401
+  | .fromEpochNanoseconds => 402
+  | .compare => 403
+  | .getEpochMilliseconds => 404
+  | .getEpochNanoseconds => 405
+  | .add => 406
+  | .subtract => 407
+  | .until => 408
+  | .since => 409
+  | .«round» => 410
+  | .equals => 411
+  | .«toString» => 412
+  | .toLocaleString => 413
+  | .toJSON => 414
+  | .valueOf => 415
+  | .toZonedDateTimeISO => 416
+
+/-- `Temporal.ZonedDateTime.prototype`. -/
+def zonedDateTimeProtoRef : Ref := 418
+
+/-- Each `Temporal.ZonedDateTime` member's object: the constructor at 417, and the
+statics, accessors, and methods at 419–468 in `ZonedDateTimeFn.all`'s order. A
+match rather than an index, so that every reference is a literal to `simp`. -/
+def ZonedDateTimeFn.ref : ZonedDateTimeFn → Ref
+  | .ctor => 417
+  | .«from» => 419
+  | .compare => 420
+  | .getCalendarId => 421
+  | .getTimeZoneId => 422
+  | .getEra => 423
+  | .getEraYear => 424
+  | .getYear => 425
+  | .getMonth => 426
+  | .getMonthCode => 427
+  | .getDay => 428
+  | .getHour => 429
+  | .getMinute => 430
+  | .getSecond => 431
+  | .getMillisecond => 432
+  | .getMicrosecond => 433
+  | .getNanosecond => 434
+  | .getEpochMilliseconds => 435
+  | .getEpochNanoseconds => 436
+  | .getDayOfWeek => 437
+  | .getDayOfYear => 438
+  | .getWeekOfYear => 439
+  | .getYearOfWeek => 440
+  | .getHoursInDay => 441
+  | .getDaysInWeek => 442
+  | .getDaysInMonth => 443
+  | .getDaysInYear => 444
+  | .getMonthsInYear => 445
+  | .getInLeapYear => 446
+  | .getOffsetNanoseconds => 447
+  | .getOffset => 448
+  | .«with» => 449
+  | .withPlainTime => 450
+  | .withTimeZone => 451
+  | .withCalendar => 452
+  | .add => 453
+  | .subtract => 454
+  | .until => 455
+  | .since => 456
+  | .«round» => 457
+  | .equals => 458
+  | .«toString» => 459
+  | .toLocaleString => 460
+  | .toJSON => 461
+  | .valueOf => 462
+  | .startOfDay => 463
+  | .getTimeZoneTransition => 464
+  | .toInstant => 465
+  | .toPlainDate => 466
+  | .toPlainTime => 467
+  | .toPlainDateTime => 468
+
+/-- `Temporal.Now`, a namespace object. -/
+def nowRef : Ref := 469
+
+/-- Each `Temporal.Now` member's object, at 470–475 in `NowFn.all`'s order. A
+match rather than an index, so that every reference is a literal to `simp`. -/
+def NowFn.ref : NowFn → Ref
+  | .timeZoneId => 470
+  | .instant => 471
+  | .plainDateTimeISO => 472
+  | .zonedDateTimeISO => 473
+  | .plainDateISO => 474
+  | .plainTimeISO => 475
+
 /-- Each `Temporal` member's object. -/
 def TemporalFn.ref : TemporalFn → Ref
   | .plainTime f => f.ref
@@ -1270,6 +1374,9 @@ def TemporalFn.ref : TemporalFn → Ref
   | .plainDateTime f => f.ref
   | .plainYearMonth f => f.ref
   | .plainMonthDay f => f.ref
+  | .instant f => f.ref
+  | .zonedDateTime f => f.ref
+  | .now f => f.ref
 
 /-- The cell `Temporal` is bound in, appended. -/
 def temporalCellRef : CellRef := 41
@@ -2255,6 +2362,9 @@ def Heap.initial : Heap where
              ("PlainDateTime", Property.method (.obj 311)),
              ("PlainYearMonth", Property.method (.obj 353)),
              ("PlainMonthDay", Property.method (.obj 378)),
+             ("Instant", Property.method (.obj 398)),
+             ("ZonedDateTime", Property.method (.obj 417)),
+             ("Now", Property.method (.obj 469)),
              (WellKnownSymbol.toStringTag.key,
                Property.attribute (.prim (.str "Temporal"))) ] },
        -- 228: Temporal.PlainTime
@@ -2926,6 +3036,308 @@ def Heap.initial : Heap where
        -- 396: BigInt.prototype.valueOf
        Obj.builtin (.bigint .valueOf) "valueOf" 0,
        -- 397: BigInt.prototype.toLocaleString
-       Obj.builtin (.bigint .toLocaleString) "toLocaleString" 0 ]
+       Obj.builtin (.bigint .toLocaleString) "toLocaleString" 0,
+       -- 398: Temporal.Instant
+       Obj.builtinWith (.temporal (.instant .ctor)) "Instant" 1
+         [ ("prototype", Property.constant (.obj 399)),
+           ("from", Property.method (.obj 400)),
+           ("fromEpochMilliseconds", Property.method (.obj 401)),
+           ("fromEpochNanoseconds", Property.method (.obj 402)),
+           ("compare", Property.method (.obj 403)) ],
+       -- 399: Temporal.Instant.prototype, an ordinary object with no slot.
+       { proto := some objectProtoRef,
+         properties :=
+           [ ("constructor", Property.method (.obj 398)),
+             (WellKnownSymbol.toStringTag.key,
+               Property.attribute (.prim (.str "Temporal.Instant"))),
+             ("epochMilliseconds",
+               { slot := .accessor { getter := some (.obj 404) },
+                 enumerable := false, configurable := true }),
+             ("epochNanoseconds",
+               { slot := .accessor { getter := some (.obj 405) },
+                 enumerable := false, configurable := true }),
+             ("add", Property.method (.obj 406)),
+             ("subtract", Property.method (.obj 407)),
+             ("until", Property.method (.obj 408)),
+             ("since", Property.method (.obj 409)),
+             ("round", Property.method (.obj 410)),
+             ("equals", Property.method (.obj 411)),
+             ("toString", Property.method (.obj 412)),
+             ("toLocaleString", Property.method (.obj 413)),
+             ("toJSON", Property.method (.obj 414)),
+             ("valueOf", Property.method (.obj 415)),
+             ("toZonedDateTimeISO", Property.method (.obj 416)) ] },
+       -- 400: Temporal.Instant.from
+       Obj.builtin (.temporal (.instant .«from»)) "from" 1,
+       -- 401: Temporal.Instant.fromEpochMilliseconds
+       Obj.builtin (.temporal (.instant .fromEpochMilliseconds)) "fromEpochMilliseconds" 1,
+       -- 402: Temporal.Instant.fromEpochNanoseconds
+       Obj.builtin (.temporal (.instant .fromEpochNanoseconds)) "fromEpochNanoseconds" 1,
+       -- 403: Temporal.Instant.compare
+       Obj.builtin (.temporal (.instant .compare)) "compare" 2,
+       -- 404: get Temporal.Instant.prototype.epochMilliseconds
+       Obj.builtin (.temporal (.instant .getEpochMilliseconds)) "get epochMilliseconds" 0,
+       -- 405: get Temporal.Instant.prototype.epochNanoseconds
+       Obj.builtin (.temporal (.instant .getEpochNanoseconds)) "get epochNanoseconds" 0,
+       -- 406: Temporal.Instant.prototype.add
+       Obj.builtin (.temporal (.instant .add)) "add" 1,
+       -- 407: Temporal.Instant.prototype.subtract
+       Obj.builtin (.temporal (.instant .subtract)) "subtract" 1,
+       -- 408: Temporal.Instant.prototype.until
+       Obj.builtin (.temporal (.instant .until)) "until" 1,
+       -- 409: Temporal.Instant.prototype.since
+       Obj.builtin (.temporal (.instant .since)) "since" 1,
+       -- 410: Temporal.Instant.prototype.round
+       Obj.builtin (.temporal (.instant .«round»)) "round" 1,
+       -- 411: Temporal.Instant.prototype.equals
+       Obj.builtin (.temporal (.instant .equals)) "equals" 1,
+       -- 412: Temporal.Instant.prototype.toString
+       Obj.builtin (.temporal (.instant .«toString»)) "toString" 0,
+       -- 413: Temporal.Instant.prototype.toLocaleString
+       Obj.builtin (.temporal (.instant .toLocaleString)) "toLocaleString" 0,
+       -- 414: Temporal.Instant.prototype.toJSON
+       Obj.builtin (.temporal (.instant .toJSON)) "toJSON" 0,
+       -- 415: Temporal.Instant.prototype.valueOf
+       Obj.builtin (.temporal (.instant .valueOf)) "valueOf" 0,
+       -- 416: Temporal.Instant.prototype.toZonedDateTimeISO
+       Obj.builtin (.temporal (.instant .toZonedDateTimeISO)) "toZonedDateTimeISO" 1,
+       -- 417: Temporal.ZonedDateTime
+       Obj.builtinWith (.temporal (.zonedDateTime .ctor)) "ZonedDateTime" 2
+         [ ("prototype", Property.constant (.obj 418)),
+           ("from", Property.method (.obj 419)),
+           ("compare", Property.method (.obj 420)) ],
+       -- 418: Temporal.ZonedDateTime.prototype, an ordinary object with no slot.
+       { proto := some objectProtoRef,
+         properties :=
+           [ ("constructor", Property.method (.obj 417)),
+             (WellKnownSymbol.toStringTag.key,
+               Property.attribute (.prim (.str "Temporal.ZonedDateTime"))),
+             ("calendarId",
+               { slot := .accessor { getter := some (.obj 421) },
+                 enumerable := false, configurable := true }),
+             ("timeZoneId",
+               { slot := .accessor { getter := some (.obj 422) },
+                 enumerable := false, configurable := true }),
+             ("era",
+               { slot := .accessor { getter := some (.obj 423) },
+                 enumerable := false, configurable := true }),
+             ("eraYear",
+               { slot := .accessor { getter := some (.obj 424) },
+                 enumerable := false, configurable := true }),
+             ("year",
+               { slot := .accessor { getter := some (.obj 425) },
+                 enumerable := false, configurable := true }),
+             ("month",
+               { slot := .accessor { getter := some (.obj 426) },
+                 enumerable := false, configurable := true }),
+             ("monthCode",
+               { slot := .accessor { getter := some (.obj 427) },
+                 enumerable := false, configurable := true }),
+             ("day",
+               { slot := .accessor { getter := some (.obj 428) },
+                 enumerable := false, configurable := true }),
+             ("hour",
+               { slot := .accessor { getter := some (.obj 429) },
+                 enumerable := false, configurable := true }),
+             ("minute",
+               { slot := .accessor { getter := some (.obj 430) },
+                 enumerable := false, configurable := true }),
+             ("second",
+               { slot := .accessor { getter := some (.obj 431) },
+                 enumerable := false, configurable := true }),
+             ("millisecond",
+               { slot := .accessor { getter := some (.obj 432) },
+                 enumerable := false, configurable := true }),
+             ("microsecond",
+               { slot := .accessor { getter := some (.obj 433) },
+                 enumerable := false, configurable := true }),
+             ("nanosecond",
+               { slot := .accessor { getter := some (.obj 434) },
+                 enumerable := false, configurable := true }),
+             ("epochMilliseconds",
+               { slot := .accessor { getter := some (.obj 435) },
+                 enumerable := false, configurable := true }),
+             ("epochNanoseconds",
+               { slot := .accessor { getter := some (.obj 436) },
+                 enumerable := false, configurable := true }),
+             ("dayOfWeek",
+               { slot := .accessor { getter := some (.obj 437) },
+                 enumerable := false, configurable := true }),
+             ("dayOfYear",
+               { slot := .accessor { getter := some (.obj 438) },
+                 enumerable := false, configurable := true }),
+             ("weekOfYear",
+               { slot := .accessor { getter := some (.obj 439) },
+                 enumerable := false, configurable := true }),
+             ("yearOfWeek",
+               { slot := .accessor { getter := some (.obj 440) },
+                 enumerable := false, configurable := true }),
+             ("hoursInDay",
+               { slot := .accessor { getter := some (.obj 441) },
+                 enumerable := false, configurable := true }),
+             ("daysInWeek",
+               { slot := .accessor { getter := some (.obj 442) },
+                 enumerable := false, configurable := true }),
+             ("daysInMonth",
+               { slot := .accessor { getter := some (.obj 443) },
+                 enumerable := false, configurable := true }),
+             ("daysInYear",
+               { slot := .accessor { getter := some (.obj 444) },
+                 enumerable := false, configurable := true }),
+             ("monthsInYear",
+               { slot := .accessor { getter := some (.obj 445) },
+                 enumerable := false, configurable := true }),
+             ("inLeapYear",
+               { slot := .accessor { getter := some (.obj 446) },
+                 enumerable := false, configurable := true }),
+             ("offsetNanoseconds",
+               { slot := .accessor { getter := some (.obj 447) },
+                 enumerable := false, configurable := true }),
+             ("offset",
+               { slot := .accessor { getter := some (.obj 448) },
+                 enumerable := false, configurable := true }),
+             ("with", Property.method (.obj 449)),
+             ("withPlainTime", Property.method (.obj 450)),
+             ("withTimeZone", Property.method (.obj 451)),
+             ("withCalendar", Property.method (.obj 452)),
+             ("add", Property.method (.obj 453)),
+             ("subtract", Property.method (.obj 454)),
+             ("until", Property.method (.obj 455)),
+             ("since", Property.method (.obj 456)),
+             ("round", Property.method (.obj 457)),
+             ("equals", Property.method (.obj 458)),
+             ("toString", Property.method (.obj 459)),
+             ("toLocaleString", Property.method (.obj 460)),
+             ("toJSON", Property.method (.obj 461)),
+             ("valueOf", Property.method (.obj 462)),
+             ("startOfDay", Property.method (.obj 463)),
+             ("getTimeZoneTransition", Property.method (.obj 464)),
+             ("toInstant", Property.method (.obj 465)),
+             ("toPlainDate", Property.method (.obj 466)),
+             ("toPlainTime", Property.method (.obj 467)),
+             ("toPlainDateTime", Property.method (.obj 468)) ] },
+       -- 419: Temporal.ZonedDateTime.from
+       Obj.builtin (.temporal (.zonedDateTime .«from»)) "from" 1,
+       -- 420: Temporal.ZonedDateTime.compare
+       Obj.builtin (.temporal (.zonedDateTime .compare)) "compare" 2,
+       -- 421: get Temporal.ZonedDateTime.prototype.calendarId
+       Obj.builtin (.temporal (.zonedDateTime .getCalendarId)) "get calendarId" 0,
+       -- 422: get Temporal.ZonedDateTime.prototype.timeZoneId
+       Obj.builtin (.temporal (.zonedDateTime .getTimeZoneId)) "get timeZoneId" 0,
+       -- 423: get Temporal.ZonedDateTime.prototype.era
+       Obj.builtin (.temporal (.zonedDateTime .getEra)) "get era" 0,
+       -- 424: get Temporal.ZonedDateTime.prototype.eraYear
+       Obj.builtin (.temporal (.zonedDateTime .getEraYear)) "get eraYear" 0,
+       -- 425: get Temporal.ZonedDateTime.prototype.year
+       Obj.builtin (.temporal (.zonedDateTime .getYear)) "get year" 0,
+       -- 426: get Temporal.ZonedDateTime.prototype.month
+       Obj.builtin (.temporal (.zonedDateTime .getMonth)) "get month" 0,
+       -- 427: get Temporal.ZonedDateTime.prototype.monthCode
+       Obj.builtin (.temporal (.zonedDateTime .getMonthCode)) "get monthCode" 0,
+       -- 428: get Temporal.ZonedDateTime.prototype.day
+       Obj.builtin (.temporal (.zonedDateTime .getDay)) "get day" 0,
+       -- 429: get Temporal.ZonedDateTime.prototype.hour
+       Obj.builtin (.temporal (.zonedDateTime .getHour)) "get hour" 0,
+       -- 430: get Temporal.ZonedDateTime.prototype.minute
+       Obj.builtin (.temporal (.zonedDateTime .getMinute)) "get minute" 0,
+       -- 431: get Temporal.ZonedDateTime.prototype.second
+       Obj.builtin (.temporal (.zonedDateTime .getSecond)) "get second" 0,
+       -- 432: get Temporal.ZonedDateTime.prototype.millisecond
+       Obj.builtin (.temporal (.zonedDateTime .getMillisecond)) "get millisecond" 0,
+       -- 433: get Temporal.ZonedDateTime.prototype.microsecond
+       Obj.builtin (.temporal (.zonedDateTime .getMicrosecond)) "get microsecond" 0,
+       -- 434: get Temporal.ZonedDateTime.prototype.nanosecond
+       Obj.builtin (.temporal (.zonedDateTime .getNanosecond)) "get nanosecond" 0,
+       -- 435: get Temporal.ZonedDateTime.prototype.epochMilliseconds
+       Obj.builtin (.temporal (.zonedDateTime .getEpochMilliseconds)) "get epochMilliseconds" 0,
+       -- 436: get Temporal.ZonedDateTime.prototype.epochNanoseconds
+       Obj.builtin (.temporal (.zonedDateTime .getEpochNanoseconds)) "get epochNanoseconds" 0,
+       -- 437: get Temporal.ZonedDateTime.prototype.dayOfWeek
+       Obj.builtin (.temporal (.zonedDateTime .getDayOfWeek)) "get dayOfWeek" 0,
+       -- 438: get Temporal.ZonedDateTime.prototype.dayOfYear
+       Obj.builtin (.temporal (.zonedDateTime .getDayOfYear)) "get dayOfYear" 0,
+       -- 439: get Temporal.ZonedDateTime.prototype.weekOfYear
+       Obj.builtin (.temporal (.zonedDateTime .getWeekOfYear)) "get weekOfYear" 0,
+       -- 440: get Temporal.ZonedDateTime.prototype.yearOfWeek
+       Obj.builtin (.temporal (.zonedDateTime .getYearOfWeek)) "get yearOfWeek" 0,
+       -- 441: get Temporal.ZonedDateTime.prototype.hoursInDay
+       Obj.builtin (.temporal (.zonedDateTime .getHoursInDay)) "get hoursInDay" 0,
+       -- 442: get Temporal.ZonedDateTime.prototype.daysInWeek
+       Obj.builtin (.temporal (.zonedDateTime .getDaysInWeek)) "get daysInWeek" 0,
+       -- 443: get Temporal.ZonedDateTime.prototype.daysInMonth
+       Obj.builtin (.temporal (.zonedDateTime .getDaysInMonth)) "get daysInMonth" 0,
+       -- 444: get Temporal.ZonedDateTime.prototype.daysInYear
+       Obj.builtin (.temporal (.zonedDateTime .getDaysInYear)) "get daysInYear" 0,
+       -- 445: get Temporal.ZonedDateTime.prototype.monthsInYear
+       Obj.builtin (.temporal (.zonedDateTime .getMonthsInYear)) "get monthsInYear" 0,
+       -- 446: get Temporal.ZonedDateTime.prototype.inLeapYear
+       Obj.builtin (.temporal (.zonedDateTime .getInLeapYear)) "get inLeapYear" 0,
+       -- 447: get Temporal.ZonedDateTime.prototype.offsetNanoseconds
+       Obj.builtin (.temporal (.zonedDateTime .getOffsetNanoseconds)) "get offsetNanoseconds" 0,
+       -- 448: get Temporal.ZonedDateTime.prototype.offset
+       Obj.builtin (.temporal (.zonedDateTime .getOffset)) "get offset" 0,
+       -- 449: Temporal.ZonedDateTime.prototype.with
+       Obj.builtin (.temporal (.zonedDateTime .«with»)) "with" 1,
+       -- 450: Temporal.ZonedDateTime.prototype.withPlainTime
+       Obj.builtin (.temporal (.zonedDateTime .withPlainTime)) "withPlainTime" 0,
+       -- 451: Temporal.ZonedDateTime.prototype.withTimeZone
+       Obj.builtin (.temporal (.zonedDateTime .withTimeZone)) "withTimeZone" 1,
+       -- 452: Temporal.ZonedDateTime.prototype.withCalendar
+       Obj.builtin (.temporal (.zonedDateTime .withCalendar)) "withCalendar" 1,
+       -- 453: Temporal.ZonedDateTime.prototype.add
+       Obj.builtin (.temporal (.zonedDateTime .add)) "add" 1,
+       -- 454: Temporal.ZonedDateTime.prototype.subtract
+       Obj.builtin (.temporal (.zonedDateTime .subtract)) "subtract" 1,
+       -- 455: Temporal.ZonedDateTime.prototype.until
+       Obj.builtin (.temporal (.zonedDateTime .until)) "until" 1,
+       -- 456: Temporal.ZonedDateTime.prototype.since
+       Obj.builtin (.temporal (.zonedDateTime .since)) "since" 1,
+       -- 457: Temporal.ZonedDateTime.prototype.round
+       Obj.builtin (.temporal (.zonedDateTime .«round»)) "round" 1,
+       -- 458: Temporal.ZonedDateTime.prototype.equals
+       Obj.builtin (.temporal (.zonedDateTime .equals)) "equals" 1,
+       -- 459: Temporal.ZonedDateTime.prototype.toString
+       Obj.builtin (.temporal (.zonedDateTime .«toString»)) "toString" 0,
+       -- 460: Temporal.ZonedDateTime.prototype.toLocaleString
+       Obj.builtin (.temporal (.zonedDateTime .toLocaleString)) "toLocaleString" 0,
+       -- 461: Temporal.ZonedDateTime.prototype.toJSON
+       Obj.builtin (.temporal (.zonedDateTime .toJSON)) "toJSON" 0,
+       -- 462: Temporal.ZonedDateTime.prototype.valueOf
+       Obj.builtin (.temporal (.zonedDateTime .valueOf)) "valueOf" 0,
+       -- 463: Temporal.ZonedDateTime.prototype.startOfDay
+       Obj.builtin (.temporal (.zonedDateTime .startOfDay)) "startOfDay" 0,
+       -- 464: Temporal.ZonedDateTime.prototype.getTimeZoneTransition
+       Obj.builtin (.temporal (.zonedDateTime .getTimeZoneTransition)) "getTimeZoneTransition" 1,
+       -- 465: Temporal.ZonedDateTime.prototype.toInstant
+       Obj.builtin (.temporal (.zonedDateTime .toInstant)) "toInstant" 0,
+       -- 466: Temporal.ZonedDateTime.prototype.toPlainDate
+       Obj.builtin (.temporal (.zonedDateTime .toPlainDate)) "toPlainDate" 0,
+       -- 467: Temporal.ZonedDateTime.prototype.toPlainTime
+       Obj.builtin (.temporal (.zonedDateTime .toPlainTime)) "toPlainTime" 0,
+       -- 468: Temporal.ZonedDateTime.prototype.toPlainDateTime
+       Obj.builtin (.temporal (.zonedDateTime .toPlainDateTime)) "toPlainDateTime" 0,
+       -- 469: Temporal.Now, a namespace object: ordinary, with no `[[Call]]`.
+       { proto := some objectProtoRef,
+         properties :=
+           [ ("timeZoneId", Property.method (.obj 470)),
+             ("instant", Property.method (.obj 471)),
+             ("plainDateTimeISO", Property.method (.obj 472)),
+             ("zonedDateTimeISO", Property.method (.obj 473)),
+             ("plainDateISO", Property.method (.obj 474)),
+             ("plainTimeISO", Property.method (.obj 475)),
+             (WellKnownSymbol.toStringTag.key,
+               Property.attribute (.prim (.str "Temporal.Now"))) ] },
+       -- 470: Temporal.Now.timeZoneId
+       Obj.builtin (.temporal (.now .timeZoneId)) "timeZoneId" 0,
+       -- 471: Temporal.Now.instant
+       Obj.builtin (.temporal (.now .instant)) "instant" 0,
+       -- 472: Temporal.Now.plainDateTimeISO
+       Obj.builtin (.temporal (.now .plainDateTimeISO)) "plainDateTimeISO" 0,
+       -- 473: Temporal.Now.zonedDateTimeISO
+       Obj.builtin (.temporal (.now .zonedDateTimeISO)) "zonedDateTimeISO" 0,
+       -- 474: Temporal.Now.plainDateISO
+       Obj.builtin (.temporal (.now .plainDateISO)) "plainDateISO" 0,
+       -- 475: Temporal.Now.plainTimeISO
+       Obj.builtin (.temporal (.now .plainTimeISO)) "plainTimeISO" 0 ]
 
 end Tarski
