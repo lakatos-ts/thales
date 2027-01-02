@@ -167,10 +167,10 @@ reason there is no time zone database: a time zone is `UTC` or a fixed
 offset (`Js/Temporal/TimeZone.lean`), and a string naming any other is
 the `RangeError` an unavailable identifier is. A wall-clock time then
 has exactly one exact time, so `disambiguation` is read and validated
-and changes nothing, and no zone has a transition. `Temporal.Instant` is
-here, and `Temporal.ZonedDateTime` but for its arithmetic; that
-arithmetic, `Temporal.Now`, a `relativeTo` that names a time zone, and
-`toZonedDateTime` end the run as unsupported until they land (#176).
+and changes nothing, and no zone has a transition. `Temporal.Instant`
+and `Temporal.ZonedDateTime` are here; `Temporal.Now`, a `relativeTo`
+that names a time zone, and `toZonedDateTime` end the run as unsupported
+until they land (#176).
 
 A date-time, a year-month, and a month-day share their accessors with a
 date and a time, so `temporalFieldValue` answers them by the accessor's
@@ -339,6 +339,7 @@ new refusal is written against a list rather than invented.
 | a time zone that is neither a string nor a `Temporal.ZonedDateTime` (`TypeError`), or a string naming no zone there is (`RangeError`) | either | `Cannot convert {v} to a time zone`, `Invalid time zone: {s}` |
 | an exact time outside the representable instants    | `RangeError`     | `Invalid epoch nanoseconds`                                   |
 | an `offset` that is not the time zone's, unless the `offset` option says to use, ignore, or overrule it | `RangeError` | `The offset does not match the time zone` |
+| `until` or `since` in days or larger units between zoned date-times in different time zones | `RangeError` | `A difference in days or larger units needs both date-times in the same time zone` |
 | days or a calendar unit added to a `Temporal.Instant` | `RangeError`   | `An instant takes only hours and smaller units`               |
 
 The last two `SyntaxError`s are unreachable through the decoder, which
@@ -10059,6 +10060,92 @@ def zonedDateTimeToString (epochNs : Int) (timeZone : Temporal.TimeZone) (arg : 
       showTimeZone showOffset p.increment p.unit mode))
   partial_fixpoint
 
+/-- AddDurationToZonedDateTime. -/
+def zonedDateTimeAdd (epochNs : Int) (timeZone : Temporal.TimeZone) (subtract : Bool)
+    (args : List Value) : EvalM Value := do
+  let duration ← toTemporalDuration (argAt args 0)
+  let duration := if subtract then duration.negated else duration
+  let overflow ← temporalOverflowOption (← temporalOptionsObject (argAt args 1))
+  match Temporal.addZonedDateTime? epochNs timeZone duration.toInternal overflow with
+  | some result => createZonedDateTime result timeZone
+  | none => throwJsError .rangeError "Invalid epoch nanoseconds"
+  partial_fixpoint
+
+/-- DifferenceTemporalZonedDateTime. A time `largestUnit` is a difference
+of exact times, whatever the zones; a date one needs both in the same
+zone, since a day is the zone's. -/
+def zonedDateTimeDifference (since : Bool) (epochNs : Int) (timeZone : Temporal.TimeZone)
+    (args : List Value) : EvalM Value := do
+  let (other, otherZone) ← toTemporalZonedDateTime (argAt args 0) undefValue
+  let options ← temporalOptionsObject (argAt args 1)
+  let settings ← temporalDifferenceSettings since options .dateTime [] .nanosecond .hour
+  let answer (d : Option Temporal.Duration) : EvalM Value :=
+    createDurationChecked (d.map fun d => if since then d.negated else d)
+  if !settings.largestUnit.isDate then
+    answer ((Temporal.differenceInstant epochNs other settings.roundingIncrement
+      settings.smallestUnit settings.roundingMode).toDuration settings.largestUnit)
+  else if timeZone != otherZone then
+    throwJsError .rangeError
+      "A difference in days or larger units needs both date-times in the same time zone"
+  else if epochNs == other then createDuration {}
+  else
+    answer ((Temporal.differenceZonedDateTimeWithRounding epochNs other timeZone
+      settings.largestUnit settings.roundingIncrement settings.smallestUnit
+      settings.roundingMode).bind (·.toDuration .hour))
+  partial_fixpoint
+
+/-- `Temporal.ZonedDateTime.prototype.round`: a time unit, or the day, of
+which the only increment is one. -/
+def zonedDateTimeRound (epochNs : Int) (timeZone : Temporal.TimeZone) (arg : Value) :
+    EvalM Value := do
+  let roundTo ← temporalRoundToOptions "smallestUnit" arg
+  let increment ← temporalRoundingIncrementOption roundTo
+  let mode ← temporalRoundingModeOption roundTo .halfExpand
+  let smallestUnit ← temporalUnitOption roundTo "smallestUnit" true
+  let refuse : EvalM Value := throwJsError .rangeError "Invalid rounding options"
+  let rounded (unit : Temporal.TimeUnit) : EvalM Value :=
+    createZonedDateTimeChecked (Temporal.roundZonedDateTime? epochNs timeZone increment unit mode)
+      timeZone
+  match smallestUnit with
+  | .unit .day => if !validRoundingIncrement increment 1 true then refuse else rounded .day
+  | .unit unit =>
+    match unit.maximumRoundingIncrement with
+    | some maximum =>
+      if unit.isDate || !validRoundingIncrement increment maximum false then refuse
+      else rounded unit
+    | none => refuse
+  | _ => refuse
+  partial_fixpoint
+
+/-- `Temporal.ZonedDateTime.prototype.with`: the wall-clock fields and the
+offset, each replaced where the argument names it, read back in the same
+zone. The offset is preferred, not required, unless the option says so. -/
+def zonedDateTimeWith (epochNs : Int) (timeZone : Temporal.TimeZone) (args : List Value) :
+    EvalM Value := do
+  let like := argAt args 0
+  requirePartialTemporalObject like
+  let dt := timeZone.isoDateTimeFor epochNs
+  let partialFields ← prepareTemporalFields like zonedDateTimeWithFieldNames {}
+  if !partialFields.any then
+    throwJsError .typeError s!"Cannot convert {formatValue like} to a Temporal.ZonedDateTime"
+  else
+    let fields := Temporal.CalendarFields.merge (dt.date.toFields .date) partialFields.date
+    let time := timeWithAll dt.time partialFields.timeFields
+    let resolved ← temporalOptionsObject (argAt args 1)
+    temporalDisambiguationOption resolved
+    let offsetOption ← temporalOffsetOption resolved .prefer
+    let overflow ← temporalOverflowOption resolved
+    match Temporal.interpretDateTimeFields fields time overflow with
+    | .error e => throwFieldError e
+    | .ok result =>
+      let offsetNs := (partialFields.offset.bind (Temporal.parseUtcOffset? ·)).getD
+        timeZone.offsetNanoseconds
+      match Temporal.interpretIsoDateTimeOffset result.date (some result.time) .option offsetNs
+          timeZone offsetOption false with
+      | .ok ns => createZonedDateTime ns timeZone
+      | .error e => throwZonedError e
+  partial_fixpoint
+
 /-- `Temporal.ZonedDateTime`'s members. The constructor's arm is the call
 without `new`; `constructTemporal` is the one with. No zone here has a
 transition, so `getTimeZoneTransition` validates its argument and answers
@@ -10091,9 +10178,24 @@ def callZonedDateTimeNative (f : ZonedDateTimeFn) (thisArg : Value) (args : List
   | .getOffset => do
     let (_, timeZone) ← thisZonedDateTime "offset" thisArg
     pure (temporalString (Temporal.formatUtcOffsetNanoseconds timeZone.offsetNanoseconds))
-  -- In the realm and not yet implemented (#176).
-  | .«with» | .add | .subtract | .until | .since | .«round» =>
-    throwCompletion (.unsupported "Temporal.ZonedDateTime arithmetic")
+  | .«with» => do
+    let (ns, timeZone) ← thisZonedDateTime "with" thisArg
+    zonedDateTimeWith ns timeZone args
+  | .add => do
+    let (ns, timeZone) ← thisZonedDateTime "add" thisArg
+    zonedDateTimeAdd ns timeZone false args
+  | .subtract => do
+    let (ns, timeZone) ← thisZonedDateTime "subtract" thisArg
+    zonedDateTimeAdd ns timeZone true args
+  | .until => do
+    let (ns, timeZone) ← thisZonedDateTime "until" thisArg
+    zonedDateTimeDifference false ns timeZone args
+  | .since => do
+    let (ns, timeZone) ← thisZonedDateTime "since" thisArg
+    zonedDateTimeDifference true ns timeZone args
+  | .«round» => do
+    let (ns, timeZone) ← thisZonedDateTime "round" thisArg
+    zonedDateTimeRound ns timeZone (argAt args 0)
   | .withPlainTime => do
     let (ns, timeZone) ← thisZonedDateTime "withPlainTime" thisArg
     let date := (timeZone.isoDateTimeFor ns).date

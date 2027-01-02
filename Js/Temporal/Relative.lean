@@ -1,13 +1,17 @@
 import Js.Temporal.Calendar
 import Js.Temporal.Time
+import Js.Temporal.TimeZone
 
 /-! Durations relative to a date: differences between date-times, and
 rounding and totaling a duration whose years, months, and weeks have no
 fixed length.
 
-There are no time zones here, so every instant is a plain date-time read
-as UTC and the zoned arms of these operations are absent. `none` is the
-`RangeError` throughout. A total is an exact rational, numerator over
+Each operation takes an optional time zone, as the specification's does.
+Without one every instant is a plain date-time read as UTC. With one an
+instant is the exact time of the wall-clock time in the zone, which must
+be a representable instant, and a day is rounded as the irregular unit
+the specification treats it as, though no zone here has a day that is
+not 24 hours (`TimeZone.lean`). `none` is the `RangeError` throughout. A total is an exact rational, numerator over
 positive-or-negative denominator, which the evaluator turns into the
 nearest Number in one step. -/
 
@@ -16,6 +20,14 @@ namespace Js.Temporal
 /-- GetUTCEpochNanoseconds of a date and a time. -/
 def utcEpochNs (date : IsoDate) (time : IsoTime) : Int :=
   ({ date, time } : IsoDateTime).epochNanoseconds
+
+/-- The exact time of a wall-clock date and time: GetUTCEpochNanoseconds
+without a time zone, and GetEpochNanosecondsFor with one, which refuses
+what is outside the representable instants. -/
+def epochNsFor? (timeZone : Option TimeZone) (date : IsoDate) (time : IsoTime) : Option Int :=
+  match timeZone with
+  | none => some (utcEpochNs date time)
+  | some zone => zone.epochNanosecondsFor? { date, time }
 
 /-- DateDurationDays: a date duration's length in days from a date. -/
 def dateDurationDays (d : DateDuration) (relativeTo : IsoDate) : Option Int := do
@@ -38,8 +50,8 @@ deriving Repr, DecidableEq, Inhabited
 
 /-- ComputeNudgeWindow. -/
 def computeNudgeWindow (sign : Int) (duration : InternalDuration) (originNs : Int)
-    (dt : IsoDateTime) (increment : Int) (unit : TimeUnit) (additionalShift : Bool) :
-    Option NudgeWindow := do
+    (dt : IsoDateTime) (increment : Int) (unit : TimeUnit) (additionalShift : Bool)
+    (timeZone : Option TimeZone := none) : Option NudgeWindow := do
   let date := duration.date
   let shifted (amount : Int) : Int := if additionalShift then amount + increment * sign else amount
   let (r1, r2, startDuration, endDuration) ←
@@ -73,8 +85,8 @@ def computeNudgeWindow (sign : Int) (duration : InternalDuration) (originNs : In
   -- corrected behavior.
   let startNs ←
     if startDuration.sign == 0 then pure originNs
-    else do pure (utcEpochNs (← dateAdd dt.date startDuration .constrain) dt.time)
-  let endNs := utcEpochNs (← dateAdd dt.date endDuration .constrain) dt.time
+    else epochNsFor? timeZone (← dateAdd dt.date startDuration .constrain) dt.time
+  let endNs ← epochNsFor? timeZone (← dateAdd dt.date endDuration .constrain) dt.time
   pure { r1, r2, startNs, endNs, startDuration, endDuration }
 
 /-- A Duration Nudge Result Record. -/
@@ -107,15 +119,16 @@ def applyUnsignedRoundingModeBetween (num den r1 r2 : Int) (mode : UnsignedRound
 unit (or of days), by where the destination falls between the two
 candidates. Also answers the total, as a numerator and a denominator. -/
 def nudgeToCalendarUnit (sign : Int) (duration : InternalDuration) (originNs destNs : Int)
-    (dt : IsoDateTime) (increment : Int) (unit : TimeUnit) (mode : RoundingMode) :
-    Option (NudgeResult × Int × Int) := do
-  let first ← computeNudgeWindow sign duration originNs dt increment unit false
+    (dt : IsoDateTime) (increment : Int) (unit : TimeUnit) (mode : RoundingMode)
+    (timeZone : Option TimeZone := none) : Option (NudgeResult × Int × Int) := do
+  let first ← computeNudgeWindow sign duration originNs dt increment unit false timeZone
   let inside (w : NudgeWindow) : Bool :=
     if sign == 1 then w.startNs ≤ destNs && destNs ≤ w.endNs
     else w.endNs ≤ destNs && destNs ≤ w.startNs
   let (window, expanded) ←
     if inside first then pure (first, false)
-    else do pure (← computeNudgeWindow sign duration originNs dt increment unit true, true)
+    else do
+      pure (← computeNudgeWindow sign duration originNs dt increment unit true timeZone, true)
   let span := window.endNs - window.startNs
   if span == 0 then none
   else
@@ -154,12 +167,33 @@ def nudgeToDayOrTime (duration : InternalDuration) (destNs : Int) (largestUnit :
   pure { duration := { date, time := remainder }, nudgedNs := destNs + diff,
          didExpandCalendarUnit := dayDeltaSign == timeDurationSign time }
 
+/-- NudgeToZonedTime: round the time within the day the date part lands
+on in the zone, carrying a day when the rounding reaches the next. -/
+def nudgeToZonedTime (sign : Int) (duration : InternalDuration) (dt : IsoDateTime)
+    (timeZone : TimeZone) (increment : Int) (unit : TimeUnit) (mode : RoundingMode) :
+    Option NudgeResult := do
+  let start ← dateAdd dt.date duration.date .constrain
+  let startNs ← timeZone.epochNanosecondsFor? { date := start, time := dt.time }
+  let endNs ← timeZone.epochNanosecondsFor? { date := addDays start sign, time := dt.time }
+  let daySpan := endNs - startNs
+  let rounded ← roundTimeDuration duration.time increment unit mode
+  let beyondDaySpan ← addTimeDuration rounded (-daySpan)
+  if timeDurationSign beyondDaySpan != -sign then
+    let rounded ← roundTimeDuration beyondDaySpan increment unit mode
+    let date ← DateDuration.mk? { duration.date with days := duration.date.days + sign }
+    pure { duration := { date, time := rounded }, nudgedNs := endNs + rounded,
+           didExpandCalendarUnit := true }
+  else
+    pure { duration := { date := duration.date, time := rounded }, nudgedNs := startNs + rounded,
+           didExpandCalendarUnit := false }
+
 /-- BubbleRelativeDuration: after a rounding that grew a unit, carry into
 each larger unit, up to the largest, for as long as the rounded instant
 reaches the next whole one. Weeks are skipped unless they are the largest
 unit. -/
 def bubbleRelativeDuration (sign : Int) (duration : InternalDuration) (nudgedNs : Int)
-    (dt : IsoDateTime) (largestUnit smallestUnit : TimeUnit) : Option InternalDuration :=
+    (dt : IsoDateTime) (largestUnit smallestUnit : TimeUnit)
+    (timeZone : Option TimeZone := none) : Option InternalDuration :=
   if smallestUnit == largestUnit then some duration
   else
     let units := [TimeUnit.week, .month, .year].filter fun u =>
@@ -174,34 +208,38 @@ def bubbleRelativeDuration (sign : Int) (duration : InternalDuration) (nudgedNs 
           | .year => DateDuration.mk? { years := date.years + sign }
           | .month => DateDuration.mk? { date with months := date.months + sign, weeks := 0, days := 0 }
           | _ => DateDuration.mk? { date with weeks := date.weeks + sign, days := 0 }
-        let endNs := utcEpochNs (← dateAdd dt.date endDuration .constrain) dt.time
+        let endNs ← epochNsFor? timeZone (← dateAdd dt.date endDuration .constrain) dt.time
         let beyondEnd := nudgedNs - endNs
         let beyondEndSign : Int := if beyondEnd < 0 then -1 else if beyondEnd > 0 then 1 else 0
         if beyondEndSign != -sign then pure ({ date := endDuration }, false)
         else pure (duration, true)
     (units.foldl step (some (duration, false))).map (·.1)
 
-/-- RoundRelativeDuration, without a time zone. -/
+/-- RoundRelativeDuration. In a time zone the day is a unit of irregular
+length, rounded by where the destination falls between two of them. -/
 def roundRelativeDuration (duration : InternalDuration) (originNs destNs : Int) (dt : IsoDateTime)
-    (largestUnit : TimeUnit) (increment : Int) (smallestUnit : TimeUnit) (mode : RoundingMode) :
-    Option InternalDuration := do
+    (largestUnit : TimeUnit) (increment : Int) (smallestUnit : TimeUnit) (mode : RoundingMode)
+    (timeZone : Option TimeZone := none) : Option InternalDuration := do
   let sign : Int := if duration.sign < 0 then -1 else 1
   let nudge ←
-    if smallestUnit.isCalendar then
-      (nudgeToCalendarUnit sign duration originNs destNs dt increment smallestUnit mode).map (·.1)
-    else nudgeToDayOrTime duration destNs largestUnit increment smallestUnit mode
+    if smallestUnit.isCalendar || (timeZone.isSome && smallestUnit == .day) then
+      (nudgeToCalendarUnit sign duration originNs destNs dt increment smallestUnit mode
+        timeZone).map (·.1)
+    else match timeZone with
+      | some zone => nudgeToZonedTime sign duration dt zone increment smallestUnit mode
+      | none => nudgeToDayOrTime duration destNs largestUnit increment smallestUnit mode
   if nudge.didExpandCalendarUnit && smallestUnit != .week then
     bubbleRelativeDuration sign nudge.duration nudge.nudgedNs dt largestUnit
-      (TimeUnit.larger smallestUnit .day)
+      (TimeUnit.larger smallestUnit .day) timeZone
   else pure nudge.duration
 
-/-- TotalRelativeDuration, without a time zone: a numerator and a
-denominator. -/
+/-- TotalRelativeDuration: a numerator and a denominator. -/
 def totalRelativeDuration (duration : InternalDuration) (originNs destNs : Int) (dt : IsoDateTime)
-    (unit : TimeUnit) : Option (Int × Int) := do
-  if unit.isCalendar then
+    (unit : TimeUnit) (timeZone : Option TimeZone := none) : Option (Int × Int) := do
+  if unit.isCalendar || (timeZone.isSome && unit == .day) then
     let sign : Int := if duration.sign < 0 then -1 else 1
-    let (_, num, den) ← nudgeToCalendarUnit sign duration originNs destNs dt 1 unit .trunc
+    let (_, num, den) ←
+      nudgeToCalendarUnit sign duration originNs destNs dt 1 unit .trunc timeZone
     pure (num, den)
   else
     let time ← add24HourDaysToTimeDuration duration.time duration.date.days

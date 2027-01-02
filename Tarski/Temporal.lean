@@ -193,6 +193,12 @@ def relativeToFieldNames : List String :=
   [ "day", "hour", "microsecond", "millisecond", "minute", "month", "monthCode", "nanosecond",
     "offset", "second", "timeZone", "year" ]
 
+/-- The properties `Temporal.ZonedDateTime.prototype.with` reads, sorted:
+a date-time's and the offset, and not the time zone. -/
+def zonedDateTimeWithFieldNames : List String :=
+  [ "day", "hour", "microsecond", "millisecond", "minute", "month", "monthCode", "nanosecond",
+    "offset", "second", "year" ]
+
 /-- The date a |TemporalDateTimeString| without a time zone spells, its
 calendar annotation checked. Range limits are the caller's. -/
 def parseDateString (s : String) : Option IsoDate := do
