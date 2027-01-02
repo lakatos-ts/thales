@@ -1,7 +1,8 @@
 import Tarski.Eval
 import Tarski.Format
 
-/-! `Temporal`: the five plain classes and `Temporal.Duration` (#161).
+/-! `Temporal`: the five plain classes and `Temporal.Duration` (#161), and
+`Temporal.Instant` (#176).
 
 The arithmetic is `Js/Temporal`'s and is pinned in
 `Test/Js/TemporalTest.lean`. What this file pins is the evaluator's side:
@@ -509,3 +510,106 @@ private def leapDay : Expr := monthDay [2, 29]
 #guard shown (send leapDay "toPlainDate" [nums [("year", 2020)]]) == "2020-02-29"
 #guard throws "TypeError" (send leapDay "toPlainDate")
 #guard throws "TypeError" (send leapDay "valueOf")
+
+/-! ## `Temporal.Instant` (#176)
+
+An instant is its epoch nanoseconds, a BigInt. There is no time zone
+database: a zone is `UTC` or a fixed offset, and any other name is a
+`RangeError`. -/
+
+/-- `new Temporal.Instant(<ns>n)`. -/
+private def instant (ns : Int) : Expr := .new (temporal "Instant") [.bigintLit ns]
+
+private def i1976 : Expr := instant 217175010123456789
+
+#guard shown i1976 == "1976-11-18T14:23:30.123456789Z"
+#guard outcome (expr (.call (.member (.member (.member (.ident "Object") "prototype") "toString")
+    "call") [i1976])) == "[object Temporal.Instant]"
+-- The argument is ToBigInt's: a Number is refused, and a String is read.
+#guard throws "TypeError" (.new (temporal "Instant") [.numLit 0])
+#guard shown (.new (temporal "Instant") [.strLit "1000000000"]) == "1970-01-01T00:00:01Z"
+#guard throws "SyntaxError" (.new (temporal "Instant") [.strLit "abc"])
+#guard outcome (expr (.call (temporal "Instant") [.bigintLit 0]))
+  == "uncaught: TypeError: Constructor Temporal.Instant requires 'new'"
+-- 10⁸ days either side of the epoch, and not a nanosecond more.
+#guard shown (instant 8640000000000000000000) == "+275760-09-13T00:00:00Z"
+#guard outcome (expr (instant 8640000000000000000001))
+  == "uncaught: RangeError: Invalid epoch nanoseconds"
+#guard throws "RangeError" (instant (-8640000000000000000001))
+
+#guard shown (static "Instant" "from" [.strLit "1976-11-18T15:23:30.123456789+01:00"])
+  == "1976-11-18T14:23:30.123456789Z"
+-- An annotation is read and ignored; the offset is what places the instant.
+#guard shown (static "Instant" "from" [.strLit "1970-01-01T00:00+01:00[Europe/Vienna]"])
+  == "1969-12-31T23:00:00Z"
+#guard shown (static "Instant" "from" [i1976]) == "1976-11-18T14:23:30.123456789Z"
+-- A string without `Z` or an offset is not an exact time, and a number is not a string.
+#guard throws "RangeError" (static "Instant" "from" [.strLit "1976-11-18T15:23:30"])
+#guard throws "TypeError" (static "Instant" "from" [.numLit 0])
+-- An object is not a property bag here: it is ToPrimitive'd to a string, which is then parsed.
+#guard throws "RangeError" (static "Instant" "from" [nums [("epochNanoseconds", 0)]])
+#guard shown (static "Instant" "fromEpochMilliseconds" [.numLit 1500]) == "1970-01-01T00:00:01.5Z"
+#guard throws "RangeError" (static "Instant" "fromEpochMilliseconds" [.numLit 1.5])
+#guard throws "RangeError" (static "Instant" "fromEpochMilliseconds"
+    [.binary .add (.numLit 8.64e15) (.numLit 1)])
+#guard shown (static "Instant" "fromEpochNanoseconds" [.bigintLit (-1)])
+  == "1969-12-31T23:59:59.999999999Z"
+#guard throws "TypeError" (static "Instant" "fromEpochNanoseconds" [.numLit 1])
+
+#guard outcome (expr (.member i1976 "epochNanoseconds")) == "217175010123456789n"
+#guard outcome (expr (.member i1976 "epochMilliseconds")) == "217175010123"
+-- The milliseconds are the floor, before the epoch too.
+#guard outcome (expr (.member (instant (-1)) "epochMilliseconds")) == "-1"
+#guard outcome (expr (static "Instant" "compare" [i1976, instant 0])) == "1"
+#guard outcome (expr (send i1976 "equals" [.strLit "1976-11-18T14:23:30.123456789Z"])) == "true"
+#guard throws "TypeError" (send i1976 "valueOf")
+
+#guard shown (send (instant 0) "add" [nums [("hours", 25), ("nanoseconds", 1)]])
+  == "1970-01-02T01:00:00.000000001Z"
+#guard shown (send (instant 0) "subtract" [.strLit "PT1S"]) == "1969-12-31T23:59:59Z"
+-- A day has no fixed length without a time zone, so an instant takes none.
+#guard outcome (expr (send (instant 0) "add" [nums [("days", 1)]]))
+  == "uncaught: RangeError: An instant takes only hours and smaller units"
+#guard throws "RangeError" (send (instant 8640000000000000000000) "add" [nums [("nanoseconds", 1)]])
+
+-- The largest unit of a difference is seconds unless asked for.
+#guard shown (send (instant 0) "until" [instant 3661000000000]) == "PT3661S"
+#guard shown (send (instant 0) "until" [instant 3661000000000, strs [("largestUnit", "hour")]])
+  == "PT1H1M1S"
+#guard shown (send (instant 0) "since" [instant 3661000000000, strs [("largestUnit", "hour")]])
+  == "-PT1H1M1S"
+#guard shown (send (instant 0) "until"
+    [instant 3661000000000, strs [("smallestUnit", "hour"), ("roundingMode", "ceil")]])
+  == "PT2H"
+#guard throws "RangeError" (send (instant 0) "until" [instant 1, strs [("largestUnit", "day")]])
+
+#guard shown (send i1976 "round" [.strLit "hour"]) == "1976-11-18T14:00:00Z"
+#guard shown (send i1976 "round" [bag [("smallestUnit", .strLit "minute"),
+    ("roundingIncrement", .numLit 1440)]]) == "1976-11-19T00:00:00Z"
+-- The increment must divide a day.
+#guard throws "RangeError" (send i1976 "round" [bag [("smallestUnit", .strLit "hour"),
+    ("roundingIncrement", .numLit 7)]])
+#guard throws "RangeError" (send i1976 "round" [.strLit "day"])
+#guard throws "TypeError" (send i1976 "round")
+-- Rounding down is toward the beginning of time on both sides of the epoch.
+#guard shown (send (instant (-1)) "round" [bag [("smallestUnit", .strLit "second"),
+    ("roundingMode", .strLit "trunc")]]) == "1969-12-31T23:59:59Z"
+
+#guard shown (send i1976 "toJSON") == "1976-11-18T14:23:30.123456789Z"
+#guard outcome (expr (send i1976 "toString" [strs [("smallestUnit", "minute")]]))
+  == "1976-11-18T14:23Z"
+#guard outcome (expr (send i1976 "toString" [nums [("fractionalSecondDigits", 3)]]))
+  == "1976-11-18T14:23:30.123Z"
+-- With a time zone the string is the wall-clock time there and its offset.
+#guard outcome (expr (send i1976 "toString" [strs [("timeZone", "+01:00")]]))
+  == "1976-11-18T15:23:30.123456789+01:00"
+#guard outcome (expr (send i1976 "toString" [strs [("timeZone", "UTC")]]))
+  == "1976-11-18T14:23:30.123456789+00:00"
+-- No time zone database: a named zone other than `UTC` is not available.
+#guard outcome (expr (send i1976 "toString" [strs [("timeZone", "Europe/Vienna")]]))
+  == "uncaught: RangeError: Invalid time zone: Europe/Vienna"
+#guard outcome (expr (send i1976 "toString" [nums [("timeZone", 1)]]))
+  == "uncaught: TypeError: Cannot convert 1 to a time zone"
+#guard outcome (expr (.call (.member (.member (.member (.ident "Object") "prototype") "toString")
+    "call") [send i1976 "toZonedDateTimeISO" [.strLit "UTC"]])) == "[object Temporal.ZonedDateTime]"
+#guard throws "RangeError" (send i1976 "toZonedDateTimeISO" [.strLit "Europe/Vienna"])

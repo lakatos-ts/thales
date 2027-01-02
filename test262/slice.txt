@@ -184,6 +184,7 @@ test/built-ins/Temporal/PlainMonthDay
 # `UTC` or a fixed offset: there is no time zone database. The namespace's
 # three top-level tests are single files, and a slice is a directory.
 test/built-ins/Temporal/toStringTag
+test/built-ins/Temporal/Instant
 
 # BigInt (#168). The operators' own tests are under `language/expressions`,
 # above. The typed arrays, `DataView`, and `Atomics` members that take a
