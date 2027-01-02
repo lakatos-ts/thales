@@ -188,6 +188,61 @@ def parseMonthDayString (s : String) : Option IsoDate := do
 PrepareCalendarFields reads them. -/
 def dateFieldNames : List String := ["day", "month", "monthCode", "year"]
 
+/-- What GetTemporalRelativeToOption answers when the option is there: the
+date a duration's calendar units are measured from, or the zoned
+date-time they are, as its exact time and zone. -/
+inductive RelativeTo where
+  | plain (date : IsoDate)
+  | zoned (epochNs : Int) (timeZone : TimeZone)
+deriving Repr, DecidableEq, Inhabited
+
+/-- The date, when the answer is a plain one. -/
+def RelativeTo.plain? : RelativeTo → Option IsoDate
+  | .plain date => some date
+  | .zoned _ _ => none
+
+/-- The exact time and zone, when the answer is a zoned one. -/
+def RelativeTo.zoned? : RelativeTo → Option (Int × TimeZone)
+  | .plain _ => none
+  | .zoned epochNs timeZone => some (epochNs, timeZone)
+
+/-- What a `relativeTo` string says, before any exact time is computed: a
+plain date, the parts of a zoned date-time, or which `RangeError` it is. -/
+inductive RelativeToString where
+  | plain (date : IsoDate)
+  | zoned (date : IsoDate) (time : Option IsoTime) (offset : Option String) (z : Bool)
+      (timeZone : TimeZone)
+  /-- Outside the grammar, or naming a calendar there is not. -/
+  | invalid
+  /-- A time zone annotation naming no zone there is. -/
+  | invalidTimeZone (annotation : String)
+  /-- A plain date outside the representable range. -/
+  | invalidDate
+deriving Repr, DecidableEq, Inhabited
+
+/-- GetTemporalRelativeToOption on a string, up to InterpretISODateTimeOffset:
+a |TemporalDateTimeString| with or without a time zone annotation. The
+zone is understood before the calendar is. -/
+def parseRelativeToString (text : String) : RelativeToString :=
+  match parseIsoDateTime text.toList [.dateTime true, .dateTime false] with
+  | none => .invalid
+  | some record =>
+    let timeZone : Except String (Option TimeZone) :=
+      match record.timeZone.annotation with
+      | none => .ok none
+      | some annotation => (TimeZone.ofString? annotation).elim (.error annotation) (.ok ∘ some)
+    match timeZone with
+    | .error annotation => .invalidTimeZone annotation
+    | .ok timeZone =>
+      match record.year, canonicalizeCalendar (record.calendar.getD "iso8601") with
+      | some year, some _ =>
+        let date : IsoDate := { year, month := record.month, day := record.day }
+        match timeZone with
+        | none => if date.withinLimits then .plain date else .invalidDate
+        | some timeZone =>
+          .zoned date record.time record.timeZone.offset record.timeZone.z timeZone
+      | _, _ => .invalid
+
 /-- The properties a `relativeTo` property bag is read from, sorted. -/
 def relativeToFieldNames : List String :=
   [ "day", "hour", "microsecond", "millisecond", "minute", "month", "monthCode", "nanosecond",

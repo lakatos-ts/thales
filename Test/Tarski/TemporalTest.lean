@@ -217,10 +217,9 @@ private def d36 : Expr := static "Duration" "from" [.strLit "PT36H30M0.5S"]
     [.strLit "P1M", .strLit "P30D", strs [("relativeTo", "2020-02-01")]])) == "-1"
 #guard outcome (expr (static "Duration" "compare"
     [.strLit "P1M", .strLit "P30D", strs [("relativeTo", "2020-04-01")]])) == "0"
--- One that names a time zone would be a ZonedDateTime: unsupported, not ignored.
+-- One that names a time zone is a zoned date-time (more below, with `ZonedDateTime`).
 #guard outcome (expr (static "Duration" "compare"
-    [.strLit "PT1H", .strLit "PT2H", strs [("relativeTo", "2020-01-01T00:00[UTC]")]]))
-  == "<abrupt>"
+    [.strLit "PT1H", .strLit "PT2H", strs [("relativeTo", "2020-01-01T00:00[UTC]")]])) == "-1"
 #guard throws "RangeError" (static "Duration" "compare"
     [.strLit "PT1H", .strLit "PT2H", strs [("relativeTo", "tomorrow")]])
 
@@ -349,8 +348,15 @@ private def d2020 : Expr := date 2020 1 31
 #guard shown (send d2020 "toPlainDateTime" [.strLit "12:30"]) == "2020-01-31T12:30:00"
 #guard shown (send d2020 "toPlainYearMonth") == "2020-01"
 #guard shown (send d2020 "toPlainMonthDay") == "01-31"
--- A time zone is not something the model has.
-#guard outcome (expr (send d2020 "toZonedDateTime" [.strLit "UTC"])) == "<abrupt>"
+-- In a zone: the start of the day, or a time of one's choosing.
+#guard shown (send d2020 "toZonedDateTime" [.strLit "UTC"]) == "2020-01-31T00:00:00+00:00[UTC]"
+#guard shown (send d2020 "toZonedDateTime" [strs [("timeZone", "+01:00")]])
+  == "2020-01-31T00:00:00+01:00[+01:00]"
+#guard shown (send d2020 "toZonedDateTime"
+    [strs [("timeZone", "+01:00"), ("plainTime", "12:30")]]) == "2020-01-31T12:30:00+01:00[+01:00]"
+#guard throws "RangeError" (send d2020 "toZonedDateTime" [.strLit "Europe/Vienna"])
+#guard throws "TypeError" (send d2020 "toZonedDateTime" [nums [("timeZone", 1)]])
+#guard throws "TypeError" (send d2020 "toZonedDateTime")
 
 /-! ## `Temporal.PlainDateTime` -/
 
@@ -423,7 +429,15 @@ private def dt2020 : Expr := dateTime [2020, 1, 31, 13, 37, 5, 123, 456, 789]
 #guard shown (send dt2020 "toPlainDate") == "2020-01-31"
 #guard shown (send dt2020 "toPlainTime") == "13:37:05.123456789"
 #guard throws "TypeError" (send dt2020 "valueOf")
-#guard outcome (expr (send dt2020 "toZonedDateTime" [.strLit "UTC"])) == "<abrupt>"
+#guard shown (send dt2020 "toZonedDateTime" [.strLit "-05:00"])
+  == "2020-01-31T13:37:05.123456789-05:00[-05:00]"
+-- `disambiguation` has nothing to decide between, but must be one of its values.
+#guard shown (send dt2020 "toZonedDateTime" [.strLit "UTC", strs [("disambiguation", "reject")]])
+  == "2020-01-31T13:37:05.123456789+00:00[UTC]"
+#guard throws "RangeError" (send dt2020 "toZonedDateTime"
+  [.strLit "UTC", strs [("disambiguation", "never")]])
+#guard throws "RangeError" (send (dateTime [-271821, 4, 19, 0, 0, 0, 0, 0, 1]) "toZonedDateTime"
+  [.strLit "+01:00"])
 
 /-! ## `Temporal.PlainYearMonth` -/
 
@@ -803,3 +817,52 @@ private def zJan31 : Expr := zoned ((30 * 24 + 11) * 3600000000000) "+01:00"
 #guard throws "TypeError" (send zJan31 "with" [strs [("timeZone", "UTC")]])
 #guard throws "TypeError" (send zJan31 "with" [nums [("years", 1)]])
 #guard throws "TypeError" (send zJan31 "with" [zJan31])
+
+/-! ## `Temporal.ZonedDateTime` and the plain types (#176)
+
+A zoned date-time converts to each plain type as its wall clock, and a
+`relativeTo` that names a time zone measures a duration from an exact
+time rather than a date. -/
+
+#guard shown (static "PlainDate" "from" [z1976]) == "1976-11-18"
+#guard shown (static "PlainTime" "from" [z1976]) == "15:23:30.123456789"
+#guard shown (static "PlainDateTime" "from" [z1976]) == "1976-11-18T15:23:30.123456789"
+#guard shown (static "PlainYearMonth" "from" [z1976]) == "1976-11"
+#guard shown (static "PlainMonthDay" "from" [z1976]) == "11-18"
+#guard outcome (expr (send (date 1976 11 18) "equals" [z1976])) == "true"
+
+-- A zoned `relativeTo`: the object, a string with an annotation, or a bag with a `timeZone`.
+#guard shown (send (duration [1, 0, 0, 0, 24]) "round" [bag [("largestUnit", .strLit "day"),
+    ("relativeTo", zJan31)]]) == "P366D"
+#guard shown (send (duration [0, 1]) "round" [bag [("largestUnit", .strLit "day"),
+    ("relativeTo", .strLit "2020-02-01T00:00[+01:00]")]]) == "P29D"
+#guard outcome (expr (send (duration [0, 1]) "total" [bag [("unit", .strLit "day"),
+    ("relativeTo", bag [("year", .numLit 2020), ("month", .numLit 2), ("day", .numLit 1),
+      ("timeZone", .strLit "UTC")])]])) == "29"
+#guard outcome (expr (static "Duration" "compare" [.strLit "P1M", .strLit "P30D",
+    bag [("relativeTo", .strLit "2020-02-01T00:00[UTC]")]])) == "-1"
+-- A time in date units comes back in hours: only the zone knows a day's length.
+#guard shown (send (duration [0, 0, 0, 1, 25]) "round" [bag [("largestUnit", .strLit "day"),
+    ("relativeTo", zJan31)]]) == "P2DT1H"
+-- A stated offset must be the zone's, and the zone must be one there is.
+#guard shown (send (duration [0, 1]) "round" [bag [("largestUnit", .strLit "day"),
+    ("relativeTo", .strLit "2020-02-01T00:00+01:00[+01:00]")]]) == "P29D"
+#guard outcome (expr (send (duration [0, 1]) "round" [bag [("largestUnit", .strLit "day"),
+    ("relativeTo", .strLit "2020-02-01T00:00+02:00[+01:00]")]]))
+  == "uncaught: RangeError: The offset does not match the time zone"
+#guard throws "RangeError" (send (duration [0, 1]) "round" [bag [("largestUnit", .strLit "day"),
+    ("relativeTo", .strLit "2020-02-01T00:00[Europe/Vienna]")]])
+-- Without an annotation a string is a plain date, offset or not.
+#guard shown (send (duration [0, 1]) "round" [bag [("largestUnit", .strLit "day"),
+    ("relativeTo", .strLit "2020-02-01T00:00+02:00")]]) == "P29D"
+
+-- What a `relativeTo` string says, before any exact time is computed.
+#guard parseRelativeToString "2020-02-01" == .plain ⟨2020, 2, 1⟩
+#guard parseRelativeToString "2020-02-01T00:00+02:00" == .plain ⟨2020, 2, 1⟩
+#guard parseRelativeToString "2020-02-01T12:00Z[UTC]"
+  == .zoned ⟨2020, 2, 1⟩ (some { hour := 12 }) none true .utc
+#guard parseRelativeToString "2020-02-01[+01:00]" == .zoned ⟨2020, 2, 1⟩ none none false (.offset 60)
+#guard parseRelativeToString "2020-02-01[Europe/Vienna]" == .invalidTimeZone "Europe/Vienna"
+#guard parseRelativeToString "2020-02-01[u-ca=gregory]" == .invalid
+#guard parseRelativeToString "2020-02-01T00:00Z" == .invalid
+#guard parseRelativeToString "-271821-04-18" == .invalidDate
