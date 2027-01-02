@@ -8,6 +8,7 @@ import Js.Temporal.Calendar
 import Js.Temporal.Relative
 import Js.Temporal.TimeZone
 import Js.Temporal.Instant
+import Js.Temporal.Zoned
 
 /-! Temporal's pure core: the ISO 8601 calendar, wall-clock time,
 durations, rounding, date arithmetic and durations relative to a date,

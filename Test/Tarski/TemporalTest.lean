@@ -2,7 +2,7 @@ import Tarski.Eval
 import Tarski.Format
 
 /-! `Temporal`: the five plain classes and `Temporal.Duration` (#161), and
-`Temporal.Instant` (#176).
+`Temporal.Instant` and `Temporal.ZonedDateTime` (#176).
 
 The arithmetic is `Js/Temporal`'s and is pinned in
 `Test/Js/TemporalTest.lean`. What this file pins is the evaluator's side:
@@ -613,3 +613,137 @@ private def i1976 : Expr := instant 217175010123456789
 #guard outcome (expr (.call (.member (.member (.member (.ident "Object") "prototype") "toString")
     "call") [send i1976 "toZonedDateTimeISO" [.strLit "UTC"]])) == "[object Temporal.ZonedDateTime]"
 #guard throws "RangeError" (send i1976 "toZonedDateTimeISO" [.strLit "Europe/Vienna"])
+
+/-! ## `Temporal.ZonedDateTime`: construction, accessors, and strings (#176)
+
+A zoned date-time is an exact time and a time zone, and a time zone is
+`UTC` or a fixed offset. Its arithmetic (`with`, `add`, `subtract`,
+`until`, `since`, `round`) is not here yet and ends the run as
+unsupported. -/
+
+/-- `new Temporal.ZonedDateTime(<ns>n, "<zone>")`. -/
+private def zoned (ns : Int) (zone : String) : Expr :=
+  .new (temporal "ZonedDateTime") [.bigintLit ns, .strLit zone]
+
+private def z1976 : Expr := zoned 217175010123456789 "+01:00"
+
+#guard shown z1976 == "1976-11-18T15:23:30.123456789+01:00[+01:00]"
+#guard shown (zoned 0 "UTC") == "1970-01-01T00:00:00+00:00[UTC]"
+-- A zone's name matches in any case, and an offset is spelled out.
+#guard shown (zoned 0 "utc") == "1970-01-01T00:00:00+00:00[UTC]"
+#guard shown (zoned 0 "-0330") == "1969-12-31T20:30:00-03:30[-03:30]"
+-- The constructor takes an identifier, not a string that contains one.
+#guard throws "RangeError" (zoned 0 "1970-01-01T00:00Z")
+#guard outcome (expr (zoned 0 "Europe/Vienna"))
+  == "uncaught: RangeError: Invalid time zone: Europe/Vienna"
+#guard throws "TypeError" (.new (temporal "ZonedDateTime") [.bigintLit 0])
+#guard throws "TypeError" (.new (temporal "ZonedDateTime") [.numLit 0, .strLit "UTC"])
+#guard throws "RangeError" (zoned 8640000000000000000001 "UTC")
+#guard throws "RangeError"
+  (.new (temporal "ZonedDateTime") [.bigintLit 0, .strLit "UTC", .strLit "gregory"])
+#guard outcome (expr (.call (temporal "ZonedDateTime") [.bigintLit 0, .strLit "UTC"]))
+  == "uncaught: TypeError: Constructor Temporal.ZonedDateTime requires 'new'"
+
+#guard shown (static "ZonedDateTime" "from" [.strLit "1976-11-18T15:23:30+01:00[+01:00]"])
+  == "1976-11-18T15:23:30+01:00[+01:00]"
+-- Without an offset the wall-clock time in the zone decides; without a time, the start of day.
+#guard shown (static "ZonedDateTime" "from" [.strLit "1976-11-18T15:23[-05:00]"])
+  == "1976-11-18T15:23:00-05:00[-05:00]"
+#guard shown (static "ZonedDateTime" "from" [.strLit "1976-11-18[UTC]"])
+  == "1976-11-18T00:00:00+00:00[UTC]"
+-- A `Z` is the exact time, shown in the zone.
+#guard shown (static "ZonedDateTime" "from" [.strLit "1976-11-18T15:23Z[+01:00]"])
+  == "1976-11-18T16:23:00+01:00[+01:00]"
+-- An offset that is not the zone's is refused unless the option says otherwise.
+#guard outcome (expr (static "ZonedDateTime" "from" [.strLit "1976-11-18T15:23+02:00[+01:00]"]))
+  == "uncaught: RangeError: The offset does not match the time zone"
+#guard shown (static "ZonedDateTime" "from"
+    [.strLit "1976-11-18T15:23+02:00[+01:00]", strs [("offset", "use")]])
+  == "1976-11-18T14:23:00+01:00[+01:00]"
+#guard shown (static "ZonedDateTime" "from"
+    [.strLit "1976-11-18T15:23+02:00[+01:00]", strs [("offset", "ignore")]])
+  == "1976-11-18T15:23:00+01:00[+01:00]"
+#guard shown (static "ZonedDateTime" "from"
+    [.strLit "1976-11-18T15:23+02:00[+01:00]", strs [("offset", "prefer")]])
+  == "1976-11-18T15:23:00+01:00[+01:00]"
+-- A string needs a time zone annotation, and the zone must be one there is.
+#guard throws "RangeError" (static "ZonedDateTime" "from" [.strLit "1976-11-18T15:23+01:00"])
+#guard outcome (expr (static "ZonedDateTime" "from" [.strLit "1976-11-18T15:23[Europe/Vienna]"]))
+  == "uncaught: RangeError: Invalid time zone: Europe/Vienna"
+#guard throws "RangeError" (static "ZonedDateTime" "from"
+    [.strLit "1976-11-18T15:23[UTC]", strs [("disambiguation", "sooner")]])
+#guard throws "TypeError" (static "ZonedDateTime" "from" [.numLit 0])
+
+-- A property bag must name a time zone.
+#guard shown (static "ZonedDateTime" "from" [bag [("year", .numLit 1976), ("month", .numLit 11),
+    ("day", .numLit 18), ("hour", .numLit 15), ("timeZone", .strLit "+01:00")]])
+  == "1976-11-18T15:00:00+01:00[+01:00]"
+#guard outcome (expr (static "ZonedDateTime" "from" [nums [("year", 1976), ("month", 11),
+    ("day", 18)]])) == "uncaught: TypeError: A required Temporal field is missing"
+#guard throws "RangeError" (static "ZonedDateTime" "from" [bag [("year", .numLit 1976),
+    ("month", .numLit 11), ("day", .numLit 18), ("offset", .strLit "+02:00"),
+    ("timeZone", .strLit "+01:00")]])
+#guard shown (static "ZonedDateTime" "from" [bag [("year", .numLit 1976), ("month", .numLit 2),
+    ("day", .numLit 30), ("timeZone", .strLit "UTC")]]) == "1976-02-29T00:00:00+00:00[UTC]"
+#guard shown (static "ZonedDateTime" "from" [z1976]) == "1976-11-18T15:23:30.123456789+01:00[+01:00]"
+
+#guard outcome (expr (.member z1976 "timeZoneId")) == "+01:00"
+#guard outcome (expr (.member z1976 "calendarId")) == "iso8601"
+#guard outcome (expr (.member z1976 "epochNanoseconds")) == "217175010123456789n"
+#guard outcome (expr (.member z1976 "epochMilliseconds")) == "217175010123"
+-- The date and time accessors are the wall clock's in the zone.
+#guard outcome (expr (.member z1976 "hour")) == "15"
+#guard outcome (expr (.member (zoned 0 "-01:00") "year")) == "1969"
+#guard outcome (expr (.member (zoned 0 "-01:00") "day")) == "31"
+#guard outcome (expr (.member z1976 "dayOfWeek")) == "4"
+#guard outcome (expr (.member z1976 "era")) == "undefined"
+#guard outcome (expr (.member z1976 "offset")) == "+01:00"
+#guard outcome (expr (.member z1976 "offsetNanoseconds")) == "3600000000000"
+#guard outcome (expr (.member z1976 "hoursInDay")) == "24"
+
+#guard outcome (expr (static "ZonedDateTime" "compare" [z1976, zoned 0 "UTC"])) == "1"
+-- The same exact time in another zone is equal to `compare` and not to `equals`.
+#guard outcome (expr (static "ZonedDateTime" "compare"
+    [z1976, zoned 217175010123456789 "UTC"])) == "0"
+#guard outcome (expr (send z1976 "equals" [zoned 217175010123456789 "UTC"])) == "false"
+#guard outcome (expr (send z1976 "equals" [zoned 217175010123456789 "+0100"])) == "true"
+-- `UTC` and `+00:00` are different zones.
+#guard outcome (expr (send (zoned 0 "UTC") "equals" [zoned 0 "+00:00"])) == "false"
+#guard throws "TypeError" (send z1976 "valueOf")
+
+#guard outcome (expr (send z1976 "toJSON")) == "1976-11-18T15:23:30.123456789+01:00[+01:00]"
+#guard outcome (expr (send z1976 "toString" [strs [("smallestUnit", "minute"),
+    ("offset", "never"), ("timeZoneName", "critical"), ("calendarName", "always")]]))
+  == "1976-11-18T15:23[!+01:00][u-ca=iso8601]"
+#guard outcome (expr (send z1976 "toString" [strs [("timeZoneName", "never")]]))
+  == "1976-11-18T15:23:30.123456789+01:00"
+#guard throws "RangeError" (send z1976 "toString" [strs [("offset", "always")]])
+
+#guard shown (send z1976 "toInstant") == "1976-11-18T14:23:30.123456789Z"
+#guard shown (send z1976 "toPlainDate") == "1976-11-18"
+#guard shown (send z1976 "toPlainTime") == "15:23:30.123456789"
+#guard shown (send z1976 "toPlainDateTime") == "1976-11-18T15:23:30.123456789"
+#guard shown (send z1976 "startOfDay") == "1976-11-18T00:00:00+01:00[+01:00]"
+#guard shown (send z1976 "withPlainTime") == "1976-11-18T00:00:00+01:00[+01:00]"
+#guard shown (send z1976 "withPlainTime" [.strLit "12:34"]) == "1976-11-18T12:34:00+01:00[+01:00]"
+-- Another zone is the same exact time on another wall clock.
+#guard shown (send z1976 "withTimeZone" [.strLit "-08:00"])
+  == "1976-11-18T06:23:30.123456789-08:00[-08:00]"
+#guard shown (send z1976 "withCalendar" [.strLit "iso8601"])
+  == "1976-11-18T15:23:30.123456789+01:00[+01:00]"
+#guard throws "RangeError" (send z1976 "withCalendar" [.strLit "gregory"])
+#guard shown (send (instant 0) "toZonedDateTimeISO" [.strLit "+05:45"])
+  == "1970-01-01T05:45:00+05:45[+05:45]"
+-- An instant is read off a zoned date-time, and a time zone is too.
+#guard shown (static "Instant" "from" [z1976]) == "1976-11-18T14:23:30.123456789Z"
+#guard shown (send (instant 0) "toZonedDateTimeISO" [z1976]) == "1970-01-01T01:00:00+01:00[+01:00]"
+
+-- No zone has a transition: the argument is validated and the answer is `null`.
+#guard outcome (expr (send z1976 "getTimeZoneTransition" [.strLit "next"])) == "null"
+#guard outcome (expr (send z1976 "getTimeZoneTransition" [strs [("direction", "previous")]]))
+  == "null"
+#guard throws "RangeError" (send z1976 "getTimeZoneTransition" [.strLit "sideways"])
+#guard throws "TypeError" (send z1976 "getTimeZoneTransition")
+
+-- Not yet: the run ends as unsupported rather than with an answer.
+#guard outcome (expr (send z1976 "add" [nums [("hours", 1)]])) == "<abrupt>"
