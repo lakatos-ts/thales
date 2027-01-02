@@ -341,3 +341,123 @@ private def sameDateTime (a b : Except FieldError IsoDateTime) : Bool :=
 -- The reference day plays no part.
 #guard differenceYearMonth (ymd 2020 2 20) (ymd 2020 3 5) .year 1 .month .trunc
   == some { date := { months := 1 } }
+
+/-! ## Time zones -/
+
+#guard TimeZone.ofIdentifier? "UTC" == some .utc
+-- A name matches in any ASCII case, and `UTC` is the only name.
+#guard TimeZone.ofIdentifier? "uTc" == some .utc
+#guard TimeZone.ofIdentifier? "Etc/UTC" == none
+#guard TimeZone.ofIdentifier? "Europe/Vienna" == none
+#guard TimeZone.ofIdentifier? "+01:00" == some (.offset 60)
+#guard TimeZone.ofIdentifier? "-0330" == some (.offset (-210))
+#guard TimeZone.ofIdentifier? "+23" == some (.offset 1380)
+-- An offset time zone has no seconds.
+#guard TimeZone.ofIdentifier? "+01:00:00" == none
+#guard TimeZone.ofIdentifier? "+24:00" == none
+#guard TimeZone.ofIdentifier? "" == none
+
+#guard (TimeZone.offset 60).id == "+01:00"
+#guard (TimeZone.offset (-210)).id == "-03:30"
+#guard (TimeZone.offset 0).id == "+00:00"
+#guard TimeZone.utc.id == "UTC"
+-- `+00:00` and `UTC` are different zones with the same offset.
+#guard TimeZone.offset 0 != TimeZone.utc
+
+-- An ISO string names a zone by its annotation first, then `Z`, then its offset.
+#guard TimeZone.ofString? "1976-11-18T15:23+01:00[UTC]" == some .utc
+#guard TimeZone.ofString? "1976-11-18T15:23Z[-08:00]" == some (.offset (-480))
+#guard TimeZone.ofString? "1976-11-18T15:23Z" == some .utc
+#guard TimeZone.ofString? "1976-11-18T15:23-05:30" == some (.offset (-330))
+#guard TimeZone.ofString? "1976-11-18T15:23+01:00[Europe/Vienna]" == none
+-- A string with neither has no zone, and an offset with seconds is not one.
+#guard TimeZone.ofString? "1976-11-18T15:23" == none
+#guard TimeZone.ofString? "1976-11-18T15:23-05:30:01" == none
+#guard TimeZone.ofString? "1976-11-18T15:23-05:30:01[UTC]" == some .utc
+
+#guard parseUtcOffset? "+01:00" == some 3600000000000
+#guard parseUtcOffset? "-00:00:00.000000001" == some (-1)
+#guard parseUtcOffset? "+0130" == some 5400000000000
+#guard parseUtcOffset? "+01:30:15" (subMinutePrecision := false) == none
+#guard parseUtcOffset? "01:00" == none
+
+#guard formatUtcOffsetNanoseconds 3600000000000 == "+01:00"
+#guard formatUtcOffsetNanoseconds (-1) == "-00:00:00.000000001"
+#guard formatUtcOffsetNanoseconds (-5415000000000) == "-01:30:15"
+#guard formatDateTimeUtcOffsetRounded 29999999999 == "+00:00"
+#guard formatDateTimeUtcOffsetRounded 30000000000 == "+00:01"
+#guard formatDateTimeUtcOffsetRounded (-30000000000) == "-00:01"
+
+#guard TimeZone.utc.isoDateTimeFor 0 == { date := ⟨1970, 1, 1⟩, time := {} }
+#guard (TimeZone.offset (-60)).isoDateTimeFor 0 == { date := ⟨1969, 12, 31⟩, time := { hour := 23 } }
+#guard TimeZone.utc.isoDateTimeFor (-1) ==
+  { date := ⟨1969, 12, 31⟩,
+    time := { hour := 23, minute := 59, second := 59, millisecond := 999, microsecond := 999,
+              nanosecond := 999 } }
+#guard (TimeZone.offset 60).epochNanosecondsFor? { date := ⟨1970, 1, 1⟩, time := { hour := 1 } }
+  == some 0
+-- A wall-clock time converts back to the exact time it came from.
+#guard (TimeZone.offset 345).epochNanosecondsFor?
+  ((TimeZone.offset 345).isoDateTimeFor 217175010123456789) == some 217175010123456789
+-- The first and last instants, and a nanosecond beyond each.
+#guard TimeZone.utc.epochNanosecondsFor? { date := ⟨-271821, 4, 20⟩, time := {} }
+  == some (-nsMaxInstant)
+#guard TimeZone.utc.epochNanosecondsFor? { date := ⟨275760, 9, 13⟩, time := {} }
+  == some nsMaxInstant
+#guard TimeZone.utc.epochNanosecondsFor? { date := ⟨275760, 9, 13⟩, time := { nanosecond := 1 } }
+  == none
+#guard (TimeZone.offset 1).epochNanosecondsFor? { date := ⟨-271821, 4, 20⟩, time := {} } == none
+#guard (TimeZone.offset 60).startOfDay? ⟨1970, 1, 1⟩ == some (-3600000000000)
+
+/-! ## Exact times -/
+
+#guard nsMaxInstant == 8640000000000000000000
+#guard isValidEpochNanoseconds nsMaxInstant
+#guard !isValidEpochNanoseconds (nsMaxInstant + 1)
+#guard isValidEpochNanoseconds (-nsMaxInstant)
+#guard !isValidEpochNanoseconds (-nsMaxInstant - 1)
+
+#guard parseInstant? "1976-11-18T15:23:30.123456789+01:00" == some 217175010123456789
+#guard parseInstant? "1976-11-18T14:23:30.123456789Z" == some 217175010123456789
+#guard parseInstant? "19761118T142330.123456789z[Europe/Vienna][u-ca=gregory]"
+  == some 217175010123456789
+-- An instant's offset may have seconds.
+#guard parseInstant? "1970-01-01T00:00:00+00:00:00.000000001" == some (-1)
+-- Without `Z` or an offset a string is not an exact time.
+#guard parseInstant? "1976-11-18T14:23:30" == none
+#guard parseInstant? "1976-11-18" == none
+#guard parseInstant? "-271821-04-20T00:00Z" == some (-nsMaxInstant)
+#guard parseInstant? "-271821-04-19T23:00-01:00" == some (-nsMaxInstant)
+#guard parseInstant? "-271821-04-19T23:59:59.999999999Z" == none
+#guard parseInstant? "+275760-09-13T00:00Z" == some nsMaxInstant
+#guard parseInstant? "+275760-09-13T00:00:00.000000001Z" == none
+
+#guard formatInstant 217175010123456789 none .auto == "1976-11-18T14:23:30.123456789Z"
+#guard formatInstant 217175010123456789 (some .utc) .auto == "1976-11-18T14:23:30.123456789+00:00"
+#guard formatInstant 217175010123456789 (some (.offset 60)) (.digits 0)
+  == "1976-11-18T15:23:30+01:00"
+#guard formatInstant 0 none .minute == "1970-01-01T00:00Z"
+#guard formatInstant (-nsMaxInstant) none .auto == "-271821-04-20T00:00:00Z"
+
+#guard compareEpochNanoseconds 1 2 == -1
+#guard compareEpochNanoseconds 2 2 == 0
+#guard addInstant? nsMaxInstant 1 == none
+#guard addInstant? nsMaxInstant (-1) == some (nsMaxInstant - 1)
+
+-- The floor, on either side of the epoch.
+#guard epochMilliseconds 1999999 == 1
+#guard epochMilliseconds (-1) == -1
+-- Rounding down is toward the beginning of time, not toward zero.
+#guard roundInstant (-1) 1 .second .floor == -1000000000
+#guard roundInstant (-1) 1 .second .trunc == -1000000000
+#guard roundInstant (-1) 1 .second .ceil == 0
+#guard roundInstant (-1500000000) 1 .second .halfExpand == -1000000000
+#guard roundInstant 1500000000 1 .second .halfExpand == 2000000000
+#guard roundInstant 2500000000 1 .second .halfEven == 2000000000
+#guard roundInstant 90000000000 2 .minute .halfExpand == 120000000000
+
+-- A difference rounds toward zero under `trunc`, whichever way it points.
+#guard differenceInstant 0 1500000000 1 .second .trunc == { time := 1000000000 }
+#guard differenceInstant 1500000000 0 1 .second .trunc == { time := -1000000000 }
+#guard differenceInstant (-nsMaxInstant) nsMaxInstant 1 .nanosecond .halfExpand
+  == { time := 2 * nsMaxInstant }
