@@ -169,8 +169,9 @@ the `RangeError` an unavailable identifier is. A wall-clock time then
 has exactly one exact time, so `disambiguation` is read and validated
 and changes nothing, and no zone has a transition. A `relativeTo` is a
 plain date or, when it names a time zone, a zoned date-time
-(`RelativeTo`). `Temporal.Now` is in the realm and ends the run as
-unsupported until it lands (#176).
+(`RelativeTo`). `Temporal.Now` reads the run's `Clock`, which is one
+reading for the whole run: the epoch in `UTC` unless whoever started the
+run (`runScriptAt`) said otherwise.
 
 A date-time, a year-month, and a month-day share their accessors with a
 date and a time, so `temporalFieldValue` answers them by the accessor's
@@ -2262,6 +2263,38 @@ def createDurationChecked (d : Option Temporal.Duration) : EvalM Value :=
   match d.bind Temporal.Duration.mk? with
   | some d => createDuration d
   | none => throwJsError .rangeError "Invalid duration"
+
+/-- SystemUTCEpochNanoseconds: the run's clock, clamped to the instants
+there are, as HostSystemUTCEpochNanoseconds requires. -/
+def systemUtcEpochNanoseconds : EvalM Int := do
+  let ns := (← get).clock.epochNs
+  pure (max (-Temporal.nsMaxInstant) (min Temporal.nsMaxInstant ns))
+
+/-- The time zone a `Temporal.Now` function answers in: the system's when
+the argument is `undefined`, and otherwise the one it names. -/
+def systemOrGivenTimeZone (temporalTimeZoneLike : Value) : EvalM Temporal.TimeZone := do
+  match temporalTimeZoneLike with
+  | .prim .undef => pure (← get).clock.timeZone
+  | like => toTemporalTimeZone like
+
+/-- `Temporal.Now`'s functions. None reads `this`. -/
+def callNowNative (f : NowFn) (args : List Value) : EvalM Value := do
+  match f with
+  | .timeZoneId => pure (temporalString (← get).clock.timeZone.id)
+  | .instant => do createInstant (← systemUtcEpochNanoseconds)
+  | .zonedDateTimeISO => do
+    let timeZone ← systemOrGivenTimeZone (argAt args 0)
+    createZonedDateTime (← systemUtcEpochNanoseconds) timeZone
+  | .plainDateTimeISO => do
+    let timeZone ← systemOrGivenTimeZone (argAt args 0)
+    createPlainDateTime (timeZone.isoDateTimeFor (← systemUtcEpochNanoseconds))
+  | .plainDateISO => do
+    let timeZone ← systemOrGivenTimeZone (argAt args 0)
+    createTemporal plainDateProtoRef
+      (.plainDate (timeZone.isoDateTimeFor (← systemUtcEpochNanoseconds)).date)
+  | .plainTimeISO => do
+    let timeZone ← systemOrGivenTimeZone (argAt args 0)
+    createPlainTime (timeZone.isoDateTimeFor (← systemUtcEpochNanoseconds)).time
 
 -- The interpreter's block is one `partial_fixpoint` strongly connected
 -- component of some ninety definitions, and both elaboration and code
@@ -10329,8 +10362,7 @@ def callTemporalNative (f : TemporalFn) (thisArg : Value) (args : List Value) : 
   | .plainMonthDay g => callPlainMonthDayNative g thisArg args
   | .instant g => callInstantNative g thisArg args
   | .zonedDateTime g => callZonedDateTimeNative g thisArg args
-  -- In the realm and not yet implemented (#176).
-  | .now _ => throwCompletion (.unsupported "Temporal.Now")
+  | .now g => callNowNative g args
   partial_fixpoint
 
 /-- A `Temporal` constructor's `[[Construct]]`. The arguments are
@@ -10469,6 +10501,12 @@ statement produced one). The binary reads this, because reporting an
 uncaught error means following the reference it threw. -/
 def runScript (p : Program) : Option (Except Completion (Option Value) × Heap) :=
   ((evalProgram p).run).run Heap.initial
+
+/-- `runScript` with the host's clock in place of the default one: the
+same run wherever `Temporal.Now` is not read. -/
+def runScriptAt (clock : Clock) (p : Program) :
+    Option (Except Completion (Option Value) × Heap) :=
+  ((evalProgram p).run).run { Heap.initial with clock }
 
 /-- A script's outcome with the heap dropped, which is what a proof
 states: a theorem about a program should say what it answers, not what

@@ -866,3 +866,53 @@ time rather than a date. -/
 #guard parseRelativeToString "2020-02-01[u-ca=gregory]" == .invalid
 #guard parseRelativeToString "2020-02-01T00:00Z" == .invalid
 #guard parseRelativeToString "-271821-04-18" == .invalidDate
+
+/-! ## `Temporal.Now` (#176)
+
+The clock is part of the run's state and is read, never advanced: under
+`runScript` it is the epoch in `UTC`, and `runScriptAt` is how a host
+puts its own in. -/
+
+private def now (m : String) (args : List Expr := []) : Expr :=
+  send (temporal "Now") m args
+
+/-- `outcome` at a clock of one's choosing. -/
+private def outcomeAt (clock : Clock) (p : Program) : String :=
+  match runScriptAt clock p with
+  | some (.ok (some v), _) => formatValue v
+  | some (.error (.throw v), h) => s!"uncaught: {describeThrown h v}"
+  | _ => "<other>"
+
+#guard shown (now "instant") == "1970-01-01T00:00:00Z"
+#guard outcome (expr (now "timeZoneId")) == "UTC"
+#guard shown (now "zonedDateTimeISO") == "1970-01-01T00:00:00+00:00[UTC]"
+#guard shown (now "zonedDateTimeISO" [.strLit "-05:00"]) == "1969-12-31T19:00:00-05:00[-05:00]"
+#guard shown (now "plainDateTimeISO") == "1970-01-01T00:00:00"
+#guard shown (now "plainDateTimeISO" [.strLit "+05:30"]) == "1970-01-01T05:30:00"
+#guard shown (now "plainDateISO" [.strLit "-05:00"]) == "1969-12-31"
+#guard shown (now "plainTimeISO" [.strLit "-05:00"]) == "19:00:00"
+-- A time zone is named the way it is anywhere else, and a zoned date-time has one.
+#guard shown (now "plainDateISO" [zoned 0 "-05:00"]) == "1969-12-31"
+#guard throws "RangeError" (now "plainDateISO" [.strLit "Europe/Vienna"])
+#guard throws "TypeError" (now "zonedDateTimeISO" [.numLit 1])
+#guard throws "TypeError" (.new (.member (temporal "Now") "instant") [])
+-- Each call allocates, and no time passes between two.
+#guard outcome (expr (.binary .strictEq (now "instant") (now "instant"))) == "false"
+#guard outcome (expr (send (now "instant") "equals" [now "instant"])) == "true"
+
+/-- 2027-01-01T15:04:33.5Z, in a zone an hour ahead. -/
+private def clock2027 : Clock :=
+  { epochNs := 1798815873500000000, timeZone := .offset 60 }
+
+#guard outcomeAt clock2027 (expr (send (now "instant") "toString")) == "2027-01-01T15:04:33.5Z"
+#guard outcomeAt clock2027 (expr (now "timeZoneId")) == "+01:00"
+#guard outcomeAt clock2027 (expr (send (now "zonedDateTimeISO") "toString"))
+  == "2027-01-01T16:04:33.5+01:00[+01:00]"
+#guard outcomeAt clock2027 (expr (send (now "plainTimeISO") "toString")) == "16:04:33.5"
+#guard outcomeAt clock2027 (expr (send (now "plainDateISO" [.strLit "UTC"]) "toString"))
+  == "2027-01-01"
+-- A clock past the last instant reads as the last instant.
+#guard outcomeAt { epochNs := 10 ^ 30 } (expr (send (now "instant") "toString"))
+  == "+275760-09-13T00:00:00Z"
+-- Where the clock is not read, it makes no difference.
+#guard outcomeAt clock2027 (expr (send zJan31 "toString")) == "1970-01-31T12:00:00+01:00[+01:00]"
